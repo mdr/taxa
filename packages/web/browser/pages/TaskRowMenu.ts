@@ -36,6 +36,19 @@ export class TaskRowMenu extends PageObject {
     this.#row = row
   }
 
+  /** The menu's in sight, whole: opened upwards from a row near the foot of the window, or scrolling within itself. */
+  async expectInWindow(): Promise<void> {
+    const panel = this.#row.getByRole("dialog")
+    await expect
+      .poll(async () => {
+        const box = await panel.boundingBox()
+        const height = this.#page.viewportSize()?.height ?? 0
+        if (!box) return false
+        return box.y >= 0 && box.y + box.height <= height
+      }, "the menu within the window")
+      .toBe(true)
+  }
+
   #option(value: string): Locator {
     return this.#row.locator(`[data-testid="${optionListTestIds.option}"][data-value="${value}"]`)
   }

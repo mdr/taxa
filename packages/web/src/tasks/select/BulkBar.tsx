@@ -52,7 +52,6 @@ const BarMenu = ({
         {label}
       </>
     }
-    above
   >
     {children}
   </Popover>

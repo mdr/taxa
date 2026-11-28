@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import styles from "./Popover.module.css"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { trackUi, UiEvent } from "../telemetry/ui-tracking.ts"
@@ -33,8 +33,6 @@ interface PopoverProps {
   triggerClassName?: string
   /** Line the panel up with the trigger's right edge instead of its left. */
   alignEnd?: boolean
-  /** Open the panel upwards, as for a trigger at the foot of the screen. */
-  above?: boolean
   /** A key that opens it, on the page that shows it. */
   shortcut?: KeyShortcut
   /** Opens it from elsewhere, at one part of its content if `into` says, which `children` is told; again with each new `seq`. */
@@ -44,6 +42,62 @@ interface PopoverProps {
 }
 
 const FOCUSABLE = "input, button:not(:disabled), [tabindex]:not([tabindex='-1'])"
+
+/** Between the trigger and the panel, and kept clear at the window's edge, in pixels. */
+const GAP = 6
+const MARGIN = 8
+
+/** Where the panel goes: below the trigger, or above it, and how tall it may be if neither has room. */
+interface Placement {
+  above: boolean
+  maxHeight: number | undefined
+}
+
+const BELOW: Placement = { above: false, maxHeight: undefined }
+
+/**
+ * Below the trigger if the panel fits there; otherwise on whichever side has
+ * more room, scrolling within itself if it's taller than that.
+ */
+export const placement = (
+  trigger: { top: number; bottom: number },
+  height: number,
+  windowHeight: number
+): Placement => {
+  const below = windowHeight - trigger.bottom - GAP - MARGIN
+  const above = trigger.top - GAP - MARGIN
+  if (height <= below || below >= above) return { above: false, maxHeight: height <= below ? undefined : below }
+  return { above: true, maxHeight: height <= above ? undefined : above }
+}
+
+/** Keeps the panel where it can be seen, as it opens and whenever it or the window changes size. */
+const usePlacement = (
+  open: boolean,
+  trigger: () => DOMRect | undefined,
+  panel: () => HTMLElement | undefined
+): Placement => {
+  const [placed, setPlaced] = useState(BELOW)
+  useLayoutEffect(() => {
+    const content = panel()
+    if (!open || !content) return undefined
+    const place = (): void => {
+      const box = trigger()
+      if (!box) return
+      const next = placement(box, content.scrollHeight, window.innerHeight)
+      setPlaced((last) => (last.above === next.above && last.maxHeight === next.maxHeight ? last : next))
+    }
+    place()
+    const resized = new ResizeObserver(place)
+    for (const child of content.children) resized.observe(child)
+    window.addEventListener("resize", place)
+    return () => {
+      resized.disconnect()
+      window.removeEventListener("resize", place)
+      setPlaced(BELOW)
+    }
+  }, [open, trigger, panel])
+  return placed
+}
 
 /** A button that opens a small panel beside it, closed by Escape or a click elsewhere. */
 export const Popover = ({
@@ -55,7 +109,6 @@ export const Popover = ({
   value,
   triggerClassName,
   alignEnd = false,
-  above = false,
   shortcut,
   opening,
   children
@@ -74,6 +127,10 @@ export const Popover = ({
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelId = useId()
+  // Stable, so placing runs as the panel opens and closes, not on every render.
+  const [triggerBox] = useState(() => () => button.current?.getBoundingClientRect())
+  const [panelElement] = useState(() => () => panel.current ?? undefined)
+  const placed = usePlacement(open, triggerBox, panelElement)
   useShortcuts(
     ShortcutScope.PAGE,
     shortcut
@@ -154,7 +211,9 @@ export const Popover = ({
         <div
           ref={panel}
           id={panelId}
-          className={[styles.panel, alignEnd ? styles.end : "", above ? styles.above : ""].join(" ").trim()}
+          className={[styles.panel, alignEnd ? styles.end : "", placed.above ? styles.above : ""].join(" ").trim()}
+          style={placed.maxHeight === undefined ? undefined : { maxHeight: placed.maxHeight, overflowY: "auto" }}
+          data-placed={placed.above ? "above" : "below"}
           role="dialog"
           aria-label={label}
         >

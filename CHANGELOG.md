@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **Menus stay in sight.** A menu opened near the foot of the window, such as a task's ⋯ on the last row, opens upwards instead of off the bottom; one too tall for either side scrolls within itself.
+
 ## 0.8.0 (2026-11-27)
 
 ### New

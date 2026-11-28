@@ -58,3 +58,12 @@ test("changing a task from its menu in a list, without opening it", async ({ tax
   await home.expectTasks(["H-2 Bleed the radiators", "H-3 Book the MOT"])
   await taxa.expectTaskCount(3)
 })
+
+test("a menu opened near the foot of the window turns upwards to stay in sight", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  for (let number = 1; number <= 16; number++) await taxa.matt.addTask(`Chore ${number}`, { domain: "H" })
+  const home = await (await (await taxa.openTab("Matt")).openInbox()).sidebar.openDomain("Home")
+
+  const menu = await home.openMenu("Chore 16")
+  await menu.expectInWindow()
+})
