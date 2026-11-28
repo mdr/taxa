@@ -318,8 +318,8 @@ Each time it comes round is an **occurrence**, kept as its history.
 - **When** is one choice made of the scheduled day and the horizon: today
   (scheduled today or before), on a day to come, soon, any time (neither: the
   default) or someday. A date beats a horizon, and choosing one clears the
-  other. Someday tasks stay out of lists and suggestions until you look at
-  Someday, though search still finds them.
+  other. Someday tasks are listed with the rest of their domain's and
+  tag's tasks, but stay out of Today's suggestions.
 - **Plan today** chooses today's tasks from suggestions (due or overdue, in
   progress, soon, due this week, important) or any task found, and puts them
   in order. Putting one in schedules it for today; taking one out leaves it

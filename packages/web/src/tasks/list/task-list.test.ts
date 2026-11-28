@@ -6,7 +6,16 @@ import { capturesWhen, isHome, listQuery, ListType } from "./task-list.ts"
 describe("task lists", () => {
   it("ask for the Inbox, a domain's tasks, or everything in progress", () => {
     expect(listQuery({ type: ListType.INBOX })).toEqual({ inbox: "true" })
-    expect(listQuery({ type: ListType.DOMAIN, prefix: "h" })).toEqual({ domain: "h", inbox: "false" })
+    // A domain's list, as a tag's, is all its tasks, someday ones too.
+    expect(listQuery({ type: ListType.DOMAIN, prefix: "h" })).toEqual({
+      domain: "h",
+      inbox: "false",
+      when: "TODAY,ON_A_DAY,SOON,ANY_TIME,SOMEDAY"
+    })
+    expect(listQuery({ type: ListType.TAG, name: "Garden" })).toEqual({
+      tag: "Garden",
+      when: "TODAY,ON_A_DAY,SOON,ANY_TIME,SOMEDAY"
+    })
     expect(listQuery({ type: ListType.IN_PROGRESS })).toEqual({ status: TaskStatus.IN_PROGRESS })
   })
 

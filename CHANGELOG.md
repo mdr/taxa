@@ -8,6 +8,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### Fixed
 
+- **Someday tasks are listed with the rest.** A domain's list (All tasks, with one domain) and a tag's list show someday tasks too, instead of only the Someday list.
 - **Menus stay in sight.** A menu opened near the foot of the window, such as a task's ⋯ on the last row, opens upwards instead of off the bottom; one too tall for either side scrolls within itself.
 
 ## 0.8.0 (2026-11-27)

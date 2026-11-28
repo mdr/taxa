@@ -47,13 +47,16 @@ interface DeadlinesList {
 
 export type TaskList = InboxList | DomainList | InProgressList | WhenList | TagList | DeadlinesList
 
+/** Whenever they're for, someday included: a domain's or a tag's list shows all its tasks. */
+const EVERY_WHEN = Object.values(When).join(",")
+
 export const listQuery = (list: TaskList): ListTasksQuery => {
   switch (list.type) {
     case ListType.INBOX:
       return { inbox: "true" }
     case ListType.DOMAIN:
-      // Its filed tasks: those still to sort out wait in the Inbox.
-      return { domain: list.prefix, inbox: "false" }
+      // Its filed tasks, someday ones too: those still to sort out wait in the Inbox.
+      return { domain: list.prefix, inbox: "false", when: EVERY_WHEN }
     case ListType.IN_PROGRESS:
       return { status: TaskStatus.IN_PROGRESS }
     case ListType.TODAY:
@@ -63,7 +66,7 @@ export const listQuery = (list: TaskList): ListTasksQuery => {
     case ListType.SOMEDAY:
       return { when: When.SOMEDAY }
     case ListType.TAG:
-      return { tag: list.name }
+      return { tag: list.name, when: EVERY_WHEN }
     case ListType.DEADLINES:
       return { due: "true" }
   }

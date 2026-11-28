@@ -2,7 +2,7 @@ import { Horizon, Priority } from "@taxa/shared/tasks/task"
 import { When } from "@taxa/shared/tasks/when"
 import { test } from "../fixtures/taxa-fixture.ts"
 
-test("choosing when a task's meant for from its menu in a list, someday ones going out of sight", async ({ taxa }) => {
+test("choosing when a task's meant for from its menu in a list, someday ones staying listed", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   await taxa.matt.addTask("Fix the tap", { domain: "H" })
   await taxa.matt.addTask("Book the MOT", { domain: "H" })
@@ -31,10 +31,11 @@ test("choosing when a task's meant for from its menu in a list, someday ones goi
 
   menu = await home.openMenu("Learn the banjo")
   await menu.setWhen(When.SOMEDAY)
-  await home.expectTasks(["H-1 Fix the tap", "H-2 Book the MOT"])
   await taxa.expectTask("H-3", { horizon: Horizon.SOMEDAY })
+  // A domain's list is all its tasks, someday ones too.
+  await home.expectTasks(["H-1 Fix the tap", "H-2 Book the MOT", "H-3 Learn the banjo"])
+  await home.expectHighlights("Learn the banjo", "Someday")
 
-  // Out of sight, but still to be found.
   const find = await home.keyboard.openCommandMenu()
   await find.search("banjo")
   await find.expectFoundTasks(["H-3 Learn the banjo"])
@@ -77,10 +78,17 @@ test("seeing what's meant for today, soon and someday, across domains", async ({
   await inbox.sidebar.expectCount("Soon", 2)
   await inbox.sidebar.expectCount("Someday", 1)
 
-  // A domain's rows say when each is meant for; any time says nothing.
+  // A domain's rows, someday ones too, say when each is meant for; any time says nothing.
   const home = await inbox.sidebar.openDomain("Home")
-  await home.expectTasks(["H-1 Fix the tap", "H-3 Book the MOT", "H-4 Research boilers", "H-7 Bleed the radiators"])
+  await home.expectTasks([
+    "H-1 Fix the tap",
+    "H-3 Book the MOT",
+    "H-4 Research boilers",
+    "H-6 Learn the banjo",
+    "H-7 Bleed the radiators"
+  ])
   await home.expectHighlights("Fix the tap", "Today")
+  await home.expectHighlights("Learn the banjo", "Someday")
   await home.expectHighlights("Book the MOT", "Fri 9 Jan")
   await home.expectHighlights("Research boilers", "Soon")
   await home.expectHighlights("Bleed the radiators", "")
