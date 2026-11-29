@@ -82,12 +82,33 @@ test("a tick the server refuses is taken back, and says why", async ({ taxa }) =
   await list.sidebar.openDomain("Home")
   await list.expectTasks(["H-1 Fix the tap"])
 
+  // The page doesn't hear of the agent's change, as when it and Matt's tick cross.
+  taxa.server.stopAnnouncingChanges()
   const claude = await taxa.matt.agent("Claude Code")
   await claude.changeTask("H-1", { priority: Priority.HIGH })
   await list.complete("Fix the tap")
   await list.expectRowProblem("Fix the tap", CONFLICT_NOTICE)
   await list.expectTasks(["H-1 Fix the tap"])
   await taxa.expectTask("H-1", { status: TaskStatus.OPEN })
+})
+
+test("what an agent changes shows at once, in a list and on its task's page", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Fix the tap", { domain: "H" })
+  const list = await (await taxa.openTab("Matt")).openInbox()
+  await list.sidebar.openDomain("Home")
+  await list.expectTasks(["H-1 Fix the tap"])
+
+  const claude = await taxa.matt.agent("Claude Code")
+  await claude.changeTask("H-1", { title: "Fix the kitchen tap" })
+  await claude.addTask("Bleed the radiators", { domain: "H", inbox: false })
+  await list.expectTasks(["H-1 Fix the kitchen tap", "H-2 Bleed the radiators"])
+
+  const tap = await list.openTask("Fix the kitchen tap")
+  await claude.changeStatus("H-1", TaskStatus.WAITING, "the plumber")
+  await tap.expectStatus(TaskStatus.WAITING)
+  await claude.changeTask("H-1", { title: "Fix the kitchen tap, at last" })
+  await tap.expectTitle("Fix the kitchen tap, at last")
 })
 
 test("a capture the server refuses says why, and keeps what was typed", async ({ taxa }) => {

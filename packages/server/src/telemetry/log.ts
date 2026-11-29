@@ -11,6 +11,9 @@ export const LOG_CODES = {
   request: {
     failed: "request.failed"
   },
+  changes: {
+    announceFailed: "changes.announceFailed"
+  },
   user: {
     created: "user.created",
     movedTimeZone: "user.movedTimeZone",

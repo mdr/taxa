@@ -2,6 +2,7 @@ import { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { Domain } from "@taxa/shared/domains/domain"
 import type { CreateTaskRequest, UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
 import type { Task, TaskStatus } from "@taxa/shared/tasks/task"
+import { ChangeStream } from "./change-stream.ts"
 
 /** Someone using Taxa through its API: a person, or one of their agents. */
 export class TestCaller {
@@ -24,6 +25,11 @@ export class TestCaller {
   /** Change some of a task's fields: `{ priority: Priority.URGENT }`. */
   changeTask(ref: string, set: UpdateTaskRequest["set"]): Promise<Task> {
     return this.client.updateTask(ref, { set })
+  }
+
+  /** Follow the changes this caller can see, as their browser does. */
+  followChanges(): Promise<ChangeStream> {
+    return ChangeStream.follow(this.httpUrl, this.secret)
   }
 
   /** Move a task to a status, saying who it's waiting on if given. */

@@ -22,6 +22,8 @@ import { countSignInable, ensurePeople, ensureUserNamed, userById } from "./user
 import type { SignInOptions } from "./auth/sign-in-config.ts"
 import { signInCookies } from "./auth/sign-in-cookies.ts"
 import { signInRoutes } from "./auth/sign-in-routes.ts"
+import { announceChanges, changeRoutes } from "./changes/change-routes.ts"
+import { inProcessChangeFeed, type ChangeFeed } from "./changes/change-feed.ts"
 
 export const OPENAPI_PATH = "/api/openapi.json"
 
@@ -45,6 +47,8 @@ export interface AppOptions {
   webRoot?: string
   /** People sign in through an identity provider. */
   signIn?: SignInOptions
+  /** Where changes are told of, for browsers to follow; this process's own if not given. */
+  changes?: ChangeFeed
 }
 
 export const createApp = async ({
@@ -55,7 +59,8 @@ export const createApp = async ({
   corsOrigins,
   devLogin,
   webRoot,
-  signIn
+  signIn,
+  changes = inProcessChangeFeed()
 }: AppOptions): Promise<TaxaApp> => {
   const { db } = database
   const devUserId = devLogin && (await ensureUserNamed(db, logger, devLogin.name, devLogin.timeZone, clock.now())).id
@@ -83,7 +88,9 @@ export const createApp = async ({
     info: { title: "Taxa", version: build, description: "Tasks for people and their agents." }
   })
   app.use("/api/*", authenticate(db, logger, devUser, signIn && { cookies: signInCookies(signIn), clock }))
+  app.use("/api/*", announceChanges(db, changes, logger))
   if (signIn) signInRoutes(app, db, logger, clock, signIn)
+  changeRoutes(app, changes)
   agentRoutes(app, db, logger, clock)
   domainRoutes(app, db, logger, clock)
   taskRoutes(app, db, logger, clock)

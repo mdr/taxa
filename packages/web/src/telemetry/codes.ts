@@ -8,7 +8,8 @@ export const LOG_CODES = {
     unhandledRejection: "app.unhandledRejection"
   },
   api: {
-    requestFailed: "api.requestFailed"
+    requestFailed: "api.requestFailed",
+    changesLost: "api.changesLost"
   },
   task: {
     changeRefused: "task.changeRefused"

@@ -20,6 +20,7 @@ import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
 import type { CallerUser } from "../auth/caller.ts"
 import { createUser, ensureUserNamed } from "../users/user-store.ts"
 import { pgliteDatabase } from "./pglite-database.ts"
+import { inProcessChangeFeed, type ChangeFeed } from "../changes/change-feed.ts"
 import type { SignInOptions } from "../auth/sign-in-config.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
 import { TestUser } from "./test-user.ts"
@@ -57,6 +58,7 @@ export class InProcessServer {
   readonly #devLogin: DevLogin | undefined
   #databaseOpen = true
   #closed = false
+  readonly #announcing: { on: boolean; listening: number }
 
   private constructor(
     server: ServerType,
@@ -65,8 +67,10 @@ export class InProcessServer {
     port: number,
     logs: LogRecord[],
     logger: ServerLogger,
-    devLogin: DevLogin | undefined
+    devLogin: DevLogin | undefined,
+    announcing: { on: boolean; listening: number }
   ) {
+    this.#announcing = announcing
     this.#server = server
     this.#database = database
     this.#devLogin = devLogin
@@ -95,6 +99,19 @@ export class InProcessServer {
       hostname: "127.0.0.1"
     })
     const port = await listen(server)
+    const feed = inProcessChangeFeed()
+    const announcing = { on: true, listening: 0 }
+    const changes: ChangeFeed = {
+      announce: (change) => (announcing.on ? feed.announce(change) : Promise.resolve()),
+      listen: (listener) => {
+        announcing.listening++
+        const stop = feed.listen(listener)
+        return () => {
+          announcing.listening--
+          stop()
+        }
+      }
+    }
     started.app = await createApp({
       database,
       clock,
@@ -103,9 +120,10 @@ export class InProcessServer {
       devLogin,
       webRoot,
       logger,
-      signIn: signIn?.(new URL(`http://127.0.0.1:${port}`))
+      signIn: signIn?.(new URL(`http://127.0.0.1:${port}`)),
+      changes
     })
-    return new InProcessServer(server, database, clock, port, logs, logger, devLogin)
+    return new InProcessServer(server, database, clock, port, logs, logger, devLogin, announcing)
   }
 
   /** A person with an API key of their own, who calls the API as themselves. */
@@ -132,6 +150,16 @@ export class InProcessServer {
       now
     )
     return new TestUser(this.httpUrl, name, secret)
+  }
+
+  /** How many are following changes now. */
+  get following(): number {
+    return this.#announcing.listening
+  }
+
+  /** Stop telling browsers of changes, as when one misses hearing of them. */
+  stopAnnouncingChanges(): void {
+    this.#announcing.on = false
   }
 
   /** Move the server's clock on, firing whatever falls due. */
@@ -200,7 +228,10 @@ export class InProcessServer {
   async close(): Promise<void> {
     if (this.#closed) return
     this.#closed = true
-    await new Promise((resolve) => this.#server.close(resolve))
+    const closing = new Promise((resolve) => this.#server.close(resolve))
+    // Streams of changes stay open until told otherwise.
+    if ("closeAllConnections" in this.#server) this.#server.closeAllConnections()
+    await closing
     if (this.#databaseOpen) await this.stopDatabase()
   }
 }

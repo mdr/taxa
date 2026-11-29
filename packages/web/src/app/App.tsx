@@ -33,6 +33,7 @@ import { SignInPage } from "../sign-in/SignInPage.tsx"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 import { problemMessage } from "../api/problem-message.ts"
 import { taxaApi } from "../api/taxa-api.ts"
+import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
 import { queryCommentCache } from "../tasks/comments/comment-cache.ts"
 import { queryTaskCache } from "../tasks/changes/task-cache.ts"
@@ -119,6 +120,7 @@ const Pages = () => (
 /** Signing in comes first; then, until there's a domain to put tasks in, choosing some is all there is to do. */
 const Layout = () => {
   const domains = useDomains()
+  useLiveChanges(domains.data !== undefined)
   const [location, navigate] = useLocation()
   const { clearProblems } = useTaskChanges()
   // A refused change is about the page it was made on.

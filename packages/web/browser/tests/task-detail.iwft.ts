@@ -57,6 +57,8 @@ test("a change based on an old version is refused, and the latest shown", async 
   const detail = await (await taxa.openTab("Matt")).openTask("H-1")
   await detail.expectPriority(Priority.NORMAL)
 
+  // The page doesn't hear of the agent's change, as when it and Matt's cross.
+  taxa.server.stopAnnouncingChanges()
   const claude = await taxa.matt.agent("Claude Code")
   await claude.changeTask("H-1", { priority: Priority.URGENT })
   await detail.setPriority(Priority.LOW)

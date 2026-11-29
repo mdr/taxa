@@ -481,10 +481,22 @@ offline editing from the start, even though it ships in stages.
 - **IDs come from the client** (UUIDv7), so a task created offline is a
   real task straight away.
 - **Change feed:** every change is in the activity log with an increasing
-  sequence number. `GET /changes?since=N` (`taxa changes`) tells a client or
-  agent what has changed, and the web app gets live updates over
-  Server-Sent Events, driven by Postgres `LISTEN/NOTIFY` behind a small
-  interface (PGlite in tests, `pg` in production).
+  sequence number. `GET /changes?since=N` (`taxa changes`) will tell a client
+  or agent what has changed.
+- **Live updates:** the web app follows `GET /api/changes/stream`, a stream
+  of Server-Sent Events with one `changed` event whenever something its
+  person can see changes, and fetches what it shows again (all of it,
+  gathered over 200ms). Every request through the API that changes
+  something and succeeds is announced, to the person who made it (or whose
+  agent did) and everyone sharing a domain with them. A stream dropped and
+  reopened fetches everything, for what it missed. Announcing and hearing go
+  through a `ChangeFeed` (`announce`, `listen`); with one server it's
+  in-process. Servers sharing a database would swap in one over Postgres
+  `LISTEN/NOTIFY`, a `NOTIFY` per announcement and one connection per
+  server `LISTEN`ing, with nothing else changing: a change is plain JSON for
+  that reason. Once the change feed above exists, events could carry its
+  sequence number as their `id`, for a reopened stream to ask only for what
+  it missed.
 - **Offline:** the web app keeps a full copy of the person's data in
   IndexedDB and queues operations while offline. Back online, the server
   replays the queue on top of whatever happened meanwhile, and the client

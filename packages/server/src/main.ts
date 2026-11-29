@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server"
 import { z } from "zod"
 import { realClock } from "@taxa/shared/clock"
 import { createApp } from "./app.ts"
+import { inProcessChangeFeed } from "./changes/change-feed.ts"
 import { clearOldBin } from "./tasks/task-purge.ts"
 import { configFrom, type Config } from "./config.ts"
 import { signInFrom, type SignInOptions } from "./auth/sign-in-config.ts"
@@ -33,7 +34,9 @@ const app = await createApp({
   logger,
   devLogin: config.TAXA_DEV_USER ? { name: config.TAXA_DEV_USER, timeZone: config.TAXA_TIME_ZONE } : undefined,
   webRoot: config.TAXA_WEB_ROOT,
-  signIn
+  signIn,
+  // One server: it tells only itself. More would share theirs over Postgres's LISTEN/NOTIFY.
+  changes: inProcessChangeFeed()
 })
 
 serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, ({ address, port }) =>
