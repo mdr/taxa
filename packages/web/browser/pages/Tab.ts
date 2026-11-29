@@ -28,6 +28,39 @@ export class Tab extends PageObject {
     await this.#page.setViewportSize({ width: 410, height: 914 })
   }
 
+  /** Taxa can be installed as an app: its manifest names it and where it starts, and its icons are there. */
+  async expectInstallable(): Promise<void> {
+    await this.#page.goto(`${this.#baseUrl}/`)
+    const href = await this.#page.locator('link[rel="manifest"]').getAttribute("href")
+    expect(href).toBe("/manifest.webmanifest")
+    const manifest = (await (await this.#page.request.get(`${this.#baseUrl}${href}`)).json()) as {
+      name: string
+      start_url: string
+      display: string
+      icons: { src: string; sizes: string; purpose: string }[]
+    }
+    expect([manifest.name, manifest.start_url, manifest.display]).toEqual(["Taxa", "/today", "standalone"])
+    expect(manifest.icons.map(({ sizes, purpose }) => `${sizes} ${purpose}`)).toEqual([
+      "192x192 any",
+      "512x512 any",
+      "192x192 maskable",
+      "512x512 maskable"
+    ])
+    for (const { src } of manifest.icons) {
+      const icon = await this.#page.request.get(`${this.#baseUrl}${src}`)
+      expect(icon.headers()["content-type"], src).toBe("image/png")
+    }
+    // And Chrome, asked, finds nothing in the way of installing it, but that a test's browser is incognito.
+    const devTools = await this.#page.context().newCDPSession(this.#page)
+    await expect
+      .poll(async () =>
+        (await devTools.send("Page.getInstallabilityErrors")).installabilityErrors
+          .map(({ errorId }) => errorId)
+          .filter((errorId) => errorId !== "in-incognito")
+      )
+      .toEqual([])
+  }
+
   /** The app logged these codes, in this order, among others. */
   async expectLogged(codes: string[]): Promise<void> {
     await expect

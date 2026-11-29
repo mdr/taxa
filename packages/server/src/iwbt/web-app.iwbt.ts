@@ -14,6 +14,7 @@ const webRoot = join(folder, "dist")
 mkdirSync(join(webRoot, "assets"), { recursive: true })
 writeFileSync(join(webRoot, "index.html"), INDEX)
 writeFileSync(join(webRoot, "assets", "app-1a2b.js"), SCRIPT)
+writeFileSync(join(webRoot, "manifest.webmanifest"), '{"name":"Taxa"}')
 writeFileSync(join(folder, "secret.txt"), SECRET)
 
 describe("the built web app, served beside the API", () => {
@@ -42,6 +43,13 @@ describe("the built web app, served beside the API", () => {
     expect(response.headers.get("Content-Type")).toContain("javascript")
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable")
     expect(await response.text()).toBe(SCRIPT)
+  })
+
+  it("serves its manifest as one, for it to be installed as an app", async ({ server }) => {
+    const response = await fetch(`${server.httpUrl}/manifest.webmanifest`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Content-Type")).toContain("application/manifest+json")
+    expect(response.headers.get("Cache-Control")).toBe("no-cache")
   })
 
   it("says an asset that isn't there is missing, rather than sending the page", async ({ server }) => {

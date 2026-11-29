@@ -31,3 +31,10 @@ test("on a phone, the lists fold away behind a button, and a list fits the scree
   await personal.expectTasks([`P-2 ${title}`])
   await personal.expectAccessible()
 })
+
+test("Taxa can be installed on a phone as an app of its own", async ({ taxa }) => {
+  await taxa.matt.addDomain("Personal", "P")
+  const tab = await taxa.openTab("Matt")
+  await tab.onPhone()
+  await tab.expectInstallable()
+})

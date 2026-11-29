@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Install Taxa as an app.** On an Android phone, Chrome's menu now offers Install app, putting Taxa in your app drawer with its own icon and window, without the browser's address bar; it opens on Today. On a desktop, Chrome and Edge offer it too. The bar above it takes Taxa's colour, light or dark as you've chosen.
+
 ## 0.11.0 (2026-11-29)
 
 ### New

@@ -21,10 +21,22 @@ const loadTheme = (): Theme => {
   }
 }
 
+/**
+ * The bar above the page, in an installed app or a phone's browser, in the sidebar's colour: as the system has it
+ * (index.html's colours for light and dark), or the chosen theme's, whatever the system says.
+ */
+const colourBar = (theme: Theme, root: HTMLElement): void => {
+  const sidebar = getComputedStyle(root).getPropertyValue("--sidebar").trim()
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.content = theme === Theme.SYSTEM || sidebar === "" ? (meta.dataset["system"] ?? meta.content) : sidebar
+  }
+}
+
 /** Shows the page in it: global.css takes `data-theme` over the system's choice. */
 const applyTheme = (theme: Theme, root: HTMLElement = document.documentElement): void => {
   if (theme === Theme.SYSTEM) delete root.dataset["theme"]
   else root.dataset["theme"] = theme
+  colourBar(theme, root)
 }
 
 const listeners = new Set<() => void>()

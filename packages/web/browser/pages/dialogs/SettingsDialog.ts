@@ -5,6 +5,8 @@ import { settingsDialogTestIds } from "../../../src/settings/SettingsDialogTestI
 
 /** The page's background colour in each theme, as the browser gives it. */
 const BACKGROUND = { light: "rgb(251, 250, 248)", dark: "rgb(25, 25, 23)" }
+/** The bar above the page, in the sidebar's colour. */
+const BAR = { light: "#f4f2ee", dark: "#141413" }
 
 /** Settings: how Taxa looks, its keys, and the account. */
 export class SettingsDialog extends PageObject {
@@ -41,6 +43,16 @@ export class SettingsDialog extends PageObject {
     await expect
       .poll(() => this.#page.evaluate(() => getComputedStyle(document.body).backgroundColor))
       .toBe(BACKGROUND[look])
+    // The theme colour the browser takes: the one for the system's scheme, of those given.
+    await expect
+      .poll(() =>
+        this.#page.evaluate(() =>
+          [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')]
+            .filter(({ media }) => !media || matchMedia(media).matches)
+            .map(({ content }) => content)
+        )
+      )
+      .toEqual([BAR[look]])
   }
 
   /** The system, or the browser, as set light or dark. */
