@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Waiting, on the web.** A waiting task's page now leads with what it's waiting on and when to follow it up, both to change, and a Stop waiting button. Choosing Waiting asks on what straight away; follow-ups can be picked from tomorrow to six months off, or any date.
+
 ## 0.9.0 (2026-11-29)
 
 ### New

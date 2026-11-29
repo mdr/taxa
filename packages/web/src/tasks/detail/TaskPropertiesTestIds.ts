@@ -9,6 +9,5 @@ export const taskPropertiesTestIds = {
   repeat: "TaskProperties.repeat",
   estimate: "TaskProperties.estimate",
   inProgressBy: "TaskProperties.inProgressBy",
-  waiting: "TaskProperties.waiting",
   cancelledReason: "TaskProperties.cancelledReason"
 }

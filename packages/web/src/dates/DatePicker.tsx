@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useState } from "react"
 import styles from "./DatePicker.module.css"
 import { datePickerTestIds } from "./DatePickerTestIds.ts"
-import { dateShortcuts } from "./date-shortcuts.ts"
+import { dateShortcuts, type DateShortcut } from "./date-shortcuts.ts"
 import { firstOfMonth, monthGrid, monthName } from "./month-grid.ts"
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
@@ -23,9 +23,21 @@ interface DatePickerProps {
   time?: TimeSetting
   /** What the date is, for analytics, which name each of its controls after it: `TaskRow.due`. */
   track: string
+  /** The quick choices, in place of today, tomorrow, the weekend and next week. */
+  shortcuts?: DateShortcut[]
+  /** Whether it can be left with no date; by default it can. */
+  clearable?: boolean
 }
 
-export const DatePicker = ({ value, today, onChoose, time, track }: DatePickerProps) => {
+export const DatePicker = ({
+  value,
+  today,
+  onChoose,
+  time,
+  track,
+  shortcuts = dateShortcuts(today),
+  clearable = true
+}: DatePickerProps) => {
   const [typed, setTyped] = useState("")
   const [timeTyped, setTimeTyped] = useState(time?.value ?? "")
   const [month, setMonth] = useState(firstOfMonth(value ?? today))
@@ -61,7 +73,7 @@ export const DatePicker = ({ value, today, onChoose, time, track }: DatePickerPr
         </p>
       )}
       <div className={styles.shortcuts}>
-        {dateShortcuts(today).map(({ label, date }) => (
+        {shortcuts.map(({ label, date }) => (
           <button
             key={label}
             type="button"
@@ -152,7 +164,7 @@ export const DatePicker = ({ value, today, onChoose, time, track }: DatePickerPr
           />
         </label>
       )}
-      {value && (
+      {value && clearable && (
         <button
           type="button"
           className={styles.clear}

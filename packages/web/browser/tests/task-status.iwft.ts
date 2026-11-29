@@ -11,7 +11,7 @@ test("taking a task through its statuses from its page", async ({ taxa }) => {
   await detail.expectStatus(TaskStatus.IN_PROGRESS)
   await detail.expectWorkingOn("Matt is working on this")
   await detail.setStatus(TaskStatus.WAITING)
-  await detail.expectWaiting("Waiting, follow up Mon 12 Jan")
+  await detail.waiting.expect("", "Mon 12 Jan")
   await detail.setStatus(TaskStatus.DONE)
   await detail.expectStatus(TaskStatus.DONE)
   await detail.setStatus(TaskStatus.OPEN)
@@ -33,9 +33,39 @@ test("a task waiting on someone says who, on its page and in its list", async ({
   await taxa.matt.addTask("Fix the boiler", { domain: "H" })
   await taxa.matt.changeStatus("H-1", TaskStatus.WAITING, "the engineer")
   const detail = await (await taxa.openTab("Matt")).openTask("H-1")
-  await detail.expectWaiting("Waiting on the engineer, follow up Mon 12 Jan")
+  await detail.waiting.expect("the engineer", "Mon 12 Jan")
   const list = await detail.sidebar.openDomain("Home")
   await list.expectHighlights("Fix the boiler", "Waiting on the engineer")
+})
+
+test("made to wait from its page, it asks on what and when to follow up, then can stop", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Sell or dispose of the floppy drive", { domain: "H" })
+  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+
+  await detail.setStatus(TaskStatus.WAITING)
+  await detail.waiting.expectAskedOnWhat()
+  await detail.waiting.sayOn("moving house, and imaging any disks")
+  await detail.waiting.followUp("In 3 months")
+  await detail.waiting.expect("moving house, and imaging any disks", "Sun 5 Apr")
+  await taxa.expectTask("H-1", {
+    status: TaskStatus.WAITING,
+    waitingOn: "moving house, and imaging any disks",
+    followUp: "2026-04-05"
+  })
+  const list = await detail.sidebar.openDomain("Home")
+  await list.expectHighlights("Sell or dispose of the floppy drive", "Waiting on moving house, and imaging any disks")
+
+  const again = await list.openTask("Sell or dispose of the floppy drive")
+  // Said nothing, it's still waiting, and still following up then.
+  await again.waiting.sayOn("")
+  await again.waiting.expect("", "Sun 5 Apr")
+  await again.keyboard.press("mod+z")
+  await again.waiting.expect("moving house, and imaging any disks", "Sun 5 Apr")
+  await again.waiting.stop()
+  await again.waiting.expectNotWaiting()
+  await again.expectStatus(TaskStatus.OPEN)
+  await again.expectAccessible()
 })
 
 test("undoing marking a task done puts back what it was waiting on", async ({ taxa }) => {

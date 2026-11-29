@@ -13,6 +13,7 @@ import { UndoToast } from "./UndoToast.ts"
 import { TaskTags } from "./task-parts/TaskTags.ts"
 import { TaskFiling } from "./task-parts/TaskFiling.ts"
 import { TaskLinks } from "./task-parts/TaskLinks.ts"
+import { TaskWaiting } from "./task-parts/TaskWaiting.ts"
 import { TaskComments } from "./task-parts/TaskComments.ts"
 import { TaskChecklist } from "./task-parts/TaskChecklist.ts"
 import { datePickerTestIds } from "../../src/dates/DatePickerTestIds.ts"
@@ -41,6 +42,7 @@ export class TaskDetailPage extends PageObject {
   readonly filing: TaskFiling
   readonly comments: TaskComments
   readonly links: TaskLinks
+  readonly waiting: TaskWaiting
   readonly checklist: TaskChecklist
   /** Shown once it's marked done here. */
   readonly toast: UndoToast
@@ -56,6 +58,7 @@ export class TaskDetailPage extends PageObject {
     this.filing = new TaskFiling(page)
     this.comments = new TaskComments(page)
     this.links = new TaskLinks(page)
+    this.waiting = new TaskWaiting(page)
     this.checklist = new TaskChecklist(page)
     this.toast = new UndoToast(page)
   }
@@ -131,10 +134,6 @@ export class TaskDetailPage extends PageObject {
 
   async expectStatus(status: TaskStatus): Promise<void> {
     await expect(this.#page.getByTestId(taskPropertiesTestIds.status)).toHaveAttribute("data-value", status)
-  }
-
-  async expectWaiting(text: string): Promise<void> {
-    await expect(this.#page.getByTestId(taskPropertiesTestIds.waiting)).toHaveText(text)
   }
 
   /** Opens the priority with the keyboard, moves to it with the arrow keys, and picks it with Enter. */

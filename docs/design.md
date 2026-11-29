@@ -140,6 +140,9 @@ owner's oldest domain, still in the Inbox; `7` and `IN-7` still find them.
   A claim with no activity for a while is flagged as stale.
 - **Waiting** records what it's waiting on and a follow-up date (by default
   about a week). When that date comes, the task shows up again in Today.
+  On a task's page, a waiting task leads with both, to say or change: made
+  to wait there, it asks on what, and offers follow-ups from tomorrow to six
+  months off.
 - **Done** and **cancelled** record when, and cancelled can record why.
 
 **Changing several at once.** On any list, Select (or Space on a task, or

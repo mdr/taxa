@@ -1,4 +1,3 @@
-import { formatDay } from "@taxa/shared/dates/date-format"
 import type { Domain } from "@taxa/shared/domains/domain"
 import { actorText } from "@taxa/shared/identity/actor-text"
 import { ClearableField } from "@taxa/shared/tasks/task-requests"
@@ -22,6 +21,8 @@ import { StatusIcon } from "../StatusIcon.tsx"
 import { capitalised } from "../../ui/capitalised.ts"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { TagsProperty } from "../../tags/TagsProperty.tsx"
+import { useState } from "react"
+import { WaitingPanel } from "./WaitingPanel.tsx"
 
 /** What When can choose for a repeating task, which always has a day it's next for. */
 const REPEATING_WHENS: ReadonlySet<string> = new Set([When.TODAY])
@@ -42,8 +43,13 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
   const WhenIcon = WHEN_ICONS[when]
   const dueTone =
     task.due === undefined || task.due > today ? DateTone.PLAIN : task.due === today ? DateTone.TODAY : DateTone.OVERDUE
+  // Made to wait here, so its panel asks on what.
+  const [madeToWait, setMadeToWait] = useState(false)
   return (
     <div className={styles.properties}>
+      {task.status === TaskStatus.WAITING && (
+        <WaitingPanel key={task.id} task={task} today={today} change={change} focus={madeToWait} />
+      )}
       <ChoiceProperty
         label="Status"
         testId={taskPropertiesTestIds.status}
@@ -68,13 +74,14 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
             ? [{ value: SKIP, label: "Skip this time", icon: <SkipForward size={15} aria-hidden /> }]
             : [])
         ]}
-        onChoose={(status) =>
+        onChoose={(status) => {
+          setMadeToWait((status as TaskStatus) === TaskStatus.WAITING && task.status !== TaskStatus.WAITING)
           change(
             status === SKIP
               ? { type: TaskChangeType.OCCURRENCE, request: { outcome: OccurrenceOutcome.SKIPPED } }
               : { type: TaskChangeType.STATUS, request: { status: status as TaskStatus } }
           )
-        }
+        }}
       />
       <ChoiceProperty
         label="Priority"
@@ -175,13 +182,6 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
       {task.inProgressBy && (
         <p className={styles.note} data-testid={taskPropertiesTestIds.inProgressBy}>
           <StatusIcon status={TaskStatus.IN_PROGRESS} /> {actorText(task.inProgressBy)} is working on this
-        </p>
-      )}
-      {task.status === TaskStatus.WAITING && (
-        <p className={styles.note} data-testid={taskPropertiesTestIds.waiting}>
-          <StatusIcon status={TaskStatus.WAITING} />
-          Waiting{task.waitingOn ? ` on ${task.waitingOn}` : ""}
-          {task.followUp ? `, follow up ${formatDay(task.followUp, today)}` : ""}
         </p>
       )}
       {task.cancelledReason && (
