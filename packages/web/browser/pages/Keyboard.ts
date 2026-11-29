@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 import { PageObject } from "./steps.ts"
-import { CommandMenu } from "./CommandMenu.ts"
-import { ShortcutsHelp } from "./ShortcutsHelp.ts"
+import { CommandMenu } from "./dialogs/CommandMenu.ts"
+import { ShortcutsHelp } from "./dialogs/ShortcutsHelp.ts"
+import { SettingsDialog } from "./dialogs/SettingsDialog.ts"
 import { TaskDetailPage } from "./TaskDetailPage.ts"
 import { SequenceHint } from "./SequenceHint.ts"
 import { SessionSetupPage } from "./SessionSetupPage.ts"
@@ -67,6 +68,11 @@ export class Keyboard extends PageObject {
   async openCommandMenu(): Promise<CommandMenu> {
     await this.press("mod+k")
     return new CommandMenu(this.#page)
+  }
+
+  async openSettings(): Promise<SettingsDialog> {
+    await this.press("mod+,")
+    return new SettingsDialog(this.#page)
   }
 
   async openShortcuts(): Promise<ShortcutsHelp> {

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
-import { expectAccessible } from "./accessibility.ts"
-import { PageObject } from "./steps.ts"
-import { purgeDialogTestIds } from "../../src/tasks/bin/PurgeDialogTestIds.ts"
+import { expectAccessible } from "../accessibility.ts"
+import { PageObject } from "../steps.ts"
+import { purgeDialogTestIds } from "../../../src/tasks/bin/PurgeDialogTestIds.ts"
 
 /** Asking before tasks in the bin are deleted forever. */
 export class PurgeDialog extends PageObject {

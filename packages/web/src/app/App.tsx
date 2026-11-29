@@ -43,6 +43,7 @@ import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 import { pageOpened } from "../telemetry/page-opened.ts"
 import { appShortcuts } from "../shortcuts/app-shortcuts.ts"
 import { ShortcutsHelp } from "../shortcuts/ShortcutsHelp.tsx"
+import { SettingsDialog } from "../settings/SettingsDialog.tsx"
 import { CommandMenu } from "../shortcuts/CommandMenu.tsx"
 import { SequenceHint } from "../shortcuts/SequenceHint.tsx"
 import { localShortcutSettings } from "../shortcuts/shortcut-settings.ts"
@@ -57,6 +58,7 @@ import {
   ShortcutScope,
   ShortcutService,
   useHelpOpen,
+  useSettingsOpen,
   useMenuOpen,
   useKeyboardShortcuts,
   useShortcutActions,
@@ -126,6 +128,7 @@ const Layout = () => {
   )
   const shortcuts = useShortcutActions()
   const helpOpen = useHelpOpen()
+  const settingsOpen = useSettingsOpen()
   const menuOpen = useMenuOpen()
   const followingOn = useFollowingOn()
   const history = useUndo()
@@ -147,6 +150,7 @@ const Layout = () => {
         {domains.isError && <p role="alert">{problemMessage(domains.error)}</p>}
       </main>
       {helpOpen && <ShortcutsHelp />}
+      {settingsOpen && <SettingsDialog />}
       {menuOpen && <CommandMenu />}
       <SequenceHint />
       {followingOn && <FollowOnDialog key={followingOn.id} from={followingOn} />}

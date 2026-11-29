@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { PageObject } from "./steps.ts"
-import { FollowOnDialog } from "./FollowOnDialog.ts"
+import { FollowOnDialog } from "./dialogs/FollowOnDialog.ts"
 import { undoToastTestIds } from "../../src/tasks/list/UndoToastTestIds.ts"
 
 /** The offer to undo marking a task done or deleting it, and to add what follows on. */

@@ -41,8 +41,9 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Dark: the system's choice, unless the person chose light in Settings… */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: #191917;
     --surface: #222220;
     --sidebar: #141413;
@@ -76,6 +77,47 @@
     --priority-normal: #7c7a73;
     --priority-low: #86a9d6;
   }
+}
+
+/* …or chosen in Settings whatever the system says. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #191917;
+  --surface: #222220;
+  --sidebar: #141413;
+  --hover: rgb(255 250 240 / 6%);
+  --selected: rgb(255 250 240 / 10%);
+  --border: #2f2e2b;
+  --border-strong: #3d3c38;
+  --text: #ecebe7;
+  --muted: #a6a39b;
+  --faint: #7c7a73;
+  --logo: #a9bd52;
+  --accent: #6cc79a;
+  --accent-soft: #1f3a2c;
+  --accent-text: #0f2419;
+  --danger: #f08a78;
+  --danger-soft: #3d221d;
+  --warning: #e9a94a;
+  --notice: #3a3218;
+  --tag-bg: #2b3038;
+  --tag-text: #c5cdd9;
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 8%), 0 12px 32px rgb(0 0 0 / 50%);
+
+  --status-open: #8f8c84;
+  --status-in-progress: #e8a93a;
+  --status-waiting: #a88ae6;
+  --status-done: #5cc58c;
+  --status-cancelled: #75726b;
+
+  --priority-urgent: #f07560;
+  --priority-high: #f0a04a;
+  --priority-normal: #7c7a73;
+  --priority-low: #86a9d6;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 * {

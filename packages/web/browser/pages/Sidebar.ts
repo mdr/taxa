@@ -3,7 +3,10 @@ import { PageObject } from "./steps.ts"
 import { sidebarTestIds } from "../../src/app/SidebarTestIds.ts"
 import { buildVersionTestIds } from "../../src/app/BuildVersionTestIds.ts"
 import { newDomainFormTestIds } from "../../src/domains/NewDomainFormTestIds.ts"
-import { ShortcutsHelp } from "./ShortcutsHelp.ts"
+import { ShortcutsHelp } from "./dialogs/ShortcutsHelp.ts"
+import { SettingsDialog } from "./dialogs/SettingsDialog.ts"
+import { appMenuTestIds } from "../../src/app/AppMenuTestIds.ts"
+import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { BinPage } from "./BinPage.ts"
 import { SessionPlannerPage } from "./SessionPlannerPage.ts"
@@ -164,8 +167,28 @@ export class Sidebar extends PageObject {
     await expect(version).toHaveAttribute("title", `Build ${build}`)
   }
 
+  /** Chooses from the menu at the foot of the sidebar: `Settings`, `Keyboard shortcuts`. */
+  async #fromAppMenu(choice: string): Promise<void> {
+    await this.#page.getByTestId(appMenuTestIds.menu).click()
+    await this.#page.getByTestId(optionListTestIds.option).filter({ hasText: choice }).click()
+  }
+
+  /** What the menu at the foot of the sidebar offers. */
+  async expectAppMenu(choices: string[]): Promise<void> {
+    await this.#page.getByTestId(appMenuTestIds.menu).click()
+    await expect(this.#page.getByTestId(optionListTestIds.option)).toHaveText(
+      choices.map((choice) => new RegExp(`^${choice}`))
+    )
+    await this.#page.keyboard.press("Escape")
+  }
+
   async openShortcuts(): Promise<ShortcutsHelp> {
-    await this.#page.getByTestId(sidebarTestIds.shortcuts).click()
+    await this.#fromAppMenu("Keyboard shortcuts")
     return new ShortcutsHelp(this.#page)
+  }
+
+  async openSettings(): Promise<SettingsDialog> {
+    await this.#fromAppMenu("Settings")
+    return new SettingsDialog(this.#page)
   }
 }

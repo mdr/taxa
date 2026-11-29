@@ -73,6 +73,7 @@ test("the list of shortcuts, and turning single-key ones off", async ({ taxa }) 
     "Add a task C",
     "Show keyboard shortcuts ?",
     "Find a command or task ⌘K",
+    "Open settings ⌘,",
     "Undo the last change ⌘Z",
     "Redo what was undone ⌘⇧Z",
     "Today G then T",
@@ -108,6 +109,7 @@ test("the list of shortcuts, and turning single-key ones off", async ({ taxa }) 
   await help.setSingleKeys(false)
   await help.expectShortcuts([
     "Find a command or task ⌘K",
+    "Open settings ⌘,",
     "Undo the last change ⌘Z",
     "Redo what was undone ⌘⇧Z",
     "Next task ↓",

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { PageObject } from "../steps.ts"
-import { FollowOnDialog } from "../FollowOnDialog.ts"
+import { FollowOnDialog } from "../dialogs/FollowOnDialog.ts"
 import { followOnLinksTestIds } from "../../../src/tasks/follow-ons/FollowOnLinksTestIds.ts"
 import { taskDetailPageTestIds } from "../../../src/tasks/detail/TaskDetailPageTestIds.ts"
 

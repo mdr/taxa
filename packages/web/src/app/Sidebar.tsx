@@ -1,4 +1,4 @@
-import { CalendarClock, Inbox, Keyboard, Layers, Tag, Timer, Trash2 } from "lucide-react"
+import { CalendarClock, Inbox, Layers, Tag, Timer, Trash2 } from "lucide-react"
 import { tagPath } from "../tags/tag-paths.ts"
 import { useTags } from "../tags/tag-queries.ts"
 import { Link, useLocation } from "wouter"
@@ -18,7 +18,6 @@ import { When } from "@taxa/shared/tasks/when"
 import type { ReactNode } from "react"
 import type { Domain } from "@taxa/shared/domains/domain"
 import { TaskStatus } from "@taxa/shared/tasks/task"
-import { useShortcutActions } from "../shortcuts/shortcut-service.ts"
 import type { Session } from "@taxa/shared/sessions/session"
 import { sessionTimeline } from "@taxa/shared/sessions/session-timeline"
 import { useCurrentSession } from "../sessions/session-queries.ts"
@@ -28,7 +27,7 @@ import { useNow } from "../sessions/use-now.ts"
 import { DEADLINES_PATH, isComingUp } from "../deadlines/deadlines.ts"
 import { useToday } from "../dates/use-today.ts"
 import { BuildVersion } from "./BuildVersion.tsx"
-import { SignOutButton } from "../sign-in/SignOutButton.tsx"
+import { AppMenu } from "./AppMenu.tsx"
 
 /** Time left on the task under way, or how far over it's run. */
 const SessionLeft = ({ session }: { session: Session }) => {
@@ -225,7 +224,6 @@ export const Sidebar = () => {
   const inProgressCount = inProgress.data?.length ?? 0
   const current = (href: string) => (location === href ? "page" : undefined)
   const inboxCount = inbox.data?.length ?? 0
-  const { openHelp } = useShortcutActions()
   const session = useCurrentSession().data?.session
   return (
     <nav className={styles.sidebar} aria-label="Lists">
@@ -296,20 +294,10 @@ export const Sidebar = () => {
         <Trash2 size={16} className={styles.linkIcon} aria-hidden />
         <span className={styles.name}>Bin</span>
       </Link>
-      <button
-        type="button"
-        className={styles.shortcuts}
-        onClick={openHelp}
-        aria-keyshortcuts="Shift+?"
-        data-testid={sidebarTestIds.shortcuts}
-        data-track="Sidebar.shortcuts"
-      >
-        <Keyboard size={16} aria-hidden />
-        Keyboard shortcuts
-        <kbd className={styles.shortcutsKey}>?</kbd>
-      </button>
-      <SignOutButton />
-      <BuildVersion />
+      <div className={styles.foot}>
+        <AppMenu />
+        <BuildVersion />
+      </div>
     </nav>
   )
 }

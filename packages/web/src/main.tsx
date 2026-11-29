@@ -6,8 +6,10 @@ import "./global.css"
 import { appLogger } from "./telemetry/app-telemetry.ts"
 import { LOG_CODES } from "./telemetry/codes.ts"
 import { logUncaughtErrors } from "./telemetry/error-listeners.ts"
+import { startTheme } from "./settings/theme.ts"
 
 logUncaughtErrors(window, appLogger)
+startTheme()
 appLogger.info(LOG_CODES.app.started, "the app started", { path: window.location.pathname })
 
 const root = document.getElementById("root")

@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test"
-import { PageObject } from "./steps.ts"
-import { expectAccessible } from "./accessibility.ts"
-import { TaskDetailPage } from "./TaskDetailPage.ts"
-import { commandMenuTestIds } from "../../src/shortcuts/CommandMenuTestIds.ts"
+import { PageObject } from "../steps.ts"
+import { expectAccessible } from "../accessibility.ts"
+import { TaskDetailPage } from "../TaskDetailPage.ts"
+import { commandMenuTestIds } from "../../../src/shortcuts/CommandMenuTestIds.ts"
 
 /** The ⌘K command menu. */
 export class CommandMenu extends PageObject {

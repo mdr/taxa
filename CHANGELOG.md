@@ -8,6 +8,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
+- **Settings, and a dark mode you can choose.** The menu at the foot of the sidebar, under your name, opens Settings (or ⌘,), the keyboard shortcuts, and Sign out. In Settings, Appearance chooses System, Light or Dark for this device, remembered next time; Keyboard turns single-key shortcuts on or off.
 - **Waiting, on the web.** A waiting task's page now leads with what it's waiting on and when to follow it up, both to change, and a Stop waiting button. Choosing Waiting asks on what straight away; follow-ups can be picked from tomorrow to six months off, or any date.
 
 ## 0.9.0 (2026-11-29)

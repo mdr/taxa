@@ -61,6 +61,10 @@ export const ANALYTICS_CODES = {
   shortcutsHelp: {
     opened: "shortcutsHelp.opened"
   },
+  settings: {
+    opened: "settings.opened",
+    themeChosen: "settings.themeChosen"
+  },
   commandMenu: {
     opened: "commandMenu.opened",
     commandRun: "commandMenu.commandRun",

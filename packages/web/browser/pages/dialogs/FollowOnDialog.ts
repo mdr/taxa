@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
-import { PageObject } from "./steps.ts"
-import { expectAccessible } from "./accessibility.ts"
-import { followOnDialogTestIds } from "../../src/tasks/follow-ons/FollowOnDialogTestIds.ts"
+import { PageObject } from "../steps.ts"
+import { expectAccessible } from "../accessibility.ts"
+import { followOnDialogTestIds } from "../../../src/tasks/follow-ons/FollowOnDialogTestIds.ts"
 
 type WhenChoice = "Any time" | "Today" | "Soon" | "Someday"
 

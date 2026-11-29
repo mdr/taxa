@@ -56,6 +56,7 @@ export interface ShortcutState {
   /** Keys pressed so far of a sequence. */
   pending: readonly string[]
   helpOpen: boolean
+  settingsOpen: boolean
   menuOpen: boolean
   /** Shortcuts without ⌘ or Ctrl, which can clash with a screen reader's keys: each person can turn them off. */
   singleKeys: boolean
@@ -71,6 +72,8 @@ export interface ShortcutActions {
   active: () => readonly Shortcut[]
   openHelp: () => void
   closeHelp: () => void
+  openSettings: () => void
+  closeSettings: () => void
   openMenu: () => void
   closeMenu: () => void
   setSingleKeys: (on: boolean) => void
@@ -120,6 +123,7 @@ export class ShortcutService extends AbstractService<ShortcutState> implements S
       layers: [],
       pending: [],
       helpOpen: false,
+      settingsOpen: false,
       menuOpen: false,
       singleKeys: settings.loadSingleKeys(),
       focusRequest: undefined
@@ -170,7 +174,7 @@ export class ShortcutService extends AbstractService<ShortcutState> implements S
   }
 
   readonly press = (key: string): boolean => {
-    if (this.state.helpOpen || this.state.menuOpen) return false
+    if (this.state.helpOpen || this.state.menuOpen || this.state.settingsOpen) return false
     if (key === "Escape" && this.state.pending.length > 0) {
       this.cancelSequence()
       return true
@@ -209,6 +213,14 @@ export class ShortcutService extends AbstractService<ShortcutState> implements S
   }
 
   readonly closeHelp = (): void => this.setState({ helpOpen: false })
+
+  readonly openSettings = (): void => {
+    this.#stopWaiting()
+    this.setState({ settingsOpen: true, pending: [] })
+    this.#analytics.track(ANALYTICS_CODES.settings.opened, "opened settings")
+  }
+
+  readonly closeSettings = (): void => this.setState({ settingsOpen: false })
 
   readonly openMenu = (): void => {
     this.#stopWaiting()
@@ -250,6 +262,9 @@ export const ShortcutContext = createServiceContext<ShortcutService>()
 export const useShortcutActions = (): ShortcutActions => useService(ShortcutContext)
 
 export const useHelpOpen = (): boolean => useServiceState(useService(ShortcutContext), (state) => state.helpOpen)
+
+export const useSettingsOpen = (): boolean =>
+  useServiceState(useService(ShortcutContext), (state) => state.settingsOpen)
 
 export const useMenuOpen = (): boolean => useServiceState(useService(ShortcutContext), (state) => state.menuOpen)
 

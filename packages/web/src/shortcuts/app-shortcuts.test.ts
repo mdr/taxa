@@ -21,6 +21,7 @@ const setUp = (
     {
       openHelp: () => helped.push(1),
       openMenu: () => helped.push(2),
+      openSettings: () => helped.push(3),
       requestFocus: (target) => focused.push(target)
     },
     { undo: () => Promise.resolve(void history.push("undo")), redo: () => Promise.resolve(void history.push("redo")) }

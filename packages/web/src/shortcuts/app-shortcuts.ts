@@ -31,7 +31,7 @@ const hasCapture = (location: string): boolean => CAPTURES_ON.has(location) || l
 export const appShortcuts = (
   location: string,
   navigate: (to: string) => void,
-  shortcuts: Pick<ShortcutActions, "openHelp" | "openMenu" | "requestFocus">,
+  shortcuts: Pick<ShortcutActions, "openHelp" | "openMenu" | "openSettings" | "requestFocus">,
   history: Pick<UndoActions, "undo" | "redo">
 ): readonly Shortcut[] => [
   {
@@ -45,6 +45,7 @@ export const appShortcuts = (
   },
   { keys: ["?"], description: "Show keyboard shortcuts", group: ShortcutGroup.GENERAL, run: shortcuts.openHelp },
   { keys: [MENU_KEY], description: "Find a command or task", group: ShortcutGroup.GENERAL, run: shortcuts.openMenu },
+  { keys: ["mod+,"], description: "Open settings", group: ShortcutGroup.GENERAL, run: shortcuts.openSettings },
   {
     keys: ["mod+z"],
     description: "Undo the last change",

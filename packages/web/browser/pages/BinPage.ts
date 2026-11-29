@@ -4,7 +4,7 @@ import { PageObject } from "./steps.ts"
 import { Sidebar } from "./Sidebar.ts"
 import { UndoNotice } from "./UndoNotice.ts"
 import { Keyboard } from "./Keyboard.ts"
-import { PurgeDialog } from "./PurgeDialog.ts"
+import { PurgeDialog } from "./dialogs/PurgeDialog.ts"
 import { binPageTestIds } from "../../src/tasks/bin/BinPageTestIds.ts"
 
 /** Deleted tasks, to restore or delete forever. */
