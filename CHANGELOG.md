@@ -6,6 +6,14 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Taxa on a phone.** On a narrow screen the lists fold away behind a ☰ button in a bar across the top, sliding in over the page and away again once you pick one. A list's search gets a row of its own, and a task's details go under its title, so nothing runs off the side of the screen.
+
+### Fixed
+
+- **Lists use the width of a desktop.** A task's details sit beside its title instead of squeezing it into a narrow column and pushing its ref onto a line of its own; a long "Waiting on…" is cut short, with the whole of it on hover.
+
 ## 0.10.0 (2026-11-29)
 
 ### New

@@ -1,11 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "./query-client.ts"
 import { tagFromPath } from "../tags/tag-paths.ts"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Route, Switch, useLocation } from "wouter"
 import styles from "./App.module.css"
 import { appTestIds } from "./AppTestIds.ts"
 import { Sidebar } from "./Sidebar.tsx"
+import { ListsScrim, PhoneBar } from "./PhoneBar.tsx"
 import { TaskDetailPage } from "../tasks/detail/TaskDetailPage.tsx"
 import { TaskListPage } from "../tasks/list/TaskListPage.tsx"
 import { ListType, type TaskList } from "../tasks/list/task-list.ts"
@@ -134,6 +135,17 @@ const Layout = () => {
   const history = useUndo()
   const undoNotice = useUndoNotice()
   useShortcuts(ShortcutScope.APP, appShortcuts(location, navigate, shortcuts, history))
+  const [listsOpen, setListsOpen] = useState(false)
+  const closeLists = useCallback(() => setListsOpen(false), [])
+  useEffect(closeLists, [location, closeLists])
+  useEffect(() => {
+    if (!listsOpen) return undefined
+    const close = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") closeLists()
+    }
+    window.addEventListener("keydown", close)
+    return () => window.removeEventListener("keydown", close)
+  }, [listsOpen, closeLists])
   if (isSignedOut(domains.error)) return <SignInPage />
   if (domains.data?.length === 0) {
     return (
@@ -144,7 +156,9 @@ const Layout = () => {
   }
   return (
     <div className={styles.layout}>
-      <Sidebar />
+      <PhoneBar listsOpen={listsOpen} onOpenLists={() => setListsOpen(true)} />
+      <Sidebar open={listsOpen} onClose={closeLists} />
+      {listsOpen && <ListsScrim onClose={closeLists} />}
       <main className={styles.main}>
         {domains.isSuccess && <Pages />}
         {domains.isError && <p role="alert">{problemMessage(domains.error)}</p>}

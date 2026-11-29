@@ -15,7 +15,7 @@ import { SOMEDAY_PATH, SOON_PATH, TODAY_PATH } from "../tasks/when/when-paths.ts
 import { BIN_PATH } from "../tasks/bin/bin-path.ts"
 import { WHEN_ICONS } from "../tasks/when/when-choices.tsx"
 import { When } from "@taxa/shared/tasks/when"
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import type { Domain } from "@taxa/shared/domains/domain"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import type { Session } from "@taxa/shared/sessions/session"
@@ -216,7 +216,8 @@ const SidebarDomains = ({
   )
 }
 
-export const Sidebar = () => {
+/** The lists; on a phone, `open` or folded away, `onClose` once one's chosen. */
+export const Sidebar = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const [location] = useLocation()
   const domains = useDomains()
   const inbox = useTasks({ inbox: "true" })
@@ -225,8 +226,18 @@ export const Sidebar = () => {
   const current = (href: string) => (location === href ? "page" : undefined)
   const inboxCount = inbox.data?.length ?? 0
   const session = useCurrentSession().data?.session
+  const nav = useRef<HTMLElement>(null)
+  // Choosing a list, even the one already showing, by tap or key, is done with them.
+  useEffect(() => {
+    const chose = (event: MouseEvent): void => {
+      if (event.target instanceof Element && event.target.closest("a")) onClose()
+    }
+    const element = nav.current
+    element?.addEventListener("click", chose)
+    return () => element?.removeEventListener("click", chose)
+  }, [onClose])
   return (
-    <nav className={styles.sidebar} aria-label="Lists">
+    <nav id="lists" ref={nav} className={styles.sidebar} aria-label="Lists" data-open={open}>
       <p className={styles.brand}>
         <TaxaLogo size={22} />
         Taxa

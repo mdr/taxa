@@ -1,0 +1,51 @@
+.bar,
+.scrim {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.6rem;
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    padding: 0;
+    border: 0;
+    background: rgb(0 0 0 / 35%);
+  }
+}
+
+/* A thumb's width to tap. */
+.lists {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.lists:hover {
+  background: var(--hover);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}

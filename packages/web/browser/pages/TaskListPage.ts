@@ -131,6 +131,53 @@ export class TaskListPage extends PageObject {
     await expect(this.#row(title).getByTestId(taskRowTestIds.highlights)).toHaveText(highlights)
   }
 
+  /** The row's details and ref sit beside its title, which takes no more than two lines: nothing pushed onto a line of its own. */
+  async expectBesideTitle(title: string): Promise<void> {
+    const row = this.#row(title)
+    const box = async (id: string): Promise<{ x: number; y: number; width: number; height: number }> => {
+      const found = await row.getByTestId(id).boundingBox()
+      expect(found, id).toBeDefined()
+      return found ?? { x: 0, y: 0, width: 0, height: 0 }
+    }
+    const [name, details, ref] = await Promise.all([
+      box(taskRowTestIds.title),
+      box(taskRowTestIds.highlights),
+      box(taskRowTestIds.ref)
+    ])
+    const middle = name.y + name.height / 2
+    for (const [part, { y, height }] of [
+      ["details", details],
+      ["ref", ref]
+    ] as const) {
+      expect(Math.abs(y + height / 2 - middle), `${part} level with the title`).toBeLessThan(4)
+    }
+    const lines = await row.getByTestId(taskRowTestIds.title).evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(lines, "lines of title").toBeLessThanOrEqual(2)
+  }
+
+  /** The row's ref sits beside its title, not on a line of its own. */
+  async expectRefBesideTitle(title: string): Promise<void> {
+    const row = this.#row(title)
+    const [name, ref] = await Promise.all([
+      row.getByTestId(taskRowTestIds.title).boundingBox(),
+      row.getByTestId(taskRowTestIds.ref).boundingBox()
+    ])
+    expect(name && ref && ref.y >= name.y && ref.y + ref.height <= name.y + name.height, "ref beside the title").toBe(
+      true
+    )
+  }
+
+  /** Nothing on the page is wider than the window, to scroll it sideways. */
+  async expectFitsWidth(): Promise<void> {
+    await expect
+      .poll(() => this.#page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+      .toBeLessThanOrEqual(0)
+  }
+
   /** Types in the capture box without adding it yet, as a # brings up tags to pick. */
   async typeCapture(text: string): Promise<void> {
     await this.#page.getByTestId(quickCaptureTestIds.title).fill(text)

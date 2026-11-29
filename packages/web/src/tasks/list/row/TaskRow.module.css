@@ -19,10 +19,33 @@
   text-decoration: none;
 }
 
+/* Beside the title, wrapping within themselves rather than pushing the title or the ref onto lines of their own. */
 .details {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.4rem 0.85rem;
+  max-width: 45%;
+  min-width: 0;
+}
+
+/* On a phone, they go under the title instead, lined up with it, leaving the ref beside it. */
+@media (max-width: 40rem) {
+  .details {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    max-width: none;
+    padding-left: calc(1.375rem + 0.75rem);
+  }
+
+  .details:empty {
+    display: none;
+  }
+
+  .problem {
+    order: 2;
+  }
 }
 
 .meta,
@@ -36,6 +59,17 @@
   white-space: nowrap;
 }
 
+.meta {
+  max-width: 100%;
+}
+
+/* A long note, cut short: the whole of it on hover. */
+.clipped {
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Darkened towards the text, to read at this size. */
 .dueToday {
   color: color-mix(in srgb, var(--warning) 65%, var(--text));
@@ -46,7 +80,9 @@
 }
 
 .ref {
+  flex-shrink: 0;
   min-width: 2.75rem;
+  white-space: nowrap;
   text-align: right;
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 0.75rem;

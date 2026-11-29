@@ -1,5 +1,6 @@
 .page {
-  max-width: 52rem;
+  /* Wide enough on a desktop for a row's details to sit beside its title. */
+  max-width: 72rem;
 }
 
 .header {
@@ -146,4 +147,36 @@
 
 .underBar {
   height: 6rem;
+}
+
+/* On a phone: the heading and its buttons on one line, search across the next. */
+@media (max-width: 40rem) {
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .heading {
+    margin-right: auto;
+  }
+
+  .heading:has(+ .count) {
+    margin-right: 0;
+  }
+
+  .count {
+    margin-right: auto;
+  }
+
+  .searchBox {
+    order: 1;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .search {
+    flex: 1;
+    width: auto;
+    min-height: 2.5rem;
+    font-size: 1rem;
+  }
 }

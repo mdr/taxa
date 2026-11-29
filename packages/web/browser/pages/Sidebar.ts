@@ -6,6 +6,7 @@ import { newDomainFormTestIds } from "../../src/domains/NewDomainFormTestIds.ts"
 import { ShortcutsHelp } from "./dialogs/ShortcutsHelp.ts"
 import { SettingsDialog } from "./dialogs/SettingsDialog.ts"
 import { appMenuTestIds } from "../../src/app/AppMenuTestIds.ts"
+import { phoneBarTestIds } from "../../src/app/PhoneBarTestIds.ts"
 import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { BinPage } from "./BinPage.ts"
@@ -28,6 +29,24 @@ export class Sidebar extends PageObject {
   constructor(page: Page) {
     super()
     this.#page = page
+  }
+
+  /** On a phone: the lists, folded away, slide in from the ☰ button. */
+  async unfold(): Promise<void> {
+    await this.#page.getByTestId(phoneBarTestIds.lists).click()
+    await expect(this.#page.getByRole("navigation", { name: "Lists" })).toBeInViewport()
+  }
+
+  /** On a phone: the lists are folded away, out of sight. */
+  async expectFolded(): Promise<void> {
+    await expect(this.#page.getByRole("navigation", { name: "Lists" })).toBeHidden()
+    await expect(this.#page.getByTestId(phoneBarTestIds.lists)).toHaveAttribute("aria-expanded", "false")
+  }
+
+  /** On a phone: a tap on the page beside the lists folds them away. */
+  async foldByTappingPage(): Promise<void> {
+    await this.#page.getByTestId(phoneBarTestIds.closeLists).click({ position: { x: 395, y: 450 } })
+    await this.expectFolded()
   }
 
   async addDomain(name: string, prefix: string): Promise<void> {

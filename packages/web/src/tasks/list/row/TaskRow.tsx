@@ -154,9 +154,11 @@ export const TaskRow = ({
       )}
       <span className={styles.details} data-testid={taskRowTestIds.highlights}>
         {SHOWN_STATUSES.has(task.status) && (
-          <span className={styles.meta}>
+          <span className={styles.meta} title={task.waitingOn && `Waiting on ${task.waitingOn}`}>
             <StatusIcon status={task.status} size={14} />
-            {task.waitingOn ? `Waiting on ${task.waitingOn}` : capitalised(STATUS_TEXT[task.status])}
+            <span className={styles.clipped}>
+              {task.waitingOn ? `Waiting on ${task.waitingOn}` : capitalised(STATUS_TEXT[task.status])}
+            </span>
           </span>
         )}
         {task.checklist.length > 0 && (

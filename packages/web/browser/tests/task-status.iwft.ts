@@ -68,6 +68,24 @@ test("made to wait from its page, it asks on what and when to follow up, then ca
   await again.expectAccessible()
 })
 
+test("on a desktop, a waiting task's row keeps its details and ref beside its title, however much it says", async ({
+  taxa
+}) => {
+  await taxa.matt.addDomain("Personal", "P")
+  const title = "Go through Jo's passwords with her and fix any flagged in a data breach"
+  const task = await taxa.matt.addTask(title, {
+    domain: "P",
+    tags: ["Life Admin", "Jo"],
+    checklist: ["Google Password Checkup", "1Password Watchtower"]
+  })
+  await taxa.matt.client.changeStatus(task.ref, {
+    status: TaskStatus.WAITING,
+    waitingOn: "Jo to go through Google Password Checkup, then sit down together one evening to change them all"
+  })
+  const list = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openDomain("Personal"))
+  await list.expectBesideTitle(title)
+})
+
 test("undoing marking a task done puts back what it was waiting on", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   const tap = await taxa.matt.addTask("Fix the tap", { domain: "H" })

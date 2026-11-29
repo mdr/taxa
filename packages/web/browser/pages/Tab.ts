@@ -23,6 +23,11 @@ export class Tab extends PageObject {
     this.#logged = logged
   }
 
+  /** Sized as a Pixel 10 Pro shows a page: 410 × 914 CSS pixels, at 3.125 device pixels each. */
+  async onPhone(): Promise<void> {
+    await this.#page.setViewportSize({ width: 410, height: 914 })
+  }
+
   /** The app logged these codes, in this order, among others. */
   async expectLogged(codes: string[]): Promise<void> {
     await expect
