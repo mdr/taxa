@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.11.0 (2026-11-29)
+
 ### New
 
 - **Taxa on a phone.** On a narrow screen the lists fold away behind a ☰ button in a bar across the top, sliding in over the page and away again once you pick one. A list's search gets a row of its own, and a task's details go under its title, so nothing runs off the side of the screen.
