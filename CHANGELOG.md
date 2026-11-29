@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.13.0 (2026-11-29)
+
 ### New
 
 - **Changes show as they happen.** When an agent, or anyone you share a domain with, changes a task, every Taxa tab and the installed app show it within a moment, without reloading or switching away and back. After the connection drops, as when a phone sleeps, Taxa catches up as soon as it's back.
