@@ -35,3 +35,9 @@ export const listSearch = (
           : `Nothing here matches “${typed}”`
   }
 }
+
+/** Of what a search finds everywhere, those that aren't in the list at all, whatever it shows of it. */
+export const foundElsewhere = (everywhere: readonly Task[] | undefined, inList: readonly Task[]): Task[] => {
+  const listed = new Set(inList.map(({ id }) => id))
+  return (everywhere ?? []).filter(({ id }) => !listed.has(id))
+}

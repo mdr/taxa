@@ -20,6 +20,15 @@ import { useUndo } from "../undo/undo-service.ts"
 export const useTasks = (query: ListTasksQuery, enabled = true): UseQueryResult<Task[]> =>
   useQuery({ queryKey: queryKeys.tasks(query), queryFn: () => taxaApi.tasks(query), enabled })
 
+/** What a search finds, the last search's finds kept while the next one's are on their way, so they don't flicker. */
+export const useFoundTasks = (query: ListTasksQuery, enabled: boolean): UseQueryResult<Task[]> =>
+  useQuery({
+    queryKey: queryKeys.tasks(query),
+    queryFn: () => taxaApi.tasks(query),
+    enabled,
+    placeholderData: keepPreviousData
+  })
+
 /** A task, by ref or id; not asked for while `enabled` is false. */
 export const useTask = (ref: string, enabled = true): UseQueryResult<Task> =>
   useQuery({ queryKey: queryKeys.task(ref), queryFn: () => taxaApi.task(ref), enabled })

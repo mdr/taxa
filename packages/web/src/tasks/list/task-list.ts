@@ -72,6 +72,14 @@ export const listQuery = (list: TaskList): ListTasksQuery => {
   }
 }
 
+/** To search beyond a list: anywhere, whenever it's for, started or not, finished or not. */
+export const searchEverywhere = (search: string): ListTasksQuery => ({
+  search,
+  status: Object.values(TaskStatus).join(","),
+  when: EVERY_WHEN,
+  includeNotStarted: "true"
+})
+
 /** The views of what's for a time, each taking new tasks for then. */
 export type CaptureWhen = When.TODAY | When.SOON | When.SOMEDAY
 

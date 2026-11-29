@@ -304,6 +304,39 @@ export class TaskListPage extends PageObject {
     await this.#expectRows(this.#page.getByTestId(taskListPageTestIds.completed), tasks)
   }
 
+  /** Shows what a search finds beyond the list. */
+  async showElsewhere(count: string): Promise<void> {
+    const toggle = this.#page.getByTestId(taskListPageTestIds.showElsewhere)
+    await expect(toggle).toHaveText(count)
+    await toggle.click()
+  }
+
+  /** What a search finds beyond the list, as `ref title`, in any order. */
+  async expectElsewhere(tasks: string[]): Promise<void> {
+    const list = this.#page.getByTestId(taskListPageTestIds.elsewhere)
+    await expect
+      .poll(async () =>
+        (
+          await list
+            .getByTestId(taskRowTestIds.row)
+            .evaluateAll(
+              (rows, ids) =>
+                rows.map(
+                  (row) =>
+                    `${row.querySelector(`[data-testid="${ids.ref}"]`)?.textContent ?? ""} ${row.querySelector(`[data-testid="${ids.title}"]`)?.textContent ?? ""}`
+                ),
+              taskRowTestIds
+            )
+        ).sort()
+      )
+      .toEqual([...tasks].sort())
+  }
+
+  /** A search finds nothing beyond the list. */
+  async expectNothingElsewhere(): Promise<void> {
+    await expect(this.#page.getByTestId(taskListPageTestIds.showElsewhere)).toHaveCount(0)
+  }
+
   /** Files a task from the Inbox list, sorted out, with its File button. */
   async file(title: string): Promise<void> {
     await this.#row(title).getByTestId(taskRowTestIds.file).click()

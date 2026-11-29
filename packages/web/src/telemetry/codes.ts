@@ -51,6 +51,7 @@ export const ANALYTICS_CODES = {
   },
   list: {
     completedShown: "list.completedShown",
+    elsewhereShown: "list.elsewhereShown",
     searched: "list.searched"
   },
   shortcut: {

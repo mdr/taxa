@@ -7,6 +7,9 @@ export const taskListPageTestIds = {
   completed: "TaskListPage.completed",
   search: "TaskListPage.search",
   noMatches: "TaskListPage.noMatches",
+  /** Shows or hides what a search finds beyond the list. */
+  showElsewhere: "TaskListPage.showElsewhere",
+  elsewhere: "TaskListPage.elsewhere",
   planToday: "TaskListPage.planToday",
   /** Starts or stops choosing tasks to change together. */
   select: "TaskListPage.select"

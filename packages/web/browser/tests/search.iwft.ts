@@ -30,6 +30,29 @@ test("searching a list by title or notes, finished tasks included", async ({ tax
   await home.expectTasks(["H-3 Bleed the radiators"])
 })
 
+test("a search shows what it finds beyond the list too, when asked", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addDomain("Work", "W")
+  await taxa.matt.addTask("Fix the kitchen tap", { domain: "H" })
+  await taxa.matt.addTask("Replace the bath taps", { domain: "H", start: "2026-03-01" })
+  await taxa.matt.addTask("Ask about the tap at the office", { domain: "W" })
+  await taxa.matt.addTask("Call the plumber about the tap", { domain: "H", inbox: true })
+  await taxa.matt.addTask("Bleed the radiators", { domain: "H" })
+  const home = await (await (await taxa.openTab("Matt")).openInbox()).sidebar.openDomain("Home")
+
+  await home.search("tap")
+  await home.expectTasks(["H-1 Fix the kitchen tap"])
+  await home.showElsewhere("3 more matches elsewhere")
+  await home.expectElsewhere([
+    "H-2 Replace the bath taps",
+    "W-3 Ask about the tap at the office",
+    "H-4 Call the plumber about the tap"
+  ])
+  await home.expectAccessible()
+  await home.search("radiators")
+  await home.expectNothingElsewhere()
+})
+
 test("finding any task from the command menu, by title or notes", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   await taxa.matt.addTask("Fix the kitchen tap", { domain: "H" })

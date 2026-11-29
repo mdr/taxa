@@ -1,7 +1,7 @@
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { makeTask } from "@taxa/shared/test-support/make-task"
 import { describe, expect, it } from "vite-plus/test"
-import { listSearch } from "./list-search.ts"
+import { foundElsewhere, listSearch } from "./list-search.ts"
 
 const tap = makeTask({ title: "Fix the tap" })
 const radiators = makeTask({ title: "Bleed the radiators", notes: "Key's in the drawer" })
@@ -39,5 +39,15 @@ describe("listSearch", () => {
       completedOpen: false,
       noMatches: undefined
     })
+  })
+})
+
+describe("foundElsewhere", () => {
+  it("leaves out what's in the list, shown or not", () => {
+    const kettle = makeTask({ number: 1, title: "Descale the kettle" })
+    const shower = makeTask({ number: 2, title: "Descale the shower head" })
+    const iron = makeTask({ number: 3, title: "Descale the iron", status: TaskStatus.DONE })
+    expect(titles(foundElsewhere([kettle, iron, shower], [kettle, iron]))).toEqual(["Descale the shower head"])
+    expect(foundElsewhere(undefined, [kettle])).toEqual([])
   })
 })

@@ -10,6 +10,7 @@ import { filedRequest } from "../filing/filing.ts"
 import { UndoToast } from "./UndoToast.tsx"
 import { withTicked } from "./with-ticked.ts"
 import { listSearch } from "./list-search.ts"
+import { ElsewhereMatches } from "./ElsewhereMatches.tsx"
 import { ListSessionContext, ListSessionService } from "./list-session-service.ts"
 import { listShortcuts } from "./list-shortcuts.ts"
 import { Link, useLocation } from "wouter"
@@ -276,6 +277,13 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
               )}
             </div>
           )}
+          <ElsewhereMatches
+            search={search}
+            inList={[...(tasks.data ?? []), ...(completed.data ?? [])]}
+            today={today}
+            domains={domains.data ?? []}
+            onDelete={remove}
+          />
           {list.type === ListType.TODAY && !search && <DeadlinesComingUp />}
           {list.type === ListType.TODAY && !search && <TodayAttention />}
           <SelectionFooter listed={listed} today={today} domains={domains.data ?? []} bulk={bulk}>

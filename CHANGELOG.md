@@ -9,6 +9,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 ### New
 
 - **Taxa on a phone.** On a narrow screen the lists fold away behind a ☰ button in a bar across the top, sliding in over the page and away again once you pick one. A list's search gets a row of its own, and a task's details go under its title, so nothing runs off the side of the screen.
+- **Search beyond the list.** When a list's search finds tasks it doesn't show (in the Inbox or other lists, not started yet, or finished), a line under what it found says how many more match elsewhere, and shows them.
 
 ### Fixed
 
