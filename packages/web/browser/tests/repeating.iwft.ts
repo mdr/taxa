@@ -101,3 +101,17 @@ test("days missed show on Today and in the history, and are recorded with its ne
     "Matt set it to carry missed days over"
   ])
 })
+
+test("a task made to repeat monthly on a weekday as it falls in the month, or typed", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Review the bank account", { domain: "H" })
+  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+
+  // Today, Monday 5 January, is the month's first Monday.
+  await detail.setRepeat("Monthly on the first Monday")
+  await detail.expectRepeat("Monthly on the first Monday")
+  await taxa.expectTask("H-1", { scheduled: "2026-01-05" })
+
+  await detail.typeRepeat("monthly on the last working day")
+  await detail.expectRepeat("Monthly on the last working day")
+})

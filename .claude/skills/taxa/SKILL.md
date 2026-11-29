@@ -91,7 +91,9 @@ overdue) otherwise; `--missed` changes that.
 
 ```sh
 taxa add "Revise Anki cards" --repeat daily     # or: every weekday, every monday and thursday,
-                                                # monthly on the 1st, 3 days after done
+                                                # monthly on the 1st, monthly on the last day,
+                                                # monthly on the first saturday,
+                                                # monthly on the last working day, 3 days after done
 taxa done H-142                     # done this time; taxa show lists what's happened lately
 taxa skip H-142                     # not this time
 taxa edit H-142 --missed carry-over # or skip: what becomes of days that go by undone

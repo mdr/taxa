@@ -29,10 +29,24 @@ interface Preset {
   request: RepeatRequest
 }
 
+/** Monthly on the day's weekday as it falls in the month: the first to fourth, or the last in its last week. */
+const positioned = (from: IsoDate): RepeatRequest => {
+  const [year, month, day] = from.split("-").map(Number)
+  const length = new Date(Date.UTC(year!, month, 0)).getUTCDate()
+  return {
+    every: 1,
+    from: RepeatFrom.SCHEDULE,
+    unit: RepeatUnit.MONTH,
+    weekdays: [WEEKDAYS[weekdayOf(from)]!],
+    position: day! + 7 > length ? -1 : Math.ceil(day! / 7)
+  }
+}
+
 /** The usual ways to repeat, counted from the day it's next for. */
 const presets = (from: IsoDate): Preset[] => {
   const [, month, day] = from.split("-").map(Number)
   const schedule = { every: 1, from: RepeatFrom.SCHEDULE }
+  const byWeekday = positioned(from)
   return [
     { value: "daily", label: "Every day", request: { ...schedule, unit: RepeatUnit.DAY } },
     {
@@ -50,6 +64,7 @@ const presets = (from: IsoDate): Preset[] => {
       label: `Monthly on the ${ordinal(day!)}`,
       request: { ...schedule, unit: RepeatUnit.MONTH, monthDay: day! }
     },
+    { value: "monthly-weekday", label: repeatText(repeatOf(byWeekday, from)), request: byWeekday },
     {
       value: "yearly",
       label: `Every year on ${day} ${MONTHS[month! - 1]}`,

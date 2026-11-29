@@ -44,21 +44,40 @@ const RepeatFieldsSchema = z.object({
   every: z.number().int().min(1).max(MAX_EVERY),
   unit: z.enum(RepeatUnit),
   from: z.enum(RepeatFrom),
-  /** Weekly on a schedule: the days of the week; by default, the start date's. */
+  /** Weekly on a schedule: the days of the week; by default, the start date's. Monthly, with `position`: the days counted. */
   weekdays: z.array(z.enum(Weekday)).min(1).max(7).optional(),
-  /** Monthly on a schedule: the day of the month, or the month's last day if it's shorter; by default, the start date's. */
+  /** Monthly on a schedule: the day of the month, or the month's last day if it's shorter (31: always the last); by default, the start date's. */
   monthDay: z.number().int().min(1).max(31).optional(),
+  /**
+   * Monthly on a schedule, instead of a day of the month: which of the month's
+   * days that are one of `weekdays`, 1 to 4 from its start or -1 the last. The
+   * first Saturday, or with Monday to Friday, -1: the last working day.
+   */
+  position: z.union([z.literal(-1), z.number().int().min(1).max(4)]).optional(),
   /** What becomes of days missed; by default, skipped if it's daily on a schedule, otherwise carried over. */
   missed: z.enum(MissedDays).optional()
 })
 
 type RepeatFields = z.infer<typeof RepeatFieldsSchema>
 
+/** What's wrong with how its days are given, if anything. */
+const scheduleProblem = (repeat: RepeatFields): string | undefined => {
+  const onSchedule = repeat.from === RepeatFrom.SCHEDULE
+  const weekly = onSchedule && repeat.unit === RepeatUnit.WEEK
+  const monthly = onSchedule && repeat.unit === RepeatUnit.MONTH
+  const positioned = repeat.position !== undefined
+  if (positioned && !monthly) return "position is for repeating monthly on a schedule"
+  if (positioned && !repeat.weekdays) return "position needs weekdays: which days it counts"
+  if (positioned && repeat.monthDay !== undefined) return "position and monthDay can't both be given"
+  if (repeat.weekdays && !weekly && !(monthly && positioned))
+    return "weekdays are for repeating weekly on a schedule, or monthly with a position"
+  if (repeat.monthDay !== undefined && !monthly) return "monthDay is for repeating monthly on a schedule"
+  return undefined
+}
+
 const scheduleOnly = (repeat: RepeatFields, context: z.RefinementCtx): void => {
-  if (repeat.weekdays && !(repeat.unit === RepeatUnit.WEEK && repeat.from === RepeatFrom.SCHEDULE))
-    context.addIssue({ code: "custom", message: "weekdays are for repeating weekly on a schedule" })
-  if (repeat.monthDay !== undefined && !(repeat.unit === RepeatUnit.MONTH && repeat.from === RepeatFrom.SCHEDULE))
-    context.addIssue({ code: "custom", message: "monthDay is for repeating monthly on a schedule" })
+  const message = scheduleProblem(repeat)
+  if (message) context.addIssue({ code: "custom", message })
 }
 
 /** How a task repeats, as asked for: the server fills in what's left out. */
@@ -114,17 +133,20 @@ const weekdayName = (date: IsoDate): Weekday => WEEKDAYS[weekdayOf(date)]!
 export const repeatOf = (request: RepeatRequest, starts: IsoDate): Repeat => {
   const from = request.starts ?? starts
   const onSchedule = request.from === RepeatFrom.SCHEDULE
-  const weekdays =
-    onSchedule && request.unit === RepeatUnit.WEEK
-      ? WEEKDAYS.filter((day) => (request.weekdays ?? [weekdayName(from)]).includes(day))
-      : undefined
-  const monthDay = onSchedule && request.unit === RepeatUnit.MONTH ? (request.monthDay ?? parts(from).day) : undefined
+  const monthly = onSchedule && request.unit === RepeatUnit.MONTH
+  const position = monthly ? request.position : undefined
+  const counted = (onSchedule && request.unit === RepeatUnit.WEEK) || position !== undefined
+  const weekdays = counted
+    ? WEEKDAYS.filter((day) => (request.weekdays ?? [weekdayName(from)]).includes(day))
+    : undefined
+  const monthDay = monthly && position === undefined ? (request.monthDay ?? parts(from).day) : undefined
   return {
     every: request.every,
     unit: request.unit,
     from: request.from,
     ...(weekdays && { weekdays }),
     ...(monthDay !== undefined && { monthDay }),
+    ...(position !== undefined && { position }),
     missed: request.missed ?? defaultMissedDays(request),
     starts: from
   }
@@ -134,6 +156,23 @@ export const repeatOf = (request: RepeatRequest, starts: IsoDate): Repeat => {
 export const missedDaysOf = (repeat: Repeat): MissedDays => repeat.missed ?? defaultMissedDays(repeat)
 
 /** Whether a repeat on a schedule comes round on `date`. */
+/** Whether `date` is the `position`th day of its month that's one of `weekdays` (-1: the last). */
+const isPositioned = (date: IsoDate, weekdays: readonly Weekday[], position: number): boolean => {
+  if (!weekdays.includes(weekdayName(date))) return false
+  const { year, month } = parts(date)
+  const days = Array.from({ length: daysInMonth(year, month) }, (_, index) => dateOf(year, month, index + 1)).filter(
+    (day) => weekdays.includes(weekdayName(day))
+  )
+  return days.at(position > 0 ? position - 1 : position) === date
+}
+
+/** Monthly on a schedule: on its day of the month, or its `position`th of `weekdays`. */
+const monthlyOn = (repeat: Repeat, date: IsoDate): boolean => {
+  if (repeat.position !== undefined) return isPositioned(date, repeat.weekdays ?? [], repeat.position)
+  const { year, month } = parts(date)
+  return date === dateOf(year, month, repeat.monthDay ?? parts(repeat.starts).day)
+}
+
 const comesRoundOn = (repeat: Repeat, date: IsoDate): boolean => {
   if (date < repeat.starts) return false
   const start = parts(repeat.starts)
@@ -147,7 +186,7 @@ const comesRoundOn = (repeat: Repeat, date: IsoDate): boolean => {
     }
     case RepeatUnit.MONTH: {
       const months = (day.year - start.year) * 12 + day.month - start.month
-      return months % repeat.every === 0 && date === dateOf(day.year, day.month, repeat.monthDay ?? start.day)
+      return months % repeat.every === 0 && monthlyOn(repeat, date)
     }
     case RepeatUnit.YEAR:
       return (
@@ -279,6 +318,28 @@ const listed = (words: readonly string[]): string =>
 const isWorkingWeek = (weekdays: readonly Weekday[]): boolean =>
   weekdays.length === WORKING_DAYS.length && WORKING_DAYS.every((day) => weekdays.includes(day))
 
+const POSITION_TEXT: Record<number, string> = { 1: "first", 2: "second", 3: "third", 4: "fourth", [-1]: "last" }
+
+const isWeekend = (weekdays: readonly Weekday[]): boolean =>
+  weekdays.length === 2 && weekdays.includes(Weekday.SATURDAY) && weekdays.includes(Weekday.SUNDAY)
+
+/** The days a position counts: `working day`, `weekend day`, `day`, `Saturday or Sunday`. */
+const countedText = (weekdays: readonly Weekday[]): string => {
+  if (isWorkingWeek(weekdays)) return "working day"
+  if (isWeekend(weekdays)) return "weekend day"
+  if (weekdays.length === 7) return "day"
+  const days = weekdays.map((day) => WEEKDAY_TEXT[day])
+  return days.length <= 1 ? (days[0] ?? "") : `${days.slice(0, -1).join(", ")} or ${days.at(-1)}`
+}
+
+/** Monthly on a schedule, what day: `on the 15th`, `on the last day`, `on the first Saturday`. */
+const monthlyText = (repeat: Repeat): string => {
+  if (repeat.position !== undefined)
+    return `on the ${POSITION_TEXT[repeat.position]} ${countedText(repeat.weekdays ?? [])}`
+  const day = repeat.monthDay ?? parts(repeat.starts).day
+  return day === 31 ? "on the last day" : `on the ${ordinal(day)}`
+}
+
 /** Weekly on a schedule: `Every weekday`, `Every Monday and Thursday`, `Every 2 weeks on Friday`. */
 const weeklyText = (repeat: Repeat, every: string): string => {
   const weekdays = repeat.weekdays ?? []
@@ -300,7 +361,7 @@ export const repeatText = (repeat: Repeat): string => {
     case RepeatUnit.WEEK:
       return weeklyText(repeat, every)
     case RepeatUnit.MONTH: {
-      const on = `on the ${ordinal(repeat.monthDay ?? parts(repeat.starts).day)}`
+      const on = monthlyText(repeat)
       return repeat.every === 1 ? `Monthly ${on}` : `${every} ${on}`
     }
     case RepeatUnit.YEAR: {

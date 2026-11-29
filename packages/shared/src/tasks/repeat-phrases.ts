@@ -1,4 +1,4 @@
-import { RepeatFrom, RepeatUnit, WEEKDAYS, type RepeatRequest, type Weekday } from "./repeat.ts"
+import { RepeatFrom, RepeatUnit, Weekday, WEEKDAYS, type RepeatRequest } from "./repeat.ts"
 
 /** Some of the phrases understood, for help and errors. */
 export const REPEAT_EXAMPLES = [
@@ -11,6 +11,10 @@ export const REPEAT_EXAMPLES = [
   "monthly",
   "monthly on the 1st",
   "every 3 months on the 15th",
+  "monthly on the last day",
+  "monthly on the first saturday",
+  "every 3 months on the last friday",
+  "monthly on the last working day",
   "yearly",
   "3 days after done"
 ] as const
@@ -59,11 +63,45 @@ const monthDayOf = (words: readonly string[]): number | undefined => {
   return words.filter((word) => word !== "the").length === 1 && n >= 1 && n <= 31 ? n : undefined
 }
 
+type On = Pick<RepeatRequest, "weekdays" | "monthDay" | "position">
+
+const POSITIONS: Record<string, number> = {
+  first: 1,
+  "1st": 1,
+  second: 2,
+  "2nd": 2,
+  third: 3,
+  "3rd": 3,
+  fourth: 4,
+  "4th": 4,
+  last: -1
+}
+
+/** The days a position counts, from `saturday`, `saturday or sunday`, `working day`, `weekend day`. */
+const countedOf = (words: readonly string[]): Weekday[] | undefined => {
+  const kind = words.join(" ")
+  if (["working day", "weekday", "business day"].includes(kind)) return WEEKDAYS.slice(0, 5)
+  if (kind === "weekend day") return [Weekday.SATURDAY, Weekday.SUNDAY]
+  const days = words.filter((word) => word !== "or").map(weekdayFor)
+  const alternated = words.length % 2 === 1 && words.every((word, index) => (index % 2 === 1) === (word === "or"))
+  return alternated && days.length > 0 && days.every((day) => day !== undefined) ? days : undefined
+}
+
+/** A day of the month by position, from `the first saturday`, `the last working day`, `the last day of the month`. */
+const positionedOf = (words: readonly string[]): On | undefined => {
+  const of = words.indexOf("of")
+  const tail = of < 0 ? [] : words.slice(of + 1).filter((word) => word !== "the")
+  if (of >= 0 && !["month", "every month", "each month"].includes(tail.join(" "))) return undefined
+  const [first, ...rest] = (of < 0 ? words : words.slice(0, of)).filter((word) => word !== "the")
+  const position = POSITIONS[first ?? ""]
+  if (position === undefined) return undefined
+  if (rest.join(" ") === "day") return { monthDay: position === -1 ? 31 : position }
+  const weekdays = countedOf(rest)
+  return weekdays && { weekdays, position }
+}
+
 /** What comes after `on`, for a unit: weekdays for weeks, a day for months. */
-const onFor = (
-  unit: RepeatUnit,
-  words: readonly string[]
-): Pick<RepeatRequest, "weekdays" | "monthDay"> | undefined => {
+const onFor = (unit: RepeatUnit, words: readonly string[]): On | undefined => {
   if (words.length === 0) return {}
   if (unit === RepeatUnit.WEEK) {
     const weekdays = weekdaysOf(words)
@@ -71,16 +109,13 @@ const onFor = (
   }
   if (unit === RepeatUnit.MONTH) {
     const monthDay = monthDayOf(words)
-    return monthDay === undefined ? undefined : { monthDay }
+    return monthDay === undefined ? positionedOf(words) : { monthDay }
   }
   return undefined
 }
 
-const onSchedule = (
-  every: number,
-  unit: RepeatUnit,
-  on: Pick<RepeatRequest, "weekdays" | "monthDay"> | undefined
-): RepeatRequest | undefined => on && { every, unit, from: RepeatFrom.SCHEDULE, ...on }
+const onSchedule = (every: number, unit: RepeatUnit, on: On | undefined): RepeatRequest | undefined =>
+  on && { every, unit, from: RepeatFrom.SCHEDULE, ...on }
 
 /** `N units after done`: counted from when it was last done. */
 const afterDone = (words: readonly string[]): RepeatRequest | undefined => {

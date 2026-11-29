@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Monthly repeats by weekday.** A task can repeat on the first to fourth or the last of a weekday in the month: "monthly on the first saturday", "every 3 months on the last friday", "monthly on the last working day" or "…first weekend day". On the web, Repeat offers the one for the task's date, such as "Monthly on the first Monday". "Monthly on the last day" is understood too, and that's how the 31st now reads.
+
 ### Fixed
 
 - **Someday tasks are listed with the rest.** A domain's list (All tasks, with one domain) and a tag's list show someday tasks too, instead of only the Someday list.

@@ -235,11 +235,12 @@ number for good: H-142 is the same task every day, not a new one each time.
 Each time it comes round is an **occurrence**, kept as its history.
 
 - **The rule** is structured, not RRULE text: every N days, weeks (on chosen
-  weekdays), months (on a day of the month) or years, counted either on a
-  schedule or from when it was last done ("3 days after it's done"), with a
-  start date it counts from, so moving one occurrence doesn't shift the
-  rest. "Monthly on the 31st" falls on the last day of shorter months, and
-  29 February on the 28th. RRULE can be produced from it for calendar sync.
+  weekdays), months (on a day of the month, or by position among chosen
+  weekdays: "the first Saturday", "the last working day") or years, counted
+  either on a schedule or from when it was last done ("3 days after it's
+  done"), with a start date it counts from, so moving one occurrence doesn't
+  shift the rest. "Monthly on the 31st" falls on the last day of shorter
+  months, so it reads "on the last day", and 29 February on the 28th. RRULE can be produced from it for calendar sync.
 - **A repeating task always has a scheduled date**: its next occurrence.
   Turning repeat on gives it the first one from today if it has none. Its
   date can be moved, but not cleared: clearing it is refused, with a hint
