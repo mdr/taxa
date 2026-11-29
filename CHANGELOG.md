@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.10.0 (2026-11-29)
+
 ### New
 
 - **Settings, and a dark mode you can choose.** The menu at the foot of the sidebar, under your name, opens Settings (or ⌘,), the keyboard shortcuts, and Sign out. In Settings, Appearance chooses System, Light or Dark for this device, remembered next time; Keyboard turns single-key shortcuts on or off.
