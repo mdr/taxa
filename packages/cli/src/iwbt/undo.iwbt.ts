@@ -52,7 +52,7 @@ describe("taxa undo", () => {
     await taxa(server, matt, "edit", "1", "--priority", "low")
     const run = await taxa(server, matt, "undo", "1", "--version", "2")
     expect(run.exitCode).toBe(ExitCode.CONFLICT)
-    expect(run.stderr).toContain("undo the later change first")
+    expect(run.stderr).toContain("Can't undo that: you changed M-1's priority since. Undo that first.")
   })
   it("won't guess which change to undo, since the last may be someone else's", async ({ server }) => {
     const matt = await server.user("Matt")

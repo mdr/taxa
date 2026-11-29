@@ -1,6 +1,3 @@
-/** How far into an answer to look for what it changed: a task, the tasks it made, their checklists' items. */
-const DEPTH = 3
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && Boolean(value)
 
 /**
@@ -12,8 +9,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export class OwnChanges {
   readonly #made = new Map<string, Set<number>>()
 
-  /** Notes every record in a change's answer, by its id and version. */
-  readonly note = (result: unknown): void => this.#noteIn(result, DEPTH)
+  /**
+   * Notes what a change answered with, by its id and version: the record it
+   * changed, or each of those it changed. Not what they hold, as a session
+   * holds its tasks at whatever version others made them.
+   */
+  readonly note = (result: unknown): void => {
+    for (const record of Array.isArray(result) ? result : [result]) this.#noteRecord(record)
+  }
 
   /** Whether this page made this version of it. */
   made(id: string, version: number): boolean {
@@ -25,18 +28,11 @@ export class OwnChanges {
     return [...(this.#made.get(id) ?? [])].some((made) => made > version)
   }
 
-  #noteIn(value: unknown, depth: number): void {
-    if (depth < 0) return
-    if (Array.isArray(value)) {
-      for (const item of value) this.#noteIn(item, depth - 1)
-      return
-    }
+  #noteRecord(value: unknown): void {
     if (!isRecord(value)) return
     const { id, version } = value
-    if (typeof id === "string" && typeof version === "number") {
+    if (typeof id === "string" && typeof version === "number")
       this.#made.set(id, (this.#made.get(id) ?? new Set()).add(version))
-    }
-    for (const field of Object.values(value)) this.#noteIn(field, depth - 1)
   }
 }
 

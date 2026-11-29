@@ -15,7 +15,7 @@ import type { Analytics } from "../../telemetry/analytics.ts"
 import { ANALYTICS_CODES, LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
 
 export const CONFLICT_NOTICE =
-  "Someone else changed this task just now, so your change wasn't saved. This is the task as it is now: make your change again if you still want it."
+  "This task was changed elsewhere just now (by an agent, someone else or another tab), so your change wasn't saved. This is the task as it is now: make your change again if you still want it."
 
 export enum TaskChangeType {
   UPDATE = "UPDATE",

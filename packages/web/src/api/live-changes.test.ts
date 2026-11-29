@@ -114,16 +114,23 @@ describe("following the server's changes", () => {
       ["api.changesLost", { retryInMs: 2 * FIRST_RETRY_MS }]
     ])
 
-    // First following: nothing could have been missed yet.
+    // Following at last, after failing to: what changed meanwhile is fetched.
     sources[2]?.open()
     scheduler.advance(GATHER_MS)
-    expect(refreshes()).toBe(0)
+    expect(refreshes()).toBe(1)
     // Then dropped, and back.
     sources[2]?.drop(true)
     scheduler.advance(FIRST_RETRY_MS)
     sources[3]?.open()
     scheduler.advance(GATHER_MS)
-    expect(refreshes()).toBe(1)
+    expect(refreshes()).toBe(2)
+  })
+
+  it("fetches nothing again on first following, nothing having been missed", () => {
+    const { sources, refreshes, scheduler } = following()
+    sources[0]?.open()
+    scheduler.advance(GATHER_MS)
+    expect(refreshes()).toBe(0)
   })
 
   it("waits no more than a minute to try again", () => {

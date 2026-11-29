@@ -54,6 +54,26 @@ export class LiveChanges extends PageObject {
       .toEqual([...testIds].sort())
   }
 
+  /** Records everything pointed out from now on, however briefly, for expectNeverPointedOut. */
+  async recordPointing(): Promise<void> {
+    await this.#page.evaluate(() => {
+      const recorded = window as unknown as { taxaPointedOut: string[] }
+      recorded.taxaPointedOut = []
+      new MutationObserver((mutations) => {
+        for (const { target } of mutations)
+          if (target instanceof Element && target.hasAttribute("data-remote"))
+            recorded.taxaPointedOut.push(target.getAttribute("data-testid") ?? target.tagName)
+      }).observe(document.body, { attributes: true, attributeFilter: ["data-remote"], subtree: true })
+    })
+  }
+
+  /** Nothing's been pointed out since recordPointing, even for a moment. */
+  async expectNeverPointedOut(): Promise<void> {
+    expect(
+      await this.#page.evaluate(() => (window as unknown as { taxaPointedOut?: string[] }).taxaPointedOut)
+    ).toEqual([])
+  }
+
   async expectNothingPointedOut(): Promise<void> {
     await expect(this.#page.locator("[data-remote]")).toHaveCount(0)
   }

@@ -39,7 +39,8 @@ export interface LiveChangesOptions {
 export class LiveChanges {
   readonly #options: LiveChangesOptions
   #source: ChangeSource | undefined
-  #followed = false
+  /** Whether anything may have been missed: the stream's dropped, or failed to open, since it last opened. */
+  #missed = false
   #retryIn: Ms = FIRST_RETRY_MS
   #cancelRefresh: (() => void) | undefined
   #cancelRetry: (() => void) | undefined
@@ -59,12 +60,13 @@ export class LiveChanges {
     const source = this.#options.connect()
     this.#source = source
     source.addEventListener("open", () => {
-      if (this.#followed) this.#refreshSoon()
-      this.#followed = true
+      if (this.#missed) this.#refreshSoon()
+      this.#missed = false
       this.#retryIn = FIRST_RETRY_MS
     })
     source.addEventListener(CHANGED_EVENT, () => this.#refreshSoon())
     source.addEventListener("error", () => {
+      this.#missed = true
       if (source.readyState === CLOSED) this.#retry()
     })
   }

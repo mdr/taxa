@@ -37,11 +37,12 @@ test("a list someone else's change doesn't touch stays just as it is", async ({ 
   const live = tab.liveChanges()
   await live.markShown()
   await live.countMovements()
+  await live.recordPointing()
 
   await live.refreshedBy(() => claude.changeTask("W-3", { title: "Send the quarterly report" }))
   await live.refreshedBy(() => claude.addTask("Book the venue", { domain: "W", inbox: false }))
   await live.expectShownUntouched()
-  await live.expectNothingPointedOut()
+  await live.expectNeverPointedOut()
 })
 
 test("what changes elsewhere in a list is pointed out where it is, and moves into place", async ({ taxa }) => {
@@ -149,4 +150,34 @@ test("a task added above where the list is scrolled to doesn't push it down", as
   await home.expectTaskCount(21)
   await live.expectSettled()
   expect(Math.abs((await live.rowTop("Chore 20")) - top)).toBeLessThanOrEqual(2)
+})
+
+test("coming back to a list or a task, what changed while away is just there, not pointed out", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addDomain("Work", "W")
+  await taxa.matt.addTask("Fix the tap", { domain: "H" })
+  await taxa.matt.addTask("Send the report", { domain: "W" })
+  const claude = await taxa.matt.agent("Claude Code")
+  const tab = await taxa.openTab("Matt")
+  const live = tab.liveChanges()
+  const home = await (await tab.openInbox()).sidebar.openDomain("Home")
+  await home.expectTasks(["H-1 Fix the tap"])
+  const tap = await home.openTask("Fix the tap")
+  await tap.expectTitle("Fix the tap")
+
+  const work = await tap.sidebar.openDomain("Work")
+  await work.expectTasks(["W-2 Send the report"])
+  await live.refreshedBy(() => claude.changeTask("H-1", { title: "Fix the kitchen tap", priority: Priority.HIGH }))
+  await live.refreshedBy(() => claude.addTask("Bleed the radiators", { domain: "H", inbox: false }))
+
+  await live.recordPointing()
+  const back = await work.sidebar.openDomain("Home")
+  await back.expectTasks(["H-1 Fix the kitchen tap", "H-3 Bleed the radiators"])
+  const again = await back.openTask("Fix the kitchen tap")
+  await again.expectPriority(Priority.HIGH)
+  await again.expectActivity([
+    "Matt created this",
+    "Claude Code for Matt renamed it “Fix the kitchen tap” and set priority to high"
+  ])
+  await live.expectNeverPointedOut()
 })

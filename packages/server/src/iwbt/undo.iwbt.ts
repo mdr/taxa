@@ -69,7 +69,50 @@ describe("undo", () => {
     })
     await matt.client.updateTask(tap.id, { set: { priority: Priority.LOW } })
     const refused = await expectProblem(matt.client.undoTask(tap.id, byClaude.version), ProblemType.VERSION_CONFLICT)
-    expect(refused.message).toContain("undo the later change first")
+    expect(refused.message).toBe("Can't undo that: you changed M-1's priority since. Undo that first.")
     await expectProblem(matt.client.undoTask(tap.id, 99), ProblemType.NOT_FOUND)
+  })
+
+  it("says who changed what an undo or redo would put back, and what they changed", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const claude = await matt.agent("Claude Code", "mdr/taxa")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const renamed = await matt.client.updateTask(tap.id, {
+      set: { title: "Fix the kitchen tap", priority: Priority.HIGH }
+    })
+    await claude.client.updateTask(tap.id, { set: { title: "Fix the kitchen tap today", due: "2026-01-09" } })
+
+    const undoing = await expectProblem(matt.client.undoTask(tap.id, renamed.version), ProblemType.VERSION_CONFLICT)
+    expect(undoing.message).toBe(
+      "Can't undo that: Claude Code for Matt (mdr/taxa) changed H-1's title since, and undoing it would overwrite their change."
+    )
+
+    // Undone before Claude's change, then redone after it.
+    const bins = await matt.addTask("Put the bins out", { domain: "H" })
+    const urgent = await matt.client.updateTask(bins.id, { set: { priority: Priority.URGENT, notes: "Blue bin" } })
+    const undone = await matt.client.undoTask(bins.id, urgent.version)
+    await claude.client.updateTask(bins.id, { set: { notes: "Green bin" } })
+    const redoing = await expectProblem(matt.client.undoTask(bins.id, undone.version), ProblemType.VERSION_CONFLICT)
+    expect(redoing.message).toBe(
+      "Can't redo that: Claude Code for Matt (mdr/taxa) changed H-2's notes since, and redoing it would overwrite their change."
+    )
+  })
+
+  it("says who changed a comment an undo would put back", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const claude = await matt.agent("Claude Code")
+    await matt.addTask("Fix the tap", { domain: "H" })
+    const comment = await claude.client.addComment("H-1", { body: "Rang the plumbr" })
+    const fixed = await claude.client.editComment(comment.id, { body: "Rang the plumber" })
+    await matt.client.editComment(comment.id, { body: "Rang the plumber: Tuesday" })
+    const refused = await expectProblem(
+      claude.client.undoComment(comment.id, fixed.version),
+      ProblemType.VERSION_CONFLICT
+    )
+    expect(refused.message).toBe(
+      "Can't undo that: Matt changed that comment since, and undoing it would overwrite their change."
+    )
   })
 })

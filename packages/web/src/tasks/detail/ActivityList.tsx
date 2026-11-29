@@ -122,7 +122,10 @@ export const ActivityList = ({
     () => shown.current ?? undefined,
     useRemoteChanges(
       `${task.id} ${all}`,
-      activity.data && comments.data ? entries.map((item) => tracked(task.id, item)) : undefined
+      // Kept from an earlier visit, it's caught up with, not pointed out.
+      activity.isFetchedAfterMount && comments.isFetchedAfterMount
+        ? entries.map((item) => tracked(task.id, item))
+        : undefined
     )
   )
   const context: RowContext = {

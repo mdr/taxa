@@ -52,7 +52,7 @@ test("saying why a change can't be undone, when it's been changed since", async 
   await inbox.expectTasks(["H-1 Fix the kitchen tap"])
   await taxa.matt.client.updateTask("H-1", { set: { title: "Fix the bathroom tap" } })
   await inbox.keyboard.press("mod+z")
-  await inbox.undoNotice.expectSays("undo the later change first")
+  await inbox.undoNotice.expectSays("Can't undo that: you changed H-1's title since. Undo that first.")
 })
 
 test("the timeline shows what matters, all changes when asked, and can put back notes a change replaced", async ({
@@ -162,4 +162,36 @@ test("on a slow network, ⌘Z just after a change takes back that change, not th
   await inbox.undoNotice.expectSays("Undid: Marked H-2 done")
   await taxa.expectTask("H-2", { status: TaskStatus.OPEN })
   await taxa.expectTask("H-1", { title: "Fix the kitchen tap" })
+})
+
+test("undoing and redoing while an agent changes the same task, live", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Fix the tap", { domain: "H" })
+  const claude = await taxa.matt.agent("Claude Code")
+  const tab = await taxa.openTab("Matt")
+  const home = await (await tab.openInbox()).sidebar.openDomain("Home")
+  await home.keyboard.press("j")
+  await home.keyboard.renameRow("Fix the kitchen tap")
+  await home.expectTasks(["H-1 Fix the kitchen tap"])
+
+  // What the agent changed is left alone; what Matt did is undone, and redone.
+  await claude.changeTask("H-1", { priority: Priority.HIGH })
+  await taxa.expectTask("H-1", { priority: Priority.HIGH })
+  await home.keyboard.press("mod+z")
+  await home.undoNotice.expectSays("Undid: Renamed H-1")
+  await home.expectTasks(["H-1 Fix the tap"])
+  await taxa.expectTask("H-1", { title: "Fix the tap", priority: Priority.HIGH })
+  await home.keyboard.press("mod+Shift+z")
+  await home.undoNotice.expectSays("Redid: Renamed H-1")
+  await home.expectTasks(["H-1 Fix the kitchen tap"])
+
+  // Renamed again by the agent, Matt's rename can't be undone without losing that.
+  await claude.changeTask("H-1", { title: "Fix the kitchen tap today" })
+  await home.expectTasks(["H-1 Fix the kitchen tap today"])
+  await home.keyboard.press("mod+z")
+  await home.undoNotice.expectSays(
+    "Can't undo that: Claude Code for Matt changed H-1's title since, and undoing it would overwrite their change."
+  )
+  await home.expectTasks(["H-1 Fix the kitchen tap today"])
+  await taxa.expectTask("H-1", { title: "Fix the kitchen tap today", priority: Priority.HIGH })
 })

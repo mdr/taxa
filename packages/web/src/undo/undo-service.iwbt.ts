@@ -228,7 +228,7 @@ describe("UndoService", () => {
     await matt.client.updateTask(tap.id, { set: { priority: Priority.LOW } })
     await undo.undo()
     expect(undo.state.notice?.type).toBe(NoticeType.REFUSED)
-    expect(undo.state.notice?.text).toContain("undo the later change first")
+    expect(undo.state.notice?.text).toBe("Can't undo that: you changed H-1's priority since. Undo that first.")
     scheduler.advance(UNDO_NOTICE_MS)
     expect(undo.state.notice).toBeUndefined()
 

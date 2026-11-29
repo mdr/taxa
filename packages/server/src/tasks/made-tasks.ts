@@ -35,7 +35,8 @@ const linksChanged = (change: FieldChange | undefined): { made: TaskId[]; unmade
   return { made, unmade }
 }
 
-const refOf = async (tx: Db, id: TaskId): Promise<string> => {
+/** A task's ref as people know it, however it was asked for. */
+export const refOf = async (tx: Db, id: TaskId): Promise<string> => {
   const [found] = await tx
     .select({ number: tasks.number, prefix: domains.prefix })
     .from(tasks)

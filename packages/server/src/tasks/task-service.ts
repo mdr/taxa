@@ -286,10 +286,12 @@ export const changeTask = async (
     const found = await findTask(tx, caller.user.id, lookupOf(ref), true)
     const { row } = found
     if (ifMatch !== undefined && ifMatch !== row.version) {
+      // Named as people know it, whether it was asked for by ref or by id.
+      const current = await taskFrom(tx, found)
       throw new ProblemError(
         ProblemType.VERSION_CONFLICT,
-        `${ref} has changed since version ${ifMatch}: it's at version ${row.version} now.`,
-        await taskFrom(tx, found)
+        `${current.ref} has changed since version ${ifMatch}: it's at version ${row.version} now.`,
+        current
       )
     }
     const original = stateOf(row)

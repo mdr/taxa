@@ -51,10 +51,10 @@ export const changeTo = async (
   db: Db,
   entityId: TaskId | CommentId,
   version: Version
-): Promise<Pick<ActivityRecord, "type" | "changes"> | undefined> => {
+): Promise<(Pick<ActivityRecord, "type" | "changes"> & { undoesVersion: Version | undefined }) | undefined> => {
   const [row] = await db
-    .select({ type: activity.type, changes: activity.changes })
+    .select({ type: activity.type, changes: activity.changes, undoesVersion: activity.undoesVersion })
     .from(activity)
     .where(and(eq(activity.entityId, entityId), eq(activity.version, version)))
-  return row
+  return row && { ...row, undoesVersion: row.undoesVersion ?? undefined }
 }

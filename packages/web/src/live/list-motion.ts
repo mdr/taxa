@@ -7,18 +7,19 @@ const ITEM = "[data-motion-id]"
 const MOVE_MS = 250
 const LEAVE_MS = 180
 
-/** Where an item was in its list, from the list's top, so scrolling the page doesn't change it. */
+/**
+ * Where an item is in its list, from the list's top: the list is positioned,
+ * so it's the item's offset parent. Offsets leave out transforms, so an item
+ * still gliding is placed where it's going, not where it is on screen; and
+ * scrolling the page doesn't change them.
+ */
 interface Place {
   top: number
   left: number
   width: number
 }
 
-const placeIn = (list: Element, item: Element): Place => {
-  const outer = list.getBoundingClientRect()
-  const inner = item.getBoundingClientRect()
-  return { top: inner.top - outer.top, left: inner.left - outer.left, width: inner.width }
-}
+const placeOf = (item: HTMLElement): Place => ({ top: item.offsetTop, left: item.offsetLeft, width: item.offsetWidth })
 
 const itemsIn = (list: Element): Map<string, HTMLElement> =>
   new Map(
@@ -75,7 +76,7 @@ const move = (
       continue
     }
     const was = before.get(id)
-    const by = was && was.top - placeIn(list, item).top
+    const by = was && was.top - placeOf(item).top
     // From where it was to where it is: it glides, rather than jumping.
     if (by !== undefined && Math.abs(by) > 1)
       item.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], {
@@ -111,7 +112,7 @@ export const useListMotion = (list: () => HTMLElement | undefined, changes: Remo
       }
       if (!reducedMotion()) move(element, items, places.current, shown.current, changes)
     }
-    places.current = new Map([...items].map(([id, item]) => [id, placeIn(element, item)]))
+    places.current = new Map([...items].map(([id, item]) => [id, placeOf(item)]))
     shown.current = items
   })
 }

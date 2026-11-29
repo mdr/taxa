@@ -6,6 +6,7 @@ import type { AddCommentRequestSchema, Comment, EditCommentRequestSchema } from 
 import { commentId as newCommentId, uuidv7, type CommentId } from "@taxa/shared/ids"
 import type { Instant, Version } from "@taxa/shared/units"
 import { changeTo, recordActivity } from "../activity/activity-store.ts"
+import { changedSinceText, isRedo, laterChangeBy } from "../activity/later-change.ts"
 import { actorsNamed } from "../activity/actor-names.ts"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
@@ -215,11 +216,8 @@ export const restoreComment = (
     apply: restoration
   })
 
-const CHANGED_SINCE = (): ProblemError =>
-  new ProblemError(
-    ProblemType.VERSION_CONFLICT,
-    "That comment has been changed since, so undoing that would lose it: undo the later change first."
-  )
+/** What an undo would put back has been changed since. */
+class ChangedSince extends Error {}
 
 /** What undoing a change to a comment does: it's deleted, restored, or says what it said before. */
 const undone = (type: ActivityType, changes: Record<string, FieldChange>, row: CommentRow, now: Instant): Applied => {
@@ -231,7 +229,7 @@ const undone = (type: ActivityType, changes: Record<string, FieldChange>, row: C
       return { ...restoration(row), type: ActivityType.COMMENT_RESTORED }
     case ActivityType.COMMENT_EDITED: {
       const { from, to } = changes["body"] ?? {}
-      if (row.deletedAt || row.body !== to || typeof from !== "string") throw CHANGED_SINCE()
+      if (row.deletedAt || row.body !== to || typeof from !== "string") throw new ChangedSince("changed since")
       return {
         values: { body: from, editedAt: new Date(now) },
         changes: { body: { from: row.body, to: from } },
@@ -272,6 +270,15 @@ export const undoComment = (
       const change = await changeTo(tx, id, version)
       if (!change)
         throw new ProblemError(ProblemType.NOT_FOUND, `That comment has no change to version ${version} to undo.`)
-      return { ...undone(change.type, change.changes, row, now), undoesVersion: version }
+      try {
+        return { ...undone(change.type, change.changes, row, now), undoesVersion: version }
+      } catch (error) {
+        if (!(error instanceof ChangedSince)) throw error
+        const by = await laterChangeBy(tx, id, version)
+        throw new ProblemError(
+          ProblemType.VERSION_CONFLICT,
+          changedSinceText({ redoing: await isRedo(tx, id, change.undoesVersion), what: "that comment", by }, caller)
+        )
+      }
     }
   })

@@ -6,6 +6,13 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **Clearer reasons when an undo or redo can't be done.** Taxa now says who changed what since ("Can't undo that: Claude Code for Matt changed H-1's title since…", or "you changed…, undo that first"), and says redo, not undo, when it's a redo that's refused. Tasks are named by their reference, never an internal id.
+- **The note when your change wasn't saved because the task changed meanwhile** no longer assumes it was someone else: it may have been an agent or another of your tabs.
+- **Coming back to a list or task no longer replays changes made while you were away** as if they'd just happened; they're simply there.
+- **Changes in quick succession glide from the right place**, and changes made while Taxa was first connecting are no longer missed.
+
 ## 0.13.0 (2026-11-29)
 
 ### New
