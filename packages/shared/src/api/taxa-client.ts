@@ -58,6 +58,8 @@ export interface TaxaClientOptions {
   /** The time zone the caller is in now, sent with each request so a person's stays up to date as they travel. */
   timeZone?: () => TimeZone
   fetch?: typeof fetch
+  /** Given what each change made answers with, as it answers: the web app notes the versions it made itself. */
+  changed?: (result: unknown) => void
 }
 
 /** The API answered with a problem, or not at all. */
@@ -287,7 +289,11 @@ export class TaxaClient {
       body: body === undefined ? undefined : JSON.stringify(body)
     })
     const json: unknown = await response.json().catch(() => undefined)
-    if (response.ok) return schema.parse(json)
+    if (response.ok) {
+      const result: z.infer<T> = schema.parse(json)
+      if (method !== "GET") this.#options.changed?.(result)
+      return result
+    }
     const problem = ProblemSchema.safeParse(json)
     throw new TaxaApiError(
       response.status,

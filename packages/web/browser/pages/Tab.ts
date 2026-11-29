@@ -5,6 +5,7 @@ import { PageObject } from "./steps.ts"
 import { SignInPage } from "./SignInPage.ts"
 import { TaskDetailPage } from "./TaskDetailPage.ts"
 import { TaskListPage } from "./TaskListPage.ts"
+import { LiveChanges } from "./LiveChanges.ts"
 
 /** One person's browser tab: where each test starts. */
 export class Tab extends PageObject {
@@ -24,6 +25,11 @@ export class Tab extends PageObject {
   }
 
   /** Sized as a Pixel 10 Pro shows a page: 410 × 914 CSS pixels, at 3.125 device pixels each. */
+  /** What the page does as others change what it shows. */
+  liveChanges(): LiveChanges {
+    return new LiveChanges(this.#page)
+  }
+
   async onPhone(): Promise<void> {
     await this.#page.setViewportSize({ width: 410, height: 914 })
   }

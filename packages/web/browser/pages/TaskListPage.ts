@@ -114,6 +114,10 @@ export class TaskListPage extends PageObject {
     await this.#expectRows(this.#page.getByTestId(taskListPageTestIds.tasks), tasks)
   }
 
+  async expectTaskCount(count: number): Promise<void> {
+    await expect(this.#page.getByTestId(taskListPageTestIds.tasks).getByTestId(taskRowTestIds.row)).toHaveCount(count)
+  }
+
   /** The Deadlines list: each group's name, with its tasks as `ref title`. */
   async expectDeadlines(groups: [string, string[]][]): Promise<void> {
     const shown = this.#page.getByTestId(deadlineGroupsTestIds.group)

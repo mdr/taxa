@@ -30,6 +30,8 @@
 }
 
 .tasks {
+  /* For a task gone to fade where it was. */
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;

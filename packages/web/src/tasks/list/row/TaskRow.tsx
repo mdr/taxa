@@ -110,6 +110,7 @@ export const TaskRow = ({
       data-highlighted={highlighted}
       data-selected={selecting && selected}
       data-testid={taskRowTestIds.row}
+      data-motion-id={task.id}
     >
       {selecting ? (
         <SelectBox

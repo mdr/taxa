@@ -2,6 +2,8 @@ import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import type { TaskId } from "@taxa/shared/ids"
 import { ChevronDown, ChevronRight, Search } from "lucide-react"
 import { useEffect, useRef, useState, type Ref } from "react"
+import { useRemoteChanges } from "../../live/use-remote-changes.ts"
+import { useListMotion } from "../../live/list-motion.ts"
 import styles from "./TaskListPage.module.css"
 import { taskListPageTestIds } from "./TaskListPageTestIds.ts"
 import { QuickCapture } from "./QuickCapture.tsx"
@@ -74,6 +76,7 @@ const ListSearch = ({
 /** The tasks listed: one list, or for Deadlines, under when they're due. */
 const ShownTasks = ({
   list,
+  search,
   tasks,
   grouped,
   today,
@@ -82,20 +85,28 @@ const ShownTasks = ({
   onDelete
 }: {
   list: TaskList
-  tasks: readonly Task[]
+  /** What it's searched for: searching, it shows other tasks, not tasks changed. */
+  search: string
+  /** Undefined while they're fetched. */
+  tasks: readonly Task[] | undefined
   grouped: boolean
   today: IsoDate
   domains: readonly Domain[]
   onFile: ((task: Task) => void) | undefined
   onDelete: (task: Task) => void
-}) =>
-  grouped ? (
+}) => {
+  const listed = useRef<HTMLUListElement>(null)
+  useListMotion(
+    () => listed.current ?? undefined,
+    useRemoteChanges(`${JSON.stringify(list)} ${search}`, grouped ? undefined : tasks)
+  )
+  return grouped ? (
     <div data-testid={taskListPageTestIds.tasks}>
-      <DeadlineGroups tasks={tasks} today={today} domains={domains} onDelete={onDelete} />
+      <DeadlineGroups tasks={tasks ?? []} today={today} domains={domains} onDelete={onDelete} />
     </div>
   ) : (
-    <ul className={styles.tasks} data-testid={taskListPageTestIds.tasks}>
-      {tasks.map((task) => (
+    <ul ref={listed} className={styles.tasks} data-testid={taskListPageTestIds.tasks}>
+      {(tasks ?? []).map((task) => (
         <TaskRow
           key={task.id}
           task={task}
@@ -109,6 +120,7 @@ const ShownTasks = ({
       ))}
     </ul>
   )
+}
 
 /** A list of tasks: the Inbox, a domain's, or everything in progress. */
 export const TaskListPage = ({ list }: { list: TaskList }) => {
@@ -234,7 +246,8 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
           ) : (
             <ShownTasks
               list={list}
-              tasks={shown ?? []}
+              search={search}
+              tasks={shown}
               grouped={list.type === ListType.DEADLINES && !search}
               today={today}
               domains={domains.data ?? []}

@@ -2,7 +2,8 @@ import { OccurrenceStrip } from "./OccurrenceStrip.tsx"
 import { Checklist } from "../checklist/Checklist.tsx"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { ChevronRight, Inbox, Layers, RotateCcw } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useRemoteFieldTints } from "./remote-fields.ts"
 import { Link, useLocation } from "wouter"
 import styles from "./TaskDetailPage.module.css"
 import { taskDetailPageTestIds } from "./TaskDetailPageTestIds.ts"
@@ -38,6 +39,8 @@ import { filedRequest } from "../filing/filing.ts"
 
 export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
   const query = useTask(taskRef)
+  const page = useRef<HTMLElement>(null)
+  useRemoteFieldTints(() => page.current ?? undefined, query.data)
   const domains = useDomains()
   const changes = useTaskChanges()
   const { change: changeTask } = changes
@@ -115,7 +118,7 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
   const domain = domains.data?.find(({ id }) => id === task.domainId)
   return (
     <ListSessionContext.Provider value={session}>
-      <article className={styles.page} aria-labelledby="task-heading">
+      <article ref={page} className={styles.page} aria-labelledby="task-heading">
         <div className={styles.bar}>
           <nav className={styles.crumbs} aria-label="Breadcrumb">
             {task.inbox ? (

@@ -9,6 +9,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 ### New
 
 - **Changes show as they happen.** When an agent, or anyone you share a domain with, changes a task, every Taxa tab and the installed app show it within a moment, without reloading or switching away and back. After the connection drops, as when a phone sleeps, Taxa catches up as soon as it's back.
+- **Changes made elsewhere are pointed out, gently.** A task added, changed or removed by someone else is tinted for a moment where it is; a new one fades in, one gone fades out, and the rest glide to their places instead of jumping. On a task's page, just the fields that changed are tinted, with who changed them in the timeline. What you do yourself isn't pointed out, and a list the change doesn't touch doesn't move at all. With reduced motion set on your device, changes are tinted but nothing moves.
 
 ## 0.12.0 (2026-11-29)
 

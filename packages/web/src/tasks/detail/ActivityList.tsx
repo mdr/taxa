@@ -13,7 +13,10 @@ import { useToday } from "../../dates/use-today.ts"
 import { useActivity, useComments, useMe } from "../task-queries.ts"
 import { useUndo } from "../../undo/undo-service.ts"
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useRemoteChanges } from "../../live/use-remote-changes.ts"
+import { useListMotion } from "../../live/list-motion.ts"
+import type { Tracked } from "../../live/remote-changes.ts"
 import { queryKeys } from "../../api/query-keys.ts"
 import { taxaApi } from "../../api/taxa-api.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
@@ -22,7 +25,7 @@ import { CommentComposer } from "../comments/CommentComposer.tsx"
 import { CommentsContext, CommentsService } from "../comments/comments-service.ts"
 import { MarkdownView } from "../../notes/MarkdownView.tsx"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
-import { hiddenCount, timeline, TimelineEntryType } from "./timeline.ts"
+import { hiddenCount, timeline, TimelineEntryType, type TimelineEntry } from "./timeline.ts"
 
 interface RowContext {
   today: IsoDate
@@ -54,7 +57,7 @@ const ChangeRow = ({ entry, context }: { entry: Activity; context: RowContext })
   const { actor, action } = activityParts(entry, context)
   const notesBefore = entry.changes["notes"]?.from
   return (
-    <li className={styles.entry} data-testid={activityListTestIds.entry}>
+    <li className={styles.entry} data-testid={activityListTestIds.entry} data-motion-id={entry.sequence}>
       <span className={styles.avatar} aria-hidden>
         {entry.actor.agent ? <Bot size={12} /> : actor.charAt(0)}
       </span>
@@ -74,6 +77,12 @@ const ChangeRow = ({ entry, context }: { entry: Activity; context: RowContext })
     </li>
   )
 }
+
+/** A timeline's entry as it's tracked for changes made elsewhere: a change is a version of its task. */
+const tracked = (taskId: string, item: TimelineEntry): Tracked =>
+  item.type === TimelineEntryType.COMMENT
+    ? { id: item.comment.id, version: item.comment.version }
+    : { id: String(item.change.sequence), version: item.change.version, of: taskId }
 
 /**
  * The task's timeline, oldest first: what mostly matters (made, started,
@@ -107,6 +116,15 @@ export const ActivityList = ({
   )
   const [all, setAll] = useState(false)
   const hidden = hiddenCount(activity.data ?? [])
+  const entries = timeline(activity.data ?? [], comments.data ?? [], all)
+  const shown = useRef<HTMLOListElement>(null)
+  useListMotion(
+    () => shown.current ?? undefined,
+    useRemoteChanges(
+      `${task.id} ${all}`,
+      activity.data && comments.data ? entries.map((item) => tracked(task.id, item)) : undefined
+    )
+  )
   const context: RowContext = {
     today: useToday(),
     domainName: (id) => domains.find((domain) => domain.id === id)?.name,
@@ -132,8 +150,8 @@ export const ActivityList = ({
             </button>
           )}
         </div>
-        <ol className={styles.entries}>
-          {timeline(activity.data ?? [], comments.data ?? [], all).map((item) => {
+        <ol ref={shown} className={styles.entries}>
+          {entries.map((item) => {
             switch (item.type) {
               case TimelineEntryType.COMMENT:
                 return (

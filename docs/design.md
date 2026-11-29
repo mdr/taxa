@@ -497,6 +497,12 @@ offline editing from the start, even though it ships in stages.
   that reason. Once the change feed above exists, events could carry its
   sequence number as their `id`, for a reopened stream to ask only for what
   it missed.
+- **Pointing out changes:** what changed elsewhere (an agent, another person,
+  another tab) is tinted for a moment where it's shown, and lists move it into
+  place: new items fade in, gone ones fade out, the rest glide (FLIP). A page
+  tells its own changes from others' by the versions the API answered its own
+  writes with (`OwnChanges`); anything else new is from elsewhere. A refetch
+  that changes nothing changes no data, so nothing re-renders or moves.
 - **Offline:** the web app keeps a full copy of the person's data in
   IndexedDB and queues operations while offline. Back online, the server
   replays the queue on top of whatever happened meanwhile, and the client

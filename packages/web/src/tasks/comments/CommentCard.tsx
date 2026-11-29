@@ -23,7 +23,7 @@ export const CommentCard = ({ comment, mine }: { comment: Comment; mine: boolean
   }, [editing])
   const author = actorText(comment.author)
   return (
-    <li className={styles.comment} data-testid={commentCardTestIds.comment}>
+    <li className={styles.comment} data-testid={commentCardTestIds.comment} data-motion-id={comment.id}>
       <span className={styles.avatar} aria-hidden>
         {comment.author.agent ? <Bot size={12} /> : author.charAt(0)}
       </span>

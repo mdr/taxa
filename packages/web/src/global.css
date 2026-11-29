@@ -34,6 +34,9 @@
   --priority-normal: #9a968d;
   --priority-low: #5b84b8;
 
+  /* What changed elsewhere, for a moment. */
+  --remote-tint: rgb(229 165 10 / 22%);
+
   font-family: "Inter Variable", system-ui, sans-serif;
   font-feature-settings: "cv11", "ss01", "ss03";
   font-size: 15px;
@@ -76,6 +79,7 @@
     --priority-high: #f0a04a;
     --priority-normal: #7c7a73;
     --priority-low: #86a9d6;
+    --remote-tint: rgb(240 190 70 / 18%);
   }
 }
 
@@ -114,6 +118,7 @@
   --priority-high: #f0a04a;
   --priority-normal: #7c7a73;
   --priority-low: #86a9d6;
+  --remote-tint: rgb(240 190 70 / 18%);
 }
 
 :root[data-theme="light"] {
@@ -122,6 +127,18 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Changed elsewhere, by an agent, another person or another tab: a tint that fades (see live/tint.ts). */
+[data-remote] {
+  animation: remote-tint 2.4s ease-out;
+}
+
+@keyframes remote-tint {
+  from,
+  15% {
+    background-color: var(--remote-tint);
+  }
 }
 
 body {
