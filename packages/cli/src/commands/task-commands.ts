@@ -132,8 +132,8 @@ const list: Command = {
   --status LIST         Only these statuses, e.g. done or open,waiting (default: open, in progress, waiting)
   --due                 Only those with a due date, soonest due first, someday ones too
   --when LIST           Only these, e.g. today or soon,someday (today, on a day, soon, any time, someday;
-                        default: all but someday)
-  --all                 Include tasks whose start date is still to come, and someday ones
+                        default: all of them)
+  --all                 Include tasks whose start date is still to come
   --deleted             The bin instead: deleted tasks, the last deleted first (taxa restore brings one back;
                         after 30 days there, one is deleted forever)`,
   options: {
@@ -158,7 +158,8 @@ const list: Command = {
       search: stringOption(values, "search"),
       followsOn: stringOption(values, "follows-on"),
       includeNotStarted: values["all"] === true ? "true" : undefined,
-      when: values["all"] === true ? ALL_WHENS : stringOption(values, "when")?.toUpperCase().replaceAll(" ", "_"),
+      // Whenever they're for, someday too, unless asked for some.
+      when: stringOption(values, "when")?.toUpperCase().replaceAll(" ", "_") ?? ALL_WHENS,
       due: values["due"] === true ? "true" : undefined,
       deleted: values["deleted"] === true ? "true" : undefined
     })

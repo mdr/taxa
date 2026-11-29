@@ -174,7 +174,13 @@ describe("taxa list and show", () => {
     expect((await taxa(server, matt, "show", "H-1")).stdout).toContain(
       "Led to    H-2  Dispose of the disks\n          H-3  Upload the photos\n"
     )
-    expect((await taxa(server, matt, "list", "--follows-on", "H-1")).stdout).toBe("H-2  Dispose of the disks\n")
+    expect((await taxa(server, matt, "list", "--follows-on", "H-1")).stdout).toBe(
+      "H-2  Dispose of the disks\nH-3  Upload the photos\n"
+    )
+    // Asked for some, it lists only those.
+    expect((await taxa(server, matt, "list", "--follows-on", "H-1", "--when", "any time")).stdout).toBe(
+      "H-2  Dispose of the disks\n"
+    )
   })
 
   it("finds tasks by words in their title, notes or tags", async ({ server }) => {
