@@ -14,3 +14,25 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
+
+.takeOver {
+  padding: 0.15rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.takeOver:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--status-in-progress) 12%, transparent);
+}
+
+.working {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

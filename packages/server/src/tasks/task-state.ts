@@ -142,7 +142,7 @@ export interface StatusContext {
 /** Moves a task to a status, recording what that status needs and forgetting what the old one held. */
 export const changeStatus = (
   before: TaskState,
-  { status, waitingOn, followUp, reason }: ChangeStatusRequest,
+  { status, waitingOn, followUp, reason, forPerson }: ChangeStatusRequest,
   { actor, today, now }: StatusContext
 ): Outcome => {
   const cleared = { ...leavingStatus(before), status }
@@ -151,7 +151,10 @@ export const changeStatus = (
       case TaskStatus.OPEN:
         return cleared
       case TaskStatus.IN_PROGRESS:
-        return { ...cleared, inProgressBy: actor }
+        return {
+          ...cleared,
+          inProgressBy: forPerson ? { userId: actor.userId, agentId: undefined, agentContext: undefined } : actor
+        }
       case TaskStatus.WAITING:
         return {
           ...cleared,

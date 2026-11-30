@@ -286,6 +286,15 @@ export class TaskDetailPage extends PageObject {
     await expect(this.#page.getByTestId(taskPropertiesTestIds.inProgressBy)).toHaveText(text)
   }
 
+  /** Says you're the one working on it, when it says someone else is. */
+  async takeOver(): Promise<void> {
+    await this.#page.getByTestId(taskPropertiesTestIds.takeOver).click()
+  }
+
+  async expectNoTakingOver(): Promise<void> {
+    await expect(this.#page.getByTestId(taskPropertiesTestIds.takeOver)).toHaveCount(0)
+  }
+
   /** Types into the formatted notes, as someone would, Markdown shortcuts and all, then leaves them. */
   async typeNotes(text: string): Promise<void> {
     await this.#page.getByTestId(notesEditorTestIds.editor).click()

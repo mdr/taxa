@@ -67,6 +67,7 @@ taxa delete-comment <id>            # taxa restore-comment <id> brings it back
 taxa edit H-142 --tag "Life Admin" --untag errand
 taxa add "Dispose of the old disks" --domain H --follows-on H-142
 taxa start H-142                    # you're working on it: a claim others can see
+taxa start H-142 --for-person       # your user is working on it; you're just marking it
 taxa wait H-142 --on "Dave's quote" --follow-up mon
 taxa done H-142
 taxa cancel H-142 --reason "Not needed after all"
@@ -146,6 +147,9 @@ echo '{"set": {"priority": "HIGH"}, "clear": ["due"]}' | taxa edit H-142 - --jso
   twice, however often it's retried. Use one key per task you mean to add.
 - **Claim before you work.** `taxa start` marks a task as yours. If it's
   already in progress by someone else, ask your user before taking it over.
+- **Started for your user?** When your user asks you to mark a task started
+  or in progress, they're the one working on it: `taxa start --for-person`.
+  Start it as yourself only when you'll do the work.
 - **Notes say what the task is; comments say what's happened.** Your
   user's notes are theirs: never `--notes` on a task you didn't create, as it
   replaces them all. Report progress with `taxa comment`, which leaves the

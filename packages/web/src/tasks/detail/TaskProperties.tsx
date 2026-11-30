@@ -22,6 +22,8 @@ import { capitalised } from "../../ui/capitalised.ts"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { TagsProperty } from "../../tags/TagsProperty.tsx"
 import { useState } from "react"
+import { useMe } from "../task-queries.ts"
+import type { Actor } from "@taxa/shared/identity/actor"
 import { WaitingPanel } from "./WaitingPanel.tsx"
 
 /** What When can choose for a repeating task, which always has a day it's next for. */
@@ -179,16 +181,36 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
         shortcut={{ key: "e", description: "Estimate" }}
         onChange={(minutes) => setOrClear(ClearableField.ESTIMATE_MINUTES, minutes)}
       />
-      {task.inProgressBy && (
-        <p className={styles.note} data-testid={taskPropertiesTestIds.inProgressBy}>
-          <StatusIcon status={TaskStatus.IN_PROGRESS} /> {actorText(task.inProgressBy)} is working on this
-        </p>
-      )}
+      {task.inProgressBy && <InProgressBy by={task.inProgressBy} change={change} />}
       {task.cancelledReason && (
         <p className={styles.note} data-testid={taskPropertiesTestIds.cancelledReason}>
           <StatusIcon status={TaskStatus.CANCELLED} /> Cancelled: {task.cancelledReason}
         </p>
       )}
     </div>
+  )
+}
+
+/** Who's working on it, and, if it's not you, as when an agent marked it started for you, a way to say you are. */
+const InProgressBy = ({ by, change }: { by: Actor; change: (change: TaskChange) => void }) => {
+  const me = useMe().data
+  const someoneElse = me !== undefined && (by.user.id !== me.user.id || by.agent !== undefined)
+  return (
+    <p className={styles.note}>
+      <span className={styles.working} data-testid={taskPropertiesTestIds.inProgressBy}>
+        <StatusIcon status={TaskStatus.IN_PROGRESS} /> {actorText(by)} is working on this
+      </span>
+      {someoneElse && (
+        <button
+          type="button"
+          className={styles.takeOver}
+          onClick={() => change({ type: TaskChangeType.STATUS, request: { status: TaskStatus.IN_PROGRESS } })}
+          data-testid={taskPropertiesTestIds.takeOver}
+          data-track="TaskProperties.takeOver"
+        >
+          I'm working on this
+        </button>
+      )}
+    </p>
   )
 }

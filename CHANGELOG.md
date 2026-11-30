@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **An agent can mark a task started for you.** Ask an agent to mark a task in progress and it's yours: "Matt is working on this", with the timeline saying the agent started it for you. Agents still claim tasks as their own when they're doing the work (`taxa start --for-person` is the difference). If a task says someone else is working on it, **I'm working on this** next to it makes it yours.
+
 ### Fixed
 
 - **Clearer reasons when an undo or redo can't be done.** Taxa now says who changed what since ("Can't undo that: Claude Code for Matt changed H-1's title since…", or "you changed…, undo that first"), and says redo, not undo, when it's a redo that's refused. Tasks are named by their reference, never an internal id.

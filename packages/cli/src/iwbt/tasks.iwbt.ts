@@ -1,7 +1,7 @@
 import { describe, expect } from "vite-plus/test"
 import { Horizon, Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import type { InProcessServer } from "@taxa/server/src/test-support/in-process-server"
-import type { TestUser } from "@taxa/server/src/test-support/test-user"
+import type { TestCaller, TestUser } from "@taxa/server/src/test-support/test-user"
 import { useInProcessServer } from "@taxa/server/src/test-support/use-in-process-server"
 import { ExitCode } from "../cli-io.ts"
 import { runTaxaAs, type CliRun } from "../test-support/test-cli.ts"
@@ -13,7 +13,7 @@ const mattAtHome = async (server: InProcessServer): Promise<TestUser> => {
   return matt
 }
 
-const taxa = (server: InProcessServer, matt: TestUser, ...argv: string[]): Promise<CliRun> =>
+const taxa = (server: InProcessServer, matt: TestCaller, ...argv: string[]): Promise<CliRun> =>
   runTaxaAs({ httpUrl: server.httpUrl, secret: matt.secret, clock: server.clock }, argv)
 
 describe("taxa add", () => {
@@ -293,6 +293,18 @@ describe("taxa edit and status commands", () => {
       exitCode: ExitCode.USAGE,
       stderr: expect.stringContaining("Say which domain it goes in: M, H.")
     })
+  })
+
+  it("starts a task for an agent's person, with --for-person", async ({ server }) => {
+    const matt = await mattAtHome(server)
+    const claude = await matt.agent("Claude Code")
+    await matt.addTask("Renew the passport", { domain: "M" })
+    expect((await taxa(server, claude, "start", "M-1", "--for-person")).stdout).toBe(
+      "Started M-1  Renew the passport\n"
+    )
+    expect((await matt.client.task("M-1")).inProgressBy).toEqual({ user: { id: expect.any(String), name: "Matt" } })
+    await taxa(server, claude, "start", "M-1")
+    expect((await matt.client.task("M-1")).inProgressBy).toMatchObject({ agent: { name: "Claude Code" } })
   })
 
   it("starts, waits on, finishes and deletes a task", async ({ server }) => {

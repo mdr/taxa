@@ -145,6 +145,26 @@ describe("activityText", () => {
     )
   })
 
+  it("says who an agent started a task for, handed it to, or that someone took it over", () => {
+    const claude = { user: MATT, agent: { id: agentId("0190a1b2-0000-7000-8000-000000000003"), name: "Claude Code" } }
+    const by = (actor: Activity["actor"], changes: Activity["changes"]): string =>
+      activityText({ ...makeActivity(ActivityType.TASK_STATUS_CHANGED, changes), actor }, context)
+    const forMatt = { to: { userId: MATT.id } }
+    const forClaude = { to: { userId: MATT.id, agentId: claude.agent.id } }
+    expect(by(claude, { status: { to: TaskStatus.IN_PROGRESS }, inProgressBy: forMatt })).toBe(
+      "Claude Code for Matt started it for Matt"
+    )
+    expect(by(claude, { status: { to: TaskStatus.IN_PROGRESS }, inProgressBy: forClaude })).toBe(
+      "Claude Code for Matt started it"
+    )
+    expect(by(claude, { inProgressBy: forMatt })).toBe("Claude Code for Matt handed it to Matt")
+    expect(by(claude, { inProgressBy: forClaude })).toBe("Claude Code for Matt took it over")
+    expect(by({ user: MATT }, { inProgressBy: forMatt })).toBe("Matt took it over")
+    expect(by({ user: MATT }, { status: { to: TaskStatus.IN_PROGRESS }, inProgressBy: forMatt })).toBe(
+      "Matt started it"
+    )
+  })
+
   it("names an agent and its context", () => {
     const activity = {
       ...makeActivity(ActivityType.TASK_DELETED),

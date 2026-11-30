@@ -162,9 +162,14 @@ Undoing an undo redoes it. Exit 3 if what the change did has been changed since.
 export const STATUS_COMMANDS: Command[] = [
   statusCommand({
     name: "start",
-    summary: "Mark a task in progress, by you (or your agent)",
+    summary: "Mark a task in progress, by you, or by your person",
     status: TaskStatus.IN_PROGRESS,
-    verb: "Started"
+    verb: "Started",
+    usage: `[--for-person]
+  --for-person          Your person is working on it, not you: you're marking it for them.
+                        Without it, an agent's key marks the agent as working on it.`,
+    options: { "for-person": { type: "boolean" } },
+    request: (values) => ({ forPerson: values["for-person"] === true ? true : undefined })
   }),
   statusCommand({
     name: "wait",

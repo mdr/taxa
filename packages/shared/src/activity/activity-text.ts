@@ -140,8 +140,27 @@ const STATUS_ACTION: Record<TaskStatus, string> = {
   [TaskStatus.CANCELLED]: "cancelled it"
 }
 
-const statusAction = (changes: Activity["changes"]): string => {
+/** Who a change made the one working on a task: who made it, or, for an agent, the person it's for. */
+enum Worker {
+  SELF = "SELF",
+  PERSON = "PERSON"
+}
+
+const workerOf = (changes: Activity["changes"], actor: Activity["actor"]): Worker | undefined => {
+  const to = changes["inProgressBy"]?.to
+  if (typeof to !== "object" || !to || !("userId" in to) || to.userId !== actor.user.id) return undefined
+  // No agent's id: it's the person's.
+  const agentId = "agentId" in to ? to.agentId : undefined
+  return actor.agent && typeof agentId !== "string" ? Worker.PERSON : Worker.SELF
+}
+
+const statusAction = (changes: Activity["changes"], actor: Activity["actor"]): string => {
   const to = changes["status"]?.to
+  const worker = workerOf(changes, actor)
+  // Already in progress, by someone else.
+  if (to === undefined && worker === Worker.SELF) return "took it over"
+  if (to === undefined && worker === Worker.PERSON) return `handed it to ${actor.user.name}`
+  if (to === TaskStatus.IN_PROGRESS && worker === Worker.PERSON) return `started it for ${actor.user.name}`
   if (!isOneOf(TaskStatus, to)) return "changed the status"
   const waitingOn = changes["waitingOn"]?.to
   const reason = changes["cancelledReason"]?.to
@@ -170,7 +189,7 @@ const occurrenceAction = (changes: Activity["changes"], context: ActivityContext
   return `${OUTCOME_DONE[outcome]} ${formatDay(date, context.today)}${moved}${missed}`
 }
 
-const actionOf = ({ type, changes }: Activity, context: ActivityContext): string => {
+const actionOf = ({ type, changes, actor }: Activity, context: ActivityContext): string => {
   switch (type) {
     case ActivityType.TASK_CREATED:
       return "created this"
@@ -191,7 +210,7 @@ const actionOf = ({ type, changes }: Activity, context: ActivityContext): string
     case ActivityType.COMMENT_RESTORED:
       return "restored a comment"
     case ActivityType.TASK_STATUS_CHANGED:
-      return statusAction(changes)
+      return statusAction(changes, actor)
     case ActivityType.TASK_OCCURRENCE_RECORDED:
       return occurrenceAction(changes, context)
     case ActivityType.TASK_OCCURRENCE_UNDONE: {
@@ -203,7 +222,7 @@ const actionOf = ({ type, changes }: Activity, context: ActivityContext): string
     case ActivityType.TASK_UPDATED: {
       // An undo can put a status back along with other fields.
       const parts = [
-        ...(changes["status"] ? [statusAction(changes)] : []),
+        ...(changes["status"] ? [statusAction(changes, actor)] : []),
         ...Object.entries(changes)
           // Before Inbox tasks were in domains, filing changed both; the domain says it.
           .filter(([field]) => field !== "inboxUserId" || changes["domainId"] === undefined)

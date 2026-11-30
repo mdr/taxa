@@ -47,6 +47,34 @@ describe("agents", () => {
     })
   })
 
+  it("mark a task started for their person, who's then the one working on it", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const claude = await matt.agent("Claude Code", "mdr/life-admin")
+    const task = await matt.addTask("Renew the passport", { domain: "H" })
+    const started = await claude.client.changeStatus(task.ref, { status: TaskStatus.IN_PROGRESS, forPerson: true })
+    expect(started.inProgressBy).toEqual({ user: { id: expect.any(String), name: "Matt" } })
+    const [, change] = await matt.client.activity(task.ref)
+    expect(change?.actor).toMatchObject({ user: { name: "Matt" }, agent: { name: "Claude Code" } })
+
+    // Claimed by the agent, then handed to Matt, then taken over by Matt.
+    const boiler = await matt.addTask("Research boiler engineers", { domain: "H" })
+    await claude.client.changeStatus(boiler.ref, { status: TaskStatus.IN_PROGRESS })
+    const handed = await claude.client.changeStatus(boiler.ref, { status: TaskStatus.IN_PROGRESS, forPerson: true })
+    expect(handed.inProgressBy).toEqual({ user: { id: expect.any(String), name: "Matt" } })
+    await claude.client.changeStatus(boiler.ref, { status: TaskStatus.IN_PROGRESS })
+    const taken = await matt.client.changeStatus(boiler.ref, { status: TaskStatus.IN_PROGRESS })
+    expect(taken.inProgressBy).toEqual({ user: { id: expect.any(String), name: "Matt" } })
+    const log = await matt.client.activity(boiler.ref)
+    expect(log.map(({ changes }) => Object.keys(changes).sort())).toEqual([
+      expect.any(Array),
+      ["inProgressBy", "status"],
+      ["inProgressBy"],
+      ["inProgressBy"],
+      ["inProgressBy"]
+    ])
+  })
+
   it("can't manage agents or keys", async ({ server }) => {
     const matt = await server.user("Matt")
     const claude = await matt.agent("Claude Code")

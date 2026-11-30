@@ -78,7 +78,13 @@ export const ChangeStatusRequestSchema = z.object({
   /** For WAITING; a week from today by default. */
   followUp: IsoDateSchema.optional(),
   /** For CANCELLED. */
-  reason: z.string().trim().max(500).optional()
+  reason: z.string().trim().max(500).optional(),
+  /**
+   * For IN_PROGRESS, from an agent: its person is working on it, not the
+   * agent, which is just marking it for them. Who made the change is still
+   * the agent, as the activity says.
+   */
+  forPerson: z.boolean().optional()
 })
 
 export type ChangeStatusRequest = z.input<typeof ChangeStatusRequestSchema>
