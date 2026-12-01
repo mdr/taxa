@@ -123,13 +123,17 @@ The **Inbox** is for jotting something down as it occurs to you, to sort out
 later: fill it in, decide when, then file it. Every task is in a domain, from
 the start (with one domain, that one; with more, the one named), and its ref
 is that domain's, `H-7`. Being in the Inbox is a mark on the task, of whose
-Inbox it's in: a task created without a `scheduled` date or a horizon goes in
-its creator's Inbox, and one created with either is filed at once (`inbox` on
-creating says otherwise). Until it's filed, it's seen only by the person whose
-Inbox it's in, even in a shared domain, and its domain's list leaves it out.
-Filing is explicit, and can be undone: the File button on its row or page,
-`V`, or `taxa file`; `V` again, the row's menu or `taxa edit --inbox` put it
-back. Each is in its activity. Moving a task to another domain leaves it in
+Inbox it's in: a task a person creates without a `scheduled` date or a horizon
+goes in their Inbox, and one created with either is filed at once. An agent's
+is filed at once, whatever it says: an agent fills a task in as it adds it,
+and the Inbox is for a person's own passing thoughts. `inbox` on creating says
+otherwise, as when someone asks their agent to put something there. Until it's
+filed, it's seen only by the person whose Inbox it's in, even in a shared
+domain, and its domain's list leaves it out. Filing is explicit, and can be
+undone: the File button on its row or page, `V`, or `taxa file`; `V` again,
+the row's menu or `taxa edit --inbox` put it back. Marking a task done or
+cancelled files it too, as there's nothing left to sort out; undoing that puts
+it back. Each is in its activity. Moving a task to another domain leaves it in
 the Inbox or out as it was. Tasks from the old `IN-7` days moved into their
 owner's oldest domain, still in the Inbox; `7` and `IN-7` still find them.
 

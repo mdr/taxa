@@ -123,10 +123,10 @@ taxa item-to-task H-142 oxfam               # a task of its own, following on fr
 
 Dates are `YYYY-MM-DD`, `today`, `tomorrow`, a weekday (`fri`), `+3d` or
 `+2w`. Every task is in a domain: with only one, it goes there; with more,
-say which with `--domain`. A task added without `--scheduled` or
-`--horizon` waits in your user's Inbox, seen only by them, until it's filed
-(`taxa file H-142`); add `--filed` if you've sorted it out already, or
-`--inbox` to leave one with a date there.
+say which with `--domain`. Tasks you add are filed in their domain,
+not left in your user's Inbox: that's for their own jotted-down thoughts, to
+come back to. Add `--inbox` only when your user asks for it to go there.
+Marking a task done or cancelled files it too.
 
 For several fields at once, or text with awkward quoting, pipe JSON in
 with `-`. The shapes are the API's (`/api/openapi.json`):

@@ -130,7 +130,7 @@ describe("taxa list and show", () => {
     const { ref } = await matt.addTask("Renew passport", { domain: "M" })
     await matt.client.changeStatus(ref, { status: TaskStatus.DONE })
     expect((await taxa(server, matt, "list")).stdout).toBe("No tasks.\n")
-    expect((await taxa(server, matt, "list", "--status", "done")).stdout).toBe("M-1  Renew passport  (done, inbox)\n")
+    expect((await taxa(server, matt, "list", "--status", "done")).stdout).toBe("M-1  Renew passport  (done)\n")
   })
 
   it("shows everything about a task", async ({ server }) => {

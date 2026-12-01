@@ -26,7 +26,7 @@ describe("taxa undo", () => {
         "1  2026-01-05 09:00  Matt created this",
         "2  2026-01-05 09:00  Matt set priority to high",
         "3  2026-01-05 09:00  Matt marked it done",
-        "4  2026-01-05 09:00  Matt undid change 3: reopened it",
+        "4  2026-01-05 09:00  Matt undid change 3: reopened it and put it back in the Inbox",
         "5  2026-01-05 09:00  Matt undid change 2: set priority to normal",
         ""
       ].join("\n")

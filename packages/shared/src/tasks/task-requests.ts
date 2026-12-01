@@ -14,7 +14,7 @@ const EditableFieldsSchema = z.object({
   title: TitleSchema,
   notes: z.string().max(100_000),
   priority: z.enum(Priority),
-  /** false files it, out of your Inbox, sorted out; true puts it back there. On a new task, whether it starts in your Inbox: by default, unless it says when it's for. */
+  /** false files it, out of your Inbox, sorted out; true puts it back there. On a new task, whether it starts in your Inbox: by default for a person's, unless it says when it's for; never by default for an agent's. Marking a task done or cancelled files it. */
   inbox: z.boolean(),
   due: IsoDateSchema,
   scheduled: IsoDateSchema,
@@ -45,7 +45,7 @@ export enum ClearableField {
   REPEAT = "repeat"
 }
 
-/** Without a when (scheduled or horizon), it starts in your Inbox, to be sorted out later, unless `inbox` is false. */
+/** A person's, without a when (scheduled or horizon), starts in their Inbox, to be sorted out later, unless `inbox` is false. An agent's is filed unless `inbox` is true. */
 export const CreateTaskRequestSchema = EditableFieldsSchema.partial().extend({
   /** Chosen by the client (a UUIDv7), so a task made offline is real at once. */
   id: TaskIdSchema.optional(),

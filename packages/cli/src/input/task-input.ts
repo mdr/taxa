@@ -43,7 +43,8 @@ export const TASK_FIELD_HELP = `  --domain PREFIX       The domain it's in; to a
   --horizon WHEN        soon or someday, for a task without a date
   --follows-on TASK     The task it follows on from, by ref or id
   --tag NAME            Tag it; again for more, e.g. --tag "Life Admin" --tag errand
-  --inbox               In your Inbox, to sort out later: as a task added without saying when is
+  --inbox               In your Inbox, to sort out later: as a person's task added without saying
+                        when is; an agent's only with --inbox
   --filed               Filed: sorted out, out of your Inbox (taxa file does just this)
   --repeat HOW          Make it repeat: daily, every weekday, every monday and thursday,
                         monthly on the 1st, 3 days after done (none: stop it repeating)

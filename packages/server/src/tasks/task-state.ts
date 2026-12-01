@@ -161,11 +161,17 @@ export const changeStatus = (
           waitingOn: waitingOn || undefined,
           followUp: followUp ?? addDays(today, DEFAULT_FOLLOW_UP_DAYS)
         }
+      // Finished, there's nothing left to sort out: it's filed, out of the Inbox, into its domain.
       case TaskStatus.DONE:
-        return { ...cleared, completedAt: before.status === TaskStatus.DONE ? before.completedAt : now }
+        return {
+          ...cleared,
+          inboxUserId: undefined,
+          completedAt: before.status === TaskStatus.DONE ? before.completedAt : now
+        }
       case TaskStatus.CANCELLED:
         return {
           ...cleared,
+          inboxUserId: undefined,
           cancelledAt: before.status === TaskStatus.CANCELLED ? before.cancelledAt : now,
           cancelledReason: reason || undefined
         }

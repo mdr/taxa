@@ -108,6 +108,29 @@ describe("creating tasks", () => {
     expect(await inbox({ inbox: false })).toBe(false)
   })
 
+  it("files an agent's task as it's added, unless it's asked to be in the Inbox", async ({ server }) => {
+    const matt = await mattWithDomains(server)
+    const claude = await matt.agent("Claude Code")
+    expect((await claude.addTask("Reply to Will", { domain: "M" })).inbox).toBe(false)
+    expect((await claude.addTask("Think about the garden", { domain: "M", inbox: true })).inbox).toBe(true)
+  })
+
+  it("files a task in the Inbox when it's done or cancelled, and undoing that puts it back", async ({ server }) => {
+    const matt = await mattWithDomains(server)
+    const reply = await matt.addTask("Reply to Will", { domain: "M" })
+    const done = await matt.client.changeStatus(reply.ref, { status: TaskStatus.DONE })
+    expect(done.inbox).toBe(false)
+    const filed = await matt.client.tasks({ domain: "M", inbox: "false", status: TaskStatus.DONE })
+    expect(filed.map(({ title }) => title)).toEqual(["Reply to Will"])
+    const undone = await matt.client.undoTask(reply.ref, done.version)
+    expect(undone).toMatchObject({ status: TaskStatus.OPEN, inbox: true })
+
+    const garden = await matt.addTask("Think about the garden", { domain: "M" })
+    expect((await matt.client.changeStatus(garden.ref, { status: TaskStatus.CANCELLED })).inbox).toBe(false)
+    // Reopened, it stays filed: it was sorted out.
+    expect((await matt.client.changeStatus(garden.ref, { status: TaskStatus.OPEN })).inbox).toBe(false)
+  })
+
   it("refuses dates that aren't dates", async ({ server }) => {
     const matt = await mattWithDomains(server)
     await expectProblem(matt.addTask("Bad", { domain: "M", due: "2026-02-30" }), ProblemType.INVALID_REQUEST)

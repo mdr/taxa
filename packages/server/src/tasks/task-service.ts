@@ -190,9 +190,10 @@ export const insertTask = async (
   if (await taskIdExists(tx, taskId))
     throw new ProblemError(ProblemType.INVALID_REQUEST, `A task with id ${taskId} already exists.`)
   const domainId = (await domainForNewTask(tx, caller.user.id, domain)).id
-  // Jotted down without saying when it's for, it waits in the Inbox to be sorted out.
-  const inboxUserId =
-    (inbox ?? (fields.scheduled === undefined && fields.horizon === undefined)) ? caller.user.id : undefined
+  // Jotted down by a person without saying when it's for, it waits in the Inbox to be sorted out. An agent's
+  // goes there only when asked: it's filled in as it's added, not a thought to come back to.
+  const jotted = caller.agent === undefined && fields.scheduled === undefined && fields.horizon === undefined
+  const inboxUserId = (inbox ?? jotted) ? caller.user.id : undefined
   const followsOnId = followsOn === undefined ? undefined : await followsOnIdFor(tx, caller, followsOn, taskId)
   const blank = blankState(domainId, inboxUserId, title)
   const edited = editTask(blank, {

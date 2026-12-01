@@ -104,7 +104,8 @@ describe("changeStatus", () => {
     const cancelled = changeStatus(makeState(), { status: TaskStatus.CANCELLED, reason: "sold the house" }, CONTEXT)
     expect(cancelled.state).toMatchObject({ cancelledAt: NOW, cancelledReason: "sold the house" })
     const reopened = changeStatus(cancelled.state, { status: TaskStatus.OPEN }, CONTEXT)
-    expect(reopened.state).toEqual(makeState())
+    // Filed by cancelling, and left filed.
+    expect(reopened.state).toEqual({ ...makeState(), inboxUserId: undefined })
   })
 })
 

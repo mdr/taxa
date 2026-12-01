@@ -8,6 +8,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
+- **Finished tasks leave the Inbox.** Marking a task done or cancelled files it in its domain, as there's nothing left to sort out; undo puts it back.
+- **Agents' tasks are filed as they're added**, not left in your Inbox, which is for your own jotted-down thoughts. An agent puts a task in your Inbox only when you ask it to (`--inbox`).
 - **An agent can mark a task started for you.** Ask an agent to mark a task in progress and it's yours: "Matt is working on this", with the timeline saying the agent started it for you. Agents still claim tasks as their own when they're doing the work (`taxa start --for-person` is the difference). If a task says someone else is working on it, **I'm working on this** next to it makes it yours.
 
 ### Fixed
