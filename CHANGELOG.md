@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.14.0 (2026-12-01)
+
 ### New
 
 - **Finished tasks leave the Inbox.** Marking a task done or cancelled files it in its domain, as there's nothing left to sort out; undo puts it back.
