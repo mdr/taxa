@@ -73,3 +73,7 @@ export const occurrenceId = (text: string): OccurrenceId => OccurrenceIdSchema.p
 export const SessionIdSchema = z.uuid().brand<"SessionId">()
 export type SessionId = z.infer<typeof SessionIdSchema>
 export const sessionId = (text: string): SessionId => SessionIdSchema.parse(text)
+
+export const EventIdSchema = z.uuid().brand<"EventId">()
+export type EventId = z.infer<typeof EventIdSchema>
+export const eventId = (text: string): EventId => EventIdSchema.parse(text)

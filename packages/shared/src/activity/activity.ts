@@ -18,7 +18,11 @@ export enum ActivityType {
   /** A repeating task done or skipped, and moved on to its next date. */
   TASK_OCCURRENCE_RECORDED = "TASK_OCCURRENCE_RECORDED",
   /** That taken back: its dates put back, and the occurrence voided. */
-  TASK_OCCURRENCE_UNDONE = "TASK_OCCURRENCE_UNDONE"
+  TASK_OCCURRENCE_UNDONE = "TASK_OCCURRENCE_UNDONE",
+  EVENT_ADDED = "EVENT_ADDED",
+  EVENT_CHANGED = "EVENT_CHANGED",
+  EVENT_DELETED = "EVENT_DELETED",
+  EVENT_RESTORED = "EVENT_RESTORED"
 }
 
 const FieldChangeSchema = z.object({ from: z.unknown().optional(), to: z.unknown().optional() })

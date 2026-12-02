@@ -2,7 +2,15 @@ import type { ChecklistRequest } from "../tasks/checklist.ts"
 import { DAY_PLANS_PATH, DayPlanSchema, type DayPlan, type SetDayPlanRequest } from "../days/day-plan.ts"
 import { BIN_PATH, PurgedSchema } from "../tasks/bin.ts"
 import type { IsoDate } from "../dates/plain-date.ts"
-import type { AgentId, ApiKeyId, CommentId, SessionId } from "../ids.ts"
+import type { AgentId, ApiKeyId, CommentId, EventId, SessionId } from "../ids.ts"
+import {
+  EVENTS_PATH,
+  EventSchema,
+  type CreateEventRequest,
+  type Event,
+  type ListEventsQuery,
+  type UpdateEventRequest
+} from "../events/event.ts"
 import {
   COMMENTS_PATH,
   CommentSchema,
@@ -211,6 +219,42 @@ export class TaxaClient {
 
   restoreComment(id: CommentId): Promise<Comment> {
     return this.#request(CommentSchema, `${commentPath(id)}/restore`, { method: "POST" })
+  }
+
+  /** Events touching any day from `from` to `to`; the next seven days from today if not given. */
+  async events(query: ListEventsQuery = {}): Promise<Event[]> {
+    const search = new URLSearchParams(definedFields(query))
+    const suffix = search.size > 0 ? `?${search}` : ""
+    return (await this.#request(ListSchema(EventSchema), `${EVENTS_PATH}${suffix}`)).items
+  }
+
+  event(id: EventId): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`)
+  }
+
+  addEvent(request: CreateEventRequest, idempotencyKey?: string): Promise<Event> {
+    return this.#request(EventSchema, EVENTS_PATH, { method: "POST", body: request, idempotencyKey })
+  }
+
+  updateEvent(id: EventId, request: UpdateEventRequest, ifMatch?: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`, { method: "PATCH", body: request, ifMatch })
+  }
+
+  deleteEvent(id: EventId, ifMatch?: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`, { method: "DELETE", ifMatch })
+  }
+
+  restoreEvent(id: EventId): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${id}/restore`, { method: "POST" })
+  }
+
+  /** Takes back the change that brought an event to `version`; undoing an undo redoes it. */
+  undoEvent(id: EventId, version: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${id}/undo`, { method: "POST", body: { version } })
+  }
+
+  async eventActivity(id: EventId): Promise<Activity[]> {
+    return (await this.#request(ListSchema(ActivitySchema), `${EVENTS_PATH}/${id}/activity`)).items
   }
 
   /** The tags on tasks you can see, by name. */

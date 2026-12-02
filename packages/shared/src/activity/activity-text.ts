@@ -8,6 +8,7 @@ import { Energy, Horizon, Priority, TaskStatus } from "../tasks/task.ts"
 import { ENERGY_TEXT, HORIZON_TEXT, PRIORITY_TEXT, STATUS_TEXT } from "../tasks/task-text.ts"
 import { ActivityType, type Activity, type FieldChange } from "./activity.ts"
 import { checklistPhrase } from "./checklist-phrase.ts"
+import { eventChangePhrases } from "../events/event-text.ts"
 
 export interface ActivityContext {
   today: IsoDate
@@ -219,6 +220,14 @@ const actionOf = ({ type, changes, actor }: Activity, context: ActivityContext):
       const missed = changes["missed"] ? `; ${missedPhrase(changes["missed"], context)}` : ""
       return `${back.success ? `put it back to ${formatDay(back.data, context.today)}` : "put it back"}${missed}`
     }
+    case ActivityType.EVENT_ADDED:
+      return "added it"
+    case ActivityType.EVENT_DELETED:
+      return "deleted it"
+    case ActivityType.EVENT_RESTORED:
+      return "restored it"
+    case ActivityType.EVENT_CHANGED:
+      return joined(eventChangePhrases(changes, context)) || "changed it"
     case ActivityType.TASK_UPDATED: {
       // An undo can put a status back along with other fields.
       const parts = [

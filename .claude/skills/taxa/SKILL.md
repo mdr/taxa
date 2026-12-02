@@ -1,6 +1,6 @@
 ---
 name: taxa
-description: Read and update your user's tasks in Taxa with the `taxa` CLI. Use when asked to add, find, check, plan, claim, update or finish tasks or to-dos, when a task reference like H-142 comes up, when work you're doing should be recorded against a task, or when you finish or get blocked on work that came from one.
+description: Read and update your user's tasks and events in Taxa with the `taxa` CLI. Use when asked to add, find, check, plan, claim, update or finish tasks or to-dos, to add or check events (appointments, talks, delivery windows, trips) or what's on this week, when a task reference like H-142 comes up, when work you're doing should be recorded against a task, or when you finish or get blocked on work that came from one.
 ---
 
 # Taxa
@@ -136,6 +136,35 @@ echo '{"title": "Book MOT", "domain": "H", "due": "2026-03-01"}' | taxa add - --
 echo '[{"title": "One"}, {"title": "Two"}]' | taxa add - --json
 echo '{"set": {"priority": "HIGH"}, "clear": ["due"]}' | taxa edit H-142 - --json
 ```
+
+## Events
+
+Events are what's happening, not what to do: a talk at 19:00, a parcel due
+10:00–14:00, a trip from Wednesday to Friday. They have no status and no
+ref; each has an id, shown at the end of its line in `taxa events`. If
+there's something to tick off, it's a task; if your user just turns up or it
+just happens, it's an event.
+
+```sh
+taxa events                         # today and the next six days, by day
+taxa events --from mon --to sun --json
+taxa add-event "Botany talk" --on thu --at 19:00-20:30 --place "Zoom"
+taxa add-event "Parcel from Lakeland" --on thu --at 10:00-14:00 --loose --source "Email: Your order is on its way"
+taxa add-event "Edinburgh" --on 2026-12-09 --until 2026-12-11
+taxa event <id>                     # everything about one
+taxa edit-event <id> --on fri       # moves it, keeping its times or how many days
+taxa edit-event <id> --firm --clear place
+taxa event-log <id>                 # every change; taxa undo-event <id> --version N
+taxa delete-event <id>              # taxa restore-event <id> brings it back
+```
+
+- **Firm or loose.** Firm (the default) is a commitment. `--loose` is
+  something that might happen and is good to know: a delivery window, a call
+  that may come.
+- **Say where it came from.** When you add an event from an email or a page,
+  `--source` it (the email's subject, a link), so your user can check it.
+- **Adding events by yourself** (say, a delivery spotted in an email) is up
+  to your user's instructions: if they haven't said, ask first.
 
 ## Working safely
 

@@ -18,10 +18,22 @@ import {
   type AnyPgColumn
 } from "drizzle-orm/pg-core"
 import type { SessionOutcome } from "@taxa/shared/sessions/session"
+import type { EventWhen, Firmness } from "@taxa/shared/events/event"
 import type { ActivityType, FieldChange } from "@taxa/shared/activity/activity"
+import type { EntityId } from "../activity/entity-id.ts"
 import type { IsoDate, IsoTime, TimeZone } from "@taxa/shared/dates/plain-date"
 import type { DomainPrefix } from "@taxa/shared/domains/domain"
-import type { AgentId, ApiKeyId, CommentId, DomainId, OccurrenceId, SessionId, TaskId, UserId } from "@taxa/shared/ids"
+import type {
+  AgentId,
+  ApiKeyId,
+  CommentId,
+  DomainId,
+  EventId,
+  OccurrenceId,
+  SessionId,
+  TaskId,
+  UserId
+} from "@taxa/shared/ids"
 import type { OccurrenceOutcome, Repeat } from "@taxa/shared/tasks/repeat"
 import type { Energy, Horizon, Priority, TaskStatus } from "@taxa/shared/tasks/task"
 import type { ActivitySequence, Minutes, Ms, TaskNumber, Version } from "@taxa/shared/units"
@@ -197,7 +209,7 @@ export const activity = pgTable(
     agentId: agentId("agent_id").references(() => agents.id),
     agentContext: text("agent_context"),
     /** The task, domain or comment changed. */
-    entityId: uuid("entity_id").$type<TaskId | DomainId | CommentId>().notNull(),
+    entityId: uuid("entity_id").$type<EntityId>().notNull(),
     /** Empty for a task in the Inbox. */
     domainId: domainId("domain_id").references(() => domains.id),
     type: text("type").$type<ActivityType>().notNull(),
@@ -329,4 +341,38 @@ export const sessions = pgTable(
     index("sessions_user").on(table.userId, table.startedAt),
     check("sessions_current_whole", sql`(${table.currentTaskId} is null) = (${table.currentSince} is null)`)
   ]
+)
+
+/** Things happening at a time or on some days: see `Event`. Deleted ones are kept, to restore. */
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").$type<EventId>().primaryKey(),
+    domainId: domainId("domain_id")
+      .notNull()
+      .references(() => domains.id),
+    title: text("title").notNull(),
+    notes: text("notes").notNull(),
+    place: text("place"),
+    /** When it is, as the API gives it: kept whole, so new shapes need no new columns. */
+    when: jsonb("when").$type<EventWhen>().notNull(),
+    /** The first and last days it touches, from `when`, to find a range's events. */
+    firstDay: plainDate("first_day").notNull(),
+    lastDay: plainDate("last_day").notNull(),
+    /** When on its first day it starts, from `when`: none for whole days, which come first. */
+    startTime: text("start_time").$type<IsoTime>(),
+    firmness: text("firmness").$type<Firmness>().notNull(),
+    source: text("source"),
+    /** Who added it. */
+    userId: userId("user_id")
+      .notNull()
+      .references(() => users.id),
+    agentId: agentId("agent_id").references(() => agents.id),
+    agentContext: text("agent_context"),
+    createdAt: instant("created_at").notNull(),
+    updatedAt: instant("updated_at").notNull(),
+    deletedAt: instant("deleted_at"),
+    version: version()
+  },
+  (table) => [index("events_days").on(table.firstDay, table.lastDay), index("events_domain").on(table.domainId)]
 )

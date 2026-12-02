@@ -1,13 +1,13 @@
 import { and, desc, eq, gt } from "drizzle-orm"
 import type { Actor } from "@taxa/shared/identity/actor"
 import { actorText } from "@taxa/shared/identity/actor-text"
-import type { CommentId, TaskId } from "@taxa/shared/ids"
 import type { Version } from "@taxa/shared/units"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { activity } from "../database/schema.ts"
 import { actorsNamed } from "./actor-names.ts"
 import { changeTo } from "./activity-store.ts"
+import type { EntityId } from "./entity-id.ts"
 
 /**
  * Who last changed a task or comment after a version, touching any of these
@@ -16,7 +16,7 @@ import { changeTo } from "./activity-store.ts"
  */
 export const laterChangeBy = async (
   db: Db,
-  entityId: TaskId | CommentId,
+  entityId: EntityId,
   version: Version,
   fields: readonly string[] = []
 ): Promise<Actor | undefined> => {
@@ -45,11 +45,7 @@ export const laterChangeBy = async (
  * one, unless that one was itself an undo, and so on down the chain. Undo,
  * redo, undo, redo.
  */
-export const isRedo = async (
-  db: Db,
-  entityId: TaskId | CommentId,
-  undoesVersion: Version | undefined
-): Promise<boolean> => {
+export const isRedo = async (db: Db, entityId: EntityId, undoesVersion: Version | undefined): Promise<boolean> => {
   let redo = false
   for (let undoes = undoesVersion; undoes !== undefined; undoes = (await changeTo(db, entityId, undoes))?.undoesVersion)
     redo = !redo

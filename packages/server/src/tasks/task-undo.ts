@@ -187,6 +187,10 @@ const undone = async (
     case ActivityType.COMMENT_ADDED:
     case ActivityType.COMMENT_EDITED:
     case ActivityType.COMMENT_DELETED:
+    case ActivityType.EVENT_ADDED:
+    case ActivityType.EVENT_CHANGED:
+    case ActivityType.EVENT_DELETED:
+    case ActivityType.EVENT_RESTORED:
     case ActivityType.COMMENT_RESTORED:
       throw new ProblemError(ProblemType.INVALID_REQUEST, "That change isn't to a task.")
   }

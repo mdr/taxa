@@ -244,6 +244,10 @@ const undone = (type: ActivityType, changes: Record<string, FieldChange>, row: C
     case ActivityType.TASK_OCCURRENCE_RECORDED:
     case ActivityType.TASK_OCCURRENCE_UNDONE:
     case ActivityType.TASK_DELETED:
+    case ActivityType.EVENT_ADDED:
+    case ActivityType.EVENT_CHANGED:
+    case ActivityType.EVENT_DELETED:
+    case ActivityType.EVENT_RESTORED:
     case ActivityType.TASK_RESTORED:
       throw new ProblemError(ProblemType.INVALID_REQUEST, "That change isn't to a comment.")
   }

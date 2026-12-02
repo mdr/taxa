@@ -17,6 +17,7 @@ import { commentRoutes } from "./comments/comment-routes.ts"
 import { tagRoutes } from "./tags/tag-routes.ts"
 import { sessionRoutes } from "./sessions/session-routes.ts"
 import { dayPlanRoutes } from "./days/day-plan-routes.ts"
+import { eventRoutes } from "./events/event-routes.ts"
 import { LOG_CODES, type ServerLogger } from "./telemetry/log.ts"
 import { countSignInable, ensurePeople, ensureUserNamed, userById } from "./users/user-store.ts"
 import type { SignInOptions } from "./auth/sign-in-config.ts"
@@ -98,6 +99,7 @@ export const createApp = async ({
   tagRoutes(app, db, logger, clock)
   sessionRoutes(app, db, logger, clock)
   dayPlanRoutes(app, db, clock)
+  eventRoutes(app, db, logger, clock)
   if (webRoot) webAppRoutes(app, webRoot)
 
   app.notFound((context) =>

@@ -1,15 +1,16 @@
-import type { CommentId, DomainId, TaskId } from "@taxa/shared/ids"
 import { and, asc, eq } from "drizzle-orm"
+import type { DomainId } from "@taxa/shared/ids"
 import type { Activity, ActivityType, FieldChange } from "@taxa/shared/activity/activity"
 import type { Instant, Version } from "@taxa/shared/units"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { activity } from "../database/schema.ts"
 import { actorsNamed } from "./actor-names.ts"
+import type { EntityId } from "./entity-id.ts"
 
 export interface ActivityRecord {
   type: ActivityType
-  entityId: TaskId | DomainId | CommentId
+  entityId: EntityId
   domainId: DomainId | undefined
   /** The version the change brought it to. */
   version: Version
@@ -27,7 +28,7 @@ export const recordActivity = async (db: Db, caller: Caller, at: Instant, record
   })
 }
 
-export const activityOf = async (db: Db, entityId: TaskId | DomainId): Promise<Activity[]> => {
+export const activityOf = async (db: Db, entityId: EntityId): Promise<Activity[]> => {
   const rows = await db.select().from(activity).where(eq(activity.entityId, entityId)).orderBy(asc(activity.sequence))
   const ids = rows.map((row) => ({
     userId: row.userId,
@@ -49,7 +50,7 @@ export const activityOf = async (db: Db, entityId: TaskId | DomainId): Promise<A
 /** The change that brought a task to `version`, if there was one: its type and what it changed. */
 export const changeTo = async (
   db: Db,
-  entityId: TaskId | CommentId,
+  entityId: EntityId,
   version: Version
 ): Promise<(Pick<ActivityRecord, "type" | "changes"> & { undoesVersion: Version | undefined }) | undefined> => {
   const [row] = await db

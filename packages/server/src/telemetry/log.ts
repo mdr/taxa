@@ -60,6 +60,13 @@ export const LOG_CODES = {
     restored: "comment.restored",
     undone: "comment.undone"
   },
+  event: {
+    added: "event.added",
+    changed: "event.changed",
+    deleted: "event.deleted",
+    restored: "event.restored",
+    undone: "event.undone"
+  },
   bin: {
     emptied: "bin.emptied",
     cleared: "bin.cleared",
