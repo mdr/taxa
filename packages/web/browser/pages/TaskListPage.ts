@@ -7,6 +7,7 @@ import { TaskDetailPage } from "./TaskDetailPage.ts"
 import { TaskRowMenu } from "./TaskRowMenu.ts"
 import { DayPlanPage } from "./DayPlanPage.ts"
 import { TodayAttention } from "./TodayAttention.ts"
+import { TodayEvents } from "./TodayEvents.ts"
 import { FollowOnDialog } from "./dialogs/FollowOnDialog.ts"
 import { quickCaptureTestIds } from "../../src/tasks/list/QuickCaptureTestIds.ts"
 import { taskListPageTestIds } from "../../src/tasks/list/TaskListPageTestIds.ts"
@@ -33,6 +34,8 @@ export class TaskListPage extends PageObject {
   readonly attention: TodayAttention
   /** On Today: deadlines overdue or due within the week. */
   readonly deadlines: TodayAttention
+  /** On Today: the days ahead, and what's happening today. */
+  readonly events: TodayEvents
 
   constructor(page: Page) {
     super()
@@ -40,6 +43,7 @@ export class TaskListPage extends PageObject {
     this.sidebar = new Sidebar(page)
     this.attention = new TodayAttention(page)
     this.deadlines = new TodayAttention(page, deadlinesComingUpTestIds)
+    this.events = new TodayEvents(page)
     this.keyboard = new Keyboard(page)
     this.undoNotice = new UndoNotice(page)
     this.bulk = new BulkSelection(page)

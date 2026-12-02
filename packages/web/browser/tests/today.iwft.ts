@@ -1,4 +1,5 @@
 import { Horizon, Priority } from "@taxa/shared/tasks/task"
+import { Firmness, WhenKind } from "@taxa/shared/events/event"
 import { test } from "../fixtures/taxa-fixture.ts"
 
 const DAY = 24 * 60 * 60 * 1000
@@ -82,4 +83,68 @@ test("an empty Today leads straight to planning it", async ({ taxa }) => {
   await planning.plan.search("tap")
   await planning.plan.add("Fix the tap")
   await (await planning.done()).expectTasks(["H-1 Fix the tap"])
+})
+
+test("Today shows what's happening today, and the days ahead in brief", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  const claude = await taxa.matt.agent("Claude Code")
+  // Monday 5 January.
+  await taxa.matt.client.addEvent({
+    title: "Botany talk",
+    when: { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00" }
+  })
+  await taxa.matt.client.addEvent({
+    title: "Haircut",
+    when: { kind: WhenKind.TIME, date: "2026-01-05", start: "16:30", end: "17:00" },
+    place: "The Cutting Room"
+  })
+  await claude.client.addEvent({
+    title: "Parcel",
+    when: { kind: WhenKind.TIME, date: "2026-01-05", start: "10:00", end: "14:00" },
+    firmness: Firmness.LOOSE
+  })
+  await taxa.matt.client.addEvent({
+    title: "Edinburgh",
+    when: { kind: WhenKind.DAYS, from: "2026-01-04", to: "2026-01-06" }
+  })
+  await taxa.matt.client.addEvent({
+    title: "Mum visiting",
+    when: { kind: WhenKind.DAYS, from: "2026-01-10", to: "2026-01-11" }
+  })
+  await taxa.matt.client.addEvent({
+    title: "Next week",
+    when: { kind: WhenKind.DAYS, from: "2026-01-12", to: "2026-01-12" }
+  })
+  await taxa.matt.addTask("Renew the insurance", { domain: "H", due: "2026-01-09" })
+  const today = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Today"))
+
+  await today.events.expectHappening([
+    "all day | Edinburgh | day 2 of 3 | firm",
+    "10:00–14:00 | Parcel might happen | added by Claude Code for Matt | loose",
+    "16:30–17:00 | Haircut | The Cutting Room | firm"
+  ])
+  await today.events.expectAhead(["Thu Botany talk 19:00", "Fri Renew the insurance due", "Sat Mum visiting"])
+  await today.expectAccessible()
+
+  // Changes elsewhere show without reloading.
+  await taxa.matt.client.addEvent({
+    title: "Call from the bank",
+    when: { kind: WhenKind.DAYS, from: "2026-01-05", to: "2026-01-05" },
+    firmness: Firmness.LOOSE
+  })
+  await today.events.expectHappening([
+    "all day | Edinburgh | day 2 of 3 | firm",
+    "all day | Call from the bank might happen | loose",
+    "10:00–14:00 | Parcel might happen | added by Claude Code for Matt | loose",
+    "16:30–17:00 | Haircut | The Cutting Room | firm"
+  ])
+})
+
+test("Today shows no events when there are none", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Fix the tap", { domain: "H", scheduled: "2026-01-05" })
+  const today = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Today"))
+  await today.expectTasks(["H-1 Fix the tap"])
+  await today.events.expectNothingHappening()
+  await today.events.expectNothingAhead()
 })

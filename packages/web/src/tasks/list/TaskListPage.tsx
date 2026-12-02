@@ -18,6 +18,7 @@ import { listShortcuts } from "./list-shortcuts.ts"
 import { Link, useLocation } from "wouter"
 import { PLAN_TODAY_PATH } from "../when/when-paths.ts"
 import { TodayAttention } from "../../days/TodayAttention.tsx"
+import { TodayEvents } from "../../events/TodayEvents.tsx"
 import { TagRename } from "../../tags/TagRename.tsx"
 import { useFollowOn } from "../follow-ons/follow-on-service.ts"
 import { realScheduler } from "../../services/scheduler.ts"
@@ -234,6 +235,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
           {(home || capturesFor !== undefined) && (
             <QuickCapture domainPrefix={domain?.prefix} when={capturesFor} highlight={session.highlight} />
           )}
+          {list.type === ListType.TODAY && !search && <TodayEvents />}
           {tasks.isError ? (
             <p className={styles.problem} role="alert" data-testid={taskListPageTestIds.error}>
               {problemMessage(tasks.error)}
