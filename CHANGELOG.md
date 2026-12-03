@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.16.0 (2026-12-03)
+
 ### New
 
 - **Add events on Today.** **Add event** in Today's header opens a form for what's happening: at a time (with an end, if it has one) or on whole days, firm or might happen, in which domain, where, and any notes. Until now only agents and the CLI could add them.
