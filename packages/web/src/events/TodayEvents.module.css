@@ -120,3 +120,15 @@
     gap: 0.1rem;
   }
 }
+
+/* To the event's page: underlined, faintly, so it reads as a link without shouting. */
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  text-decoration-color: currentcolor;
+}

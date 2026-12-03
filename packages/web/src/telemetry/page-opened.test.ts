@@ -17,6 +17,10 @@ describe("pageOpened", () => {
     })
     expect(pageOpened("/domains/h")).toEqual({ page: Page.DOMAIN, domainPrefix: "H" })
     expect(pageOpened("/tasks/h-12")).toEqual({ page: Page.TASK, taskRef: "H-12" })
+    expect(pageOpened("/events/0190a1b2-0000-7000-8000-5e5510000002")).toEqual({
+      page: Page.EVENT,
+      eventId: "0190a1b2-0000-7000-8000-5e5510000002"
+    })
     expect(pageOpened("/elsewhere")).toEqual({ page: Page.NOT_FOUND })
   })
 })

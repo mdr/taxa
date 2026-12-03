@@ -6,7 +6,9 @@ import {
   type UseQueryResult
 } from "@tanstack/react-query"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import type { Activity } from "@taxa/shared/activity/activity"
 import type { CreateEventRequest, Event } from "@taxa/shared/events/event"
+import type { EventId } from "@taxa/shared/ids"
 import { queryKeys } from "../api/query-keys.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 
@@ -22,3 +24,11 @@ export const useAddEvent = (): UseMutationResult<Event, Error, CreateEventReques
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.allEvents })
   })
 }
+
+/** An event, deleted or not. */
+export const useEvent = (id: EventId): UseQueryResult<Event> =>
+  useQuery({ queryKey: queryKeys.event(id), queryFn: () => taxaApi.event(id) })
+
+/** Every change to an event, oldest first. */
+export const useEventActivity = (id: EventId): UseQueryResult<Activity[]> =>
+  useQuery({ queryKey: queryKeys.eventActivity(id), queryFn: () => taxaApi.eventActivity(id) })

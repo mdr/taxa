@@ -108,7 +108,7 @@ whole process, including upgrading and rolling back.
     the test's process, on a free port, a fake clock and a fresh in-memory
     Postgres (PGlite), driven through its HTTP API. The CLI's are here too:
     `taxa` runs in-process against the same server.
-- `task iwft`: the isolated browser tests (`packages/web/browser/tests/*.iwft.ts`),
+- `task iwft`: the isolated browser tests (`packages/web/browser/tests/**/*.iwft.ts`),
   run by Playwright in your installed Chrome. A Vite dev server of their own
   serves the web app on a free port; each test starts the API server in its
   own process through the `taxa` fixture, and points the tab's app at it. A

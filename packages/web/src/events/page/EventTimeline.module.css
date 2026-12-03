@@ -1,0 +1,86 @@
+.timeline {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.heading {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.entries {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.entries::before {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  width: 1px;
+  background: var(--border);
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--sidebar);
+  box-shadow: 0 0 0 3px var(--background);
+  color: var(--text);
+  font-size: 0.65rem;
+  font-weight: 700;
+  align-self: flex-start;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.actor {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.undo {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.undo:hover {
+  background: var(--sidebar);
+}
+
+.when {
+  flex: none;
+  font-size: 0.8rem;
+}

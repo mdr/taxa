@@ -9,6 +9,11 @@ them at the top of its release notes. See `docs/releasing.md`.
 ### New
 
 - **Add events on Today.** **Add event** in Today's header opens a form for what's happening: at a time (with an end, if it has one) or on whole days, firm or might happen, in which domain, where, and any notes. Until now only agents and the CLI could add them.
+- **Events have a page of their own.** Click an event in Today's **Happening today** or **Ahead** to see everything about it: when and where it is, whether it's firm or might happen, its notes, where it came from and who added it. Change any of it there: rename it, move it to another time or to whole days, **Make firm** or **Might happen**, set where it is, move it to another domain, write notes. Its timeline lists every change with who made it, and **Undo** beside an edit takes it back, an agent's included; if something has changed since, it says who changed it. **Delete event** is under **⋯**, and a deleted event's page offers **Restore**.
+
+### Changed
+
+- **A deleted event can still be looked up.** `taxa event <id>` and `GET /api/events/{id}` now show a deleted event, marked as deleted (`deletedAt`), instead of saying there's no such event, so it can be found and restored.
 
 ## 0.15.0 (2026-12-03)
 

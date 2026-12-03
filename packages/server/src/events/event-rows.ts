@@ -43,6 +43,7 @@ export const eventOf = (row: EventRow, actorOf: (ids: ActorIds) => Actor): Event
   addedBy: actorOf(adderIdsOf(row)),
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
+  ...(row.deletedAt !== null && { deletedAt: row.deletedAt.toISOString() }),
   version: row.version
 })
 

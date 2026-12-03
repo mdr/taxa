@@ -2,9 +2,11 @@ import { addDays, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { Firmness, WhenKind, type Event } from "@taxa/shared/events/event"
 import { FIRMNESS_TEXT, timeOfDayText } from "@taxa/shared/events/event-text"
 import { CalendarDays } from "lucide-react"
+import { Link } from "wouter"
 import styles from "./TodayEvents.module.css"
 import { todayEventsTestIds } from "./TodayEventsTestIds.ts"
 import { useEvents } from "./event-queries.ts"
+import { eventPath } from "./page/event-path.ts"
 import { DAYS_AHEAD, daysAhead, eventDetail, todaysEvents } from "./today-events.ts"
 import { useToday } from "../dates/use-today.ts"
 import { useTasks } from "../tasks/task-queries.ts"
@@ -25,7 +27,9 @@ const EventRow = ({ event, today }: { event: Event; today: IsoDate }) => {
       </span>
       <span className={styles.what}>
         <span className={styles.title} data-testid={todayEventsTestIds.title}>
-          {event.title}
+          <Link href={eventPath(event.id)} className={styles.link} data-testid={todayEventsTestIds.link}>
+            {event.title}
+          </Link>
           {loose && " "}
           {loose && <span className={styles.loose}>{FIRMNESS_TEXT[Firmness.LOOSE]}</span>}
         </span>
@@ -54,10 +58,16 @@ export const TodayEvents = () => {
           {ahead.map(({ date, weekday, items }) => (
             <span key={date} className={styles.aheadDay} data-testid={todayEventsTestIds.aheadDay}>
               <b>{weekday}</b>{" "}
-              {items.map(({ text, due: isDue }, index) => (
-                <span key={text} className={isDue ? styles.due : styles.aheadItem}>
+              {items.map(({ text, due: isDue, eventId }, index) => (
+                <span key={eventId ?? text} className={isDue ? styles.due : styles.aheadItem}>
                   {index > 0 && " · "}
-                  {text}
+                  {eventId === undefined ? (
+                    text
+                  ) : (
+                    <Link href={eventPath(eventId)} className={styles.link} data-testid={todayEventsTestIds.link}>
+                      {text}
+                    </Link>
+                  )}
                 </span>
               ))}
             </span>

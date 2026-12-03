@@ -12,22 +12,30 @@ export enum Page {
   BIN = "BIN",
   DOMAIN = "DOMAIN",
   TASK = "TASK",
+  EVENT = "EVENT",
   NOT_FOUND = "NOT_FOUND"
 }
 
-/** Which page a location is, with the domain or task it's about, for analytics. */
+/** The pages that are each at one address. */
+const FIXED: Partial<Record<string, Page>> = {
+  "/": Page.INBOX,
+  "/in-progress": Page.IN_PROGRESS,
+  "/today": Page.TODAY,
+  "/today/plan": Page.PLAN_TODAY,
+  "/soon": Page.SOON,
+  "/someday": Page.SOMEDAY,
+  "/session": Page.SESSION,
+  "/bin": Page.BIN
+}
+
+/** Which page a location is, with the domain, task or event it's about, for analytics. */
 export const pageOpened = (location: string): LogFields => {
-  if (location === "/") return { page: Page.INBOX }
-  if (location === "/in-progress") return { page: Page.IN_PROGRESS }
-  if (location === "/today") return { page: Page.TODAY }
-  if (location === "/today/plan") return { page: Page.PLAN_TODAY }
-  if (location === "/soon") return { page: Page.SOON }
-  if (location === "/someday") return { page: Page.SOMEDAY }
-  if (location === "/session") return { page: Page.SESSION }
-  if (location === "/bin") return { page: Page.BIN }
+  const fixed = FIXED[location]
+  if (fixed !== undefined) return { page: fixed }
   const [, section, name] = location.split("/")
   if (section === "domains" && name) return { page: Page.DOMAIN, domainPrefix: name.toUpperCase() }
   if (section === "tasks" && name) return { page: Page.TASK, taskRef: name.toUpperCase() }
+  if (section === "events" && name) return { page: Page.EVENT, eventId: name }
   if (section === "sessions" && name) return { page: Page.SESSION_SUMMARY, sessionId: name }
   return { page: Page.NOT_FOUND }
 }

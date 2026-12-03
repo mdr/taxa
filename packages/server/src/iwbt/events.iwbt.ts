@@ -171,8 +171,11 @@ describe("events", () => {
 
     await matt.client.deleteEvent(talk.id)
     expect(await matt.client.events()).toEqual([])
-    await expectProblem(matt.client.event(talk.id), ProblemType.NOT_FOUND)
-    expect(await matt.client.restoreEvent(talk.id)).toMatchObject({ title: "Botany talk" })
+    // Still there to look at, and restore.
+    expect((await matt.client.event(talk.id)).deletedAt).toBe("2026-01-05T09:00:00.000Z")
+    const restored = await matt.client.restoreEvent(talk.id)
+    expect(restored).toMatchObject({ title: "Botany talk" })
+    expect(restored.deletedAt).toBeUndefined()
 
     // Undoing adding it deletes it.
     await matt.client.undoEvent(talk.id, 1)

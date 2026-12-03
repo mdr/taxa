@@ -117,6 +117,9 @@ describe("taxa events", () => {
       `Deleted Edinburgh  ${trip.id}\n`
     )
     expect(await matt.client.events({ from: "2026-01-14" })).toEqual([])
+    expect((await taxaAs(server, matt.secret, ["event", trip.id])).stdout).toContain(
+      "Deleted: taxa restore-event brings it back"
+    )
     await taxaAs(server, matt.secret, ["restore-event", trip.id])
     expect(await matt.client.events({ from: "2026-01-14" })).toHaveLength(1)
   })

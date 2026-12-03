@@ -53,7 +53,8 @@ const routes = {
   get: createRoute({
     method: "get",
     path: EVENT_PATH,
-    summary: "An event",
+    summary: "An event, deleted or not",
+    description: "A deleted one has `deletedAt`, and can be restored.",
     security: BEARER,
     request: { params: IdSchema },
     responses: { 200: json(EventSchema, "The event"), ...PROBLEMS }

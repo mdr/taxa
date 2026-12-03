@@ -39,6 +39,7 @@ export const eventCard = (event: Event, domainName: string | undefined, today: I
     ...(event.place === undefined ? [] : [`Where: ${event.place}`]),
     ...(event.source === undefined ? [] : [`From: ${event.source}`]),
     `Added by ${actorText(event.addedBy)}, ${localTime(event.createdAt, timeZone)}`,
+    ...(event.deletedAt === undefined ? [] : ["Deleted: taxa restore-event brings it back"]),
     `Id: ${event.id}  version ${event.version}`,
     ...(event.notes === "" ? [] : ["", event.notes])
   ].join("\n")

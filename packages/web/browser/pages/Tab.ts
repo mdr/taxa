@@ -4,6 +4,7 @@ import { OnboardingPage } from "./OnboardingPage.ts"
 import { PageObject } from "./steps.ts"
 import { SignInPage } from "./SignInPage.ts"
 import { TaskDetailPage } from "./TaskDetailPage.ts"
+import { EventPage } from "./EventPage.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { LiveChanges } from "./LiveChanges.ts"
 
@@ -101,6 +102,12 @@ export class Tab extends PageObject {
   async openTask(ref: string): Promise<TaskDetailPage> {
     await this.#page.goto(`${this.#baseUrl}/tasks/${ref}`)
     return new TaskDetailPage(this.#page)
+  }
+
+  /** An event's page, by its id. */
+  async openEvent(id: string): Promise<EventPage> {
+    await this.#page.goto(`${this.#baseUrl}/events/${id}`)
+    return new EventPage(this.#page)
   }
 
   async setTime(now: Instant): Promise<void> {

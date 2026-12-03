@@ -1,6 +1,7 @@
 import { addDays, daysBetween, weekdayOf, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { daysOf, WhenKind, type Event } from "@taxa/shared/events/event"
 import { actorText } from "@taxa/shared/identity/actor-text"
+import type { EventId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -28,12 +29,20 @@ export const eventDetail = (event: Event, day: IsoDate): string =>
 const briefly = (event: Event): string =>
   event.when.kind === WhenKind.TIME ? `${event.title} ${event.when.start}` : event.title
 
+/** Something on a day ahead, in brief. */
+export interface AheadItem {
+  text: string
+  due: boolean
+  /** The event it is, to go to its page; none for a deadline. */
+  eventId: EventId | undefined
+}
+
 export interface DayAhead {
   date: IsoDate
   /** `Thu`. */
   weekday: string
   /** What's on: events, then what's due. */
-  items: { text: string; due: boolean }[]
+  items: AheadItem[]
 }
 
 /**
@@ -52,8 +61,10 @@ export const daysAhead = (events: readonly Event[], tasks: readonly Task[], toda
             // One already under way today isn't news tomorrow.
             return first === date
           })
-          .map((event) => ({ text: briefly(event), due: false })),
-        ...tasks.filter((task) => task.due === date).map((task) => ({ text: `${task.title} due`, due: true }))
+          .map((event): AheadItem => ({ text: briefly(event), due: false, eventId: event.id })),
+        ...tasks
+          .filter((task) => task.due === date)
+          .map((task): AheadItem => ({ text: `${task.title} due`, due: true, eventId: undefined }))
       ]
     }))
     .filter(({ items }) => items.length > 0)

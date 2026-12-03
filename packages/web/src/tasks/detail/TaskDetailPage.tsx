@@ -178,7 +178,11 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
             />
           </p>
         )}
-        <TitleField key={task.title} title={task.title} change={change} />
+        <TitleField
+          key={task.title}
+          title={task.title}
+          rename={(title) => change({ type: TaskChangeType.UPDATE, request: { set: { title } } })}
+        />
         <TaskProperties task={task} domains={domains.data ?? []} change={change} />
         <FollowOnLinks task={task} change={change} />
         {task.repeat && <OccurrenceStrip task={task} />}
@@ -187,7 +191,11 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
             {problem}
           </p>
         )}
-        <NotesEditor key={task.id} notes={task.notes} change={change} />
+        <NotesEditor
+          key={task.id}
+          notes={task.notes}
+          save={(notes) => change({ type: TaskChangeType.UPDATE, request: { set: { notes } } })}
+        />
         <Checklist key={`${task.id}-checklist`} task={task} change={change} />
         <ActivityList key={`${task.id}-timeline`} task={task} domains={domains.data ?? []} change={change} />
         {undoable && <UndoToast task={undoable} undoes={undoes} />}

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { PageObject } from "../steps.ts"
 import { expectAccessible } from "../accessibility.ts"
+import { whenFieldsTestIds } from "../../../src/events/form/WhenFieldsTestIds.ts"
 import { addEventTestIds } from "../../../src/events/AddEventTestIds.ts"
 
 /** What a new event is, as the dialog is filled in; any left out stays as it opens. */
@@ -37,16 +38,16 @@ export class AddEventDialog extends PageObject {
   /** Fills it in, without adding it. */
   async fill(event: NewEvent): Promise<void> {
     await this.#id(addEventTestIds.title).fill(event.title)
-    await this.#id(addEventTestIds.kind)
+    await this.#id(whenFieldsTestIds.kind)
       .filter({ hasText: event.at === undefined ? "Whole days" : "At a time" })
       .click()
-    if (event.date !== undefined) await this.#id(addEventTestIds.date).fill(event.date)
+    if (event.date !== undefined) await this.#id(whenFieldsTestIds.date).fill(event.date)
     if (event.at !== undefined) {
       const [start, end] = event.at.split("-")
-      await this.#id(addEventTestIds.start).fill(start!)
-      if (end !== undefined) await this.#id(addEventTestIds.end).fill(end)
+      await this.#id(whenFieldsTestIds.start).fill(start!)
+      if (end !== undefined) await this.#id(whenFieldsTestIds.end).fill(end)
     }
-    if (event.until !== undefined) await this.#id(addEventTestIds.until).fill(event.until)
+    if (event.until !== undefined) await this.#id(whenFieldsTestIds.until).fill(event.until)
     if (event.mightHappen) await this.#id(addEventTestIds.firmness).filter({ hasText: "Might happen" }).click()
     if (event.domain !== undefined) await this.#id(addEventTestIds.domain).filter({ hasText: event.domain }).click()
     if (event.place !== undefined) await this.#id(addEventTestIds.place).fill(event.place)

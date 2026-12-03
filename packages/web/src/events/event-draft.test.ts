@@ -1,6 +1,6 @@
 import { Firmness, WhenKind } from "@taxa/shared/events/event"
 import { describe, expect, it } from "vite-plus/test"
-import { drafted, newDraft } from "./event-draft.ts"
+import { drafted, newDraft, whenDraftOf, whenDrafted } from "./event-draft.ts"
 
 const draft = { ...newDraft("2026-01-05", undefined), title: "Botany talk" }
 
@@ -58,5 +58,22 @@ describe("drafted", () => {
     expect(drafted({ ...draft, kind: WhenKind.DAYS, until: "2026-01-04" })).toEqual({
       problem: "The last day should be on or after the first."
     })
+  })
+})
+
+describe("whenDraftOf", () => {
+  it("fills a form with a when, which makes the same when again", () => {
+    const whens = [
+      { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00", end: "20:30" },
+      { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00" },
+      { kind: WhenKind.DAYS, from: "2026-01-08", to: "2026-01-08" },
+      { kind: WhenKind.DAYS, from: "2026-01-08", to: "2026-01-10" }
+    ] as const
+    for (const when of whens) expect(whenDrafted(whenDraftOf(when))).toEqual(when)
+  })
+
+  it("leaves the last day empty for a single day, and the end for a time without one", () => {
+    expect(whenDraftOf({ kind: WhenKind.DAYS, from: "2026-01-08", to: "2026-01-08" }).until).toBe("")
+    expect(whenDraftOf({ kind: WhenKind.TIME, date: "2026-01-08", start: "19:00" }).end).toBe("")
   })
 })

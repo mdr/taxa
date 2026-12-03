@@ -1,6 +1,6 @@
 import { RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { TaskStatus } from "@taxa/shared/tasks/task"
-import { test } from "../fixtures/taxa-fixture.ts"
+import { test } from "../../fixtures/taxa-fixture.ts"
 
 test("taking a task through its statuses from its page", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")

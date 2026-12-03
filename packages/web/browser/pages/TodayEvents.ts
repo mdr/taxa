@@ -3,6 +3,7 @@ import { PageObject } from "./steps.ts"
 import { todayEventsTestIds } from "../../src/events/TodayEventsTestIds.ts"
 import { addEventTestIds } from "../../src/events/AddEventTestIds.ts"
 import { AddEventDialog } from "./dialogs/AddEventDialog.ts"
+import { EventPage } from "./EventPage.ts"
 
 /** At the top of Today: the days ahead in brief, and what's happening today. */
 export class TodayEvents extends PageObject {
@@ -41,6 +42,14 @@ export class TodayEvents extends PageObject {
 
   async expectNothingAhead(): Promise<void> {
     await expect(this.#page.getByTestId(todayEventsTestIds.ahead)).toHaveCount(0)
+  }
+
+  /** Follows the link to an event's page, from what's happening today or the days ahead, by what the link says. */
+  async openEvent(text: string): Promise<EventPage> {
+    await this.#page.getByTestId(todayEventsTestIds.link).filter({ hasText: text }).click()
+    const event = new EventPage(this.#page)
+    await event.expectShown()
+    return event
   }
 
   /** Opens the dialog for a new event, from Today's header. */

@@ -76,6 +76,8 @@ export const EventSchema = z.object({
   addedBy: ActorSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** When it was deleted, if it has been: it can be restored. */
+  deletedAt: z.iso.datetime().optional(),
   version: VersionSchema
 })
 

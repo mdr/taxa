@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import styles from "./TitleField.module.css"
 import { tidiedTitle } from "../tidied-title.ts"
 import { titleFieldTestIds } from "./TitleFieldTestIds.ts"
-import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { FocusTarget, useFocusRequested, useShortcutActions } from "../../shortcuts/shortcut-service.ts"
 
 /** The title as the page's heading, edited in place: saved on Enter or leaving it, Escape undoes. */
-export const TitleField = ({ title, change }: { title: string; change: (change: TaskChange) => void }) => {
+export const TitleField = ({ title, rename }: { title: string; rename: (title: string) => void }) => {
   const [draft, setDraft] = useState(title)
   const field = useRef<HTMLTextAreaElement>(null)
   const { focusTaken } = useShortcutActions()
@@ -26,7 +25,7 @@ export const TitleField = ({ title, change }: { title: string; change: (change: 
   const save = () => {
     const tidied = tidiedTitle(draft)
     if (tidied === undefined) setDraft(title)
-    else if (tidied !== title) change({ type: TaskChangeType.UPDATE, request: { set: { title: tidied } } })
+    else if (tidied !== title) rename(tidied)
   }
   return (
     <textarea

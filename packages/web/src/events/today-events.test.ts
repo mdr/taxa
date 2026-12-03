@@ -6,8 +6,10 @@ import { daysAhead, eventDetail, todaysEvents } from "./today-events.ts"
 
 const TODAY = "2026-12-02"
 
+const EVENT_ID = eventId("01900000-0000-7000-8000-000000000001")
+
 const event = (title: string, when: EventWhen, fields: Partial<Event> = {}): Event => ({
-  id: eventId("01900000-0000-7000-8000-000000000001"),
+  id: EVENT_ID,
   domainId: domainId("01900000-0000-7000-8000-000000000002"),
   title,
   notes: "",
@@ -61,9 +63,9 @@ describe("today's events", () => {
         TODAY
       )
     ).toEqual([
-      { date: "2026-12-03", weekday: "Thu", items: [{ text: "Talk 19:00", due: false }] },
-      { date: "2026-12-04", weekday: "Fri", items: [{ text: "Renew insurance due", due: true }] },
-      { date: "2026-12-05", weekday: "Sat", items: [{ text: "Weekend away", due: false }] }
+      { date: "2026-12-03", weekday: "Thu", items: [{ text: "Talk 19:00", due: false, eventId: EVENT_ID }] },
+      { date: "2026-12-04", weekday: "Fri", items: [{ text: "Renew insurance due", due: true, eventId: undefined }] },
+      { date: "2026-12-05", weekday: "Sat", items: [{ text: "Weekend away", due: false, eventId: EVENT_ID }] }
     ])
   })
 })

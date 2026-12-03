@@ -1,5 +1,5 @@
 import { Priority, TaskStatus } from "@taxa/shared/tasks/task"
-import { test } from "../fixtures/taxa-fixture.ts"
+import { test } from "../../fixtures/taxa-fixture.ts"
 
 test("editing a task's properties and notes, each change in its activity log", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")

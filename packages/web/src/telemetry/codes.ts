@@ -13,6 +13,9 @@ export const LOG_CODES = {
   },
   task: {
     changeRefused: "task.changeRefused"
+  },
+  event: {
+    changeRefused: "event.changeRefused"
   }
 } as const
 
@@ -95,7 +98,10 @@ export const ANALYTICS_CODES = {
     closed: "ui.closed"
   },
   event: {
-    added: "event.added"
+    added: "event.added",
+    changed: "event.changed",
+    undone: "event.undone",
+    idCopied: "event.idCopied"
   },
   today: {
     taskPlanned: "today.taskPlanned",

@@ -23,5 +23,8 @@ export const queryKeys = {
   session: (id: string): unknown[] => ["session", id],
   /** Every list of events, whatever days it covers. */
   allEvents: ["events"],
-  events: (from: string, to: string): unknown[] => ["events", from, to]
+  events: (from: string, to: string): unknown[] => ["events", from, to],
+  /** An event shown on its own. */
+  event: (id: string): unknown[] => ["event", id],
+  eventActivity: (id: string): unknown[] => ["event-activity", id]
 }

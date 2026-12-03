@@ -1,4 +1,4 @@
-import { test } from "../fixtures/taxa-fixture.ts"
+import { test } from "../../fixtures/taxa-fixture.ts"
 
 test("scheduling a task for a time, and setting and clearing what else it needs", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")

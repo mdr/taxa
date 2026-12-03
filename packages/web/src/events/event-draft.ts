@@ -1,9 +1,8 @@
 import { isIsoDate, isIsoTime, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { Firmness, WhenKind, type CreateEventRequest, type EventWhen } from "@taxa/shared/events/event"
 
-/** An event being written, as its form holds it: empty strings for what's not filled in. */
-export interface EventDraft {
-  title: string
+/** When an event is, as a form holds it: empty strings for what's not filled in. */
+export interface WhenDraft {
   kind: WhenKind
   /** At a time: its day. Whole days: the first. */
   date: IsoDate
@@ -11,6 +10,11 @@ export interface EventDraft {
   end: string
   /** Whole days: the last, or empty for a single day. */
   until: string
+}
+
+/** An event being written, as its form holds it: empty strings for what's not filled in. */
+export interface EventDraft extends WhenDraft {
+  title: string
   firmness: Firmness
   /** The domain's id, or none to leave it to the server, when there's only one. */
   domain: string | undefined
@@ -34,7 +38,14 @@ export const newDraft = (today: IsoDate, domain: string | undefined): EventDraft
 /** The request a draft makes; or, if it can't be added yet, why, or nothing if it's just not finished. */
 export type Drafted = { request: CreateEventRequest } | { problem: string | undefined }
 
-const whenOf = (draft: EventDraft): EventWhen | { problem: string | undefined } => {
+/** A when as a form holds it, to change. */
+export const whenDraftOf = (when: EventWhen): WhenDraft =>
+  when.kind === WhenKind.TIME
+    ? { kind: when.kind, date: when.date, start: when.start, end: when.end ?? "", until: "" }
+    : { kind: when.kind, date: when.from, start: "", end: "", until: when.to === when.from ? "" : when.to }
+
+/** The when a draft makes; or, if it can't be one yet, why, or nothing if it's just not finished. */
+export const whenDrafted = (draft: WhenDraft): EventWhen | { problem: string | undefined } => {
   if (!isIsoDate(draft.date)) return { problem: undefined }
   if (draft.kind === WhenKind.DAYS) {
     if (draft.until === "") return { kind: WhenKind.DAYS, from: draft.date, to: draft.date }
@@ -50,7 +61,7 @@ const whenOf = (draft: EventDraft): EventWhen | { problem: string | undefined } 
 }
 
 export const drafted = (draft: EventDraft): Drafted => {
-  const when = whenOf(draft)
+  const when = whenDrafted(draft)
   if ("problem" in when) return when
   const title = draft.title.trim()
   if (title === "") return { problem: undefined }

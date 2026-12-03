@@ -92,11 +92,9 @@ export const listEvents = async (
   return eventsOf(db, rows)
 }
 
-export const getEvent = async (db: Db, caller: Caller, id: EventId): Promise<Event> => {
-  const row = await findEvent(db, caller, id)
-  if (row.deletedAt) throw NOT_FOUND(id)
-  return eventFrom(db, row)
-}
+/** An event, deleted or not, so one deleted can be looked at and restored. */
+export const getEvent = async (db: Db, caller: Caller, id: EventId): Promise<Event> =>
+  eventFrom(db, await findEvent(db, caller, id))
 
 /** Which of the caller's domains an event goes in: the one named, or their only one. */
 const domainFor = async (db: Db, caller: Caller, name: string | undefined): Promise<EventRow["domainId"]> => {

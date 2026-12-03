@@ -1,6 +1,6 @@
 # Events: requirements
 
-Status: agreed requirements; being built. Done: events in the API and CLI (`taxa events`, `taxa add-event`…); Today's events and the strip of days ahead. Next: the event page and adding events in the web app, then the Week page. Mockups: https://claude.ai/artifact/RgwRLFL89un6N4XV8JQurL. Background and the wider
+Status: agreed requirements; being built. Done: events in the API and CLI (`taxa events`, `taxa add-event`…); Today's events and the strip of days ahead; adding events in the web app; the event page (without comments or linked tasks yet). Next: the Week page. Mockups: https://claude.ai/artifact/RgwRLFL89un6N4XV8JQurL. Background and the wider
 options considered are in the research report _Calendar and events for
 Taxa_ (December 2026). [design.md](design.md) gets the settled parts once
 they're built.

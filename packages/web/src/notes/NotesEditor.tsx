@@ -16,7 +16,6 @@ import { localNotesModeStore, NotesMode } from "./notes-mode.ts"
 import { useServiceState } from "../services/service-hooks.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { FocusTarget, useFocusRequested, useShortcutActions } from "../shortcuts/shortcut-service.ts"
-import { TaskChangeType, type TaskChange } from "../tasks/changes/task-changes-service.ts"
 
 const PLACEHOLDER = "Add notes…"
 
@@ -36,16 +35,8 @@ const useAutoHeight = (text: string) => {
  * Notes, edited formatted or as Markdown, and saved as Markdown when you
  * leave them. Opening notes an agent wrote never rewrites them; only an edit does.
  */
-export const NotesEditor = ({ notes, change }: { notes: string; change: (change: TaskChange) => void }) => {
-  const [draft] = useState(
-    () =>
-      new NotesDraftService(
-        notes,
-        (saved) => change({ type: TaskChangeType.UPDATE, request: { set: { notes: saved } } }),
-        localNotesModeStore,
-        appAnalytics
-      )
-  )
+export const NotesEditor = ({ notes, save }: { notes: string; save: (notes: string) => void }) => {
+  const [draft] = useState(() => new NotesDraftService(notes, save, localNotesModeStore, appAnalytics))
   const mode = useServiceState(draft, (state) => state.mode)
   const source = useServiceState(draft, (state) => state.source)
   const shown = useServiceState(draft, (state) => state.shown)
