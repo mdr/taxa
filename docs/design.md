@@ -193,6 +193,12 @@ the history, added to rather than rewritten. Agents report their work as
 comments (what they did, what they found, what's left) rather than editing
 your notes.
 
+- In the web app a comment is written and edited in the same editor as
+  notes: its toolbar, shortcuts and links, and the same choice of formatted
+  or raw Markdown. Enter sends and Shift+Enter starts a new line; in a list
+  or a code block Enter carries it on (and leaves the list from an empty
+  item), and `⌘`Enter sends from anywhere. Opening a comment to edit it never
+  rewrites its Markdown; only a change does.
 - A comment records its author (a person, or an agent with its context)
   and when. Comments are flat: no replies and no kinds. A comment is its
   person's to edit or delete, whether they or one of their agents wrote it;

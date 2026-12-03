@@ -2,22 +2,25 @@ import type { Comment } from "@taxa/shared/comments/comment"
 import { realClock } from "@taxa/shared/clock"
 import { actorText } from "@taxa/shared/identity/actor-text"
 import { Bot, Pencil, Trash2 } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import styles from "./CommentCard.module.css"
 import { commentCardTestIds } from "./CommentCardTestIds.ts"
-import { useCommentActions, useEditedBody } from "./comments-service.ts"
-import { sendsComment } from "./comment-keys.ts"
+import { useCommentActions, useCommentMode, useEditedBody } from "./comments-service.ts"
+import { handleCommentKey } from "./comment-keys.ts"
+import { MarkdownEditor, type MarkdownEditorHandle } from "../../notes/editor/MarkdownEditor.tsx"
 import { browserTimeZone } from "../../dates/browser-time-zone.ts"
 import { relativeTime } from "../../dates/relative-time.ts"
 import { MarkdownView } from "../../notes/MarkdownView.tsx"
 
 /** One comment in a task's timeline: who wrote it and when, and, for its author, ways to edit or delete it. */
 export const CommentCard = ({ comment, mine }: { comment: Comment; mine: boolean }) => {
-  const { startEditing, writeEdit, cancelEditing, saveEdit, remove } = useCommentActions()
+  const { startEditing, writeEdit, cancelEditing, saveEdit, remove, switchMode } = useCommentActions()
+  const mode = useCommentMode()
   const edited = useEditedBody(comment.id)
   const editing = edited !== undefined
   // Asked to edit it: the field is where they'll type next.
-  const field = useRef<HTMLTextAreaElement>(null)
+  const field = useRef<MarkdownEditorHandle>(null)
+  const shown = useMemo(() => ({ notes: edited ?? "" }), [edited])
   useEffect(() => {
     if (editing) field.current?.focus()
   }, [editing])
@@ -74,34 +77,29 @@ export const CommentCard = ({ comment, mine }: { comment: Comment; mine: boolean
         {edited === undefined ? (
           <MarkdownView markdown={comment.body} className={styles.body} testId={commentCardTestIds.body} />
         ) : (
-          <form
-            className={styles.form}
-            onSubmit={(event) => {
-              event.preventDefault()
-              void saveEdit(comment)
-            }}
-          >
-            <textarea
-              className={styles.editor}
-              value={edited}
-              onChange={(event) => writeEdit(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") cancelEditing()
-                if (sendsComment({ ...event, isComposing: event.nativeEvent.isComposing })) {
-                  event.preventDefault()
-                  void saveEdit(comment)
-                }
-              }}
-              aria-label="Comment"
-              rows={Math.max(3, edited.split("\n").length)}
+          <div className={styles.form}>
+            <MarkdownEditor
               ref={field}
-              data-testid={commentCardTestIds.editor}
-              data-track="CommentCard.editor"
+              label="Comment"
+              placeholder="What the comment says"
+              modeTitle="Write comments as Markdown"
+              mode={mode}
+              shown={shown}
+              source={edited}
+              spellCheck
+              boxed
+              testIds={commentCardTestIds}
+              track="CommentCard"
+              onWrite={writeEdit}
+              onWriteSource={writeEdit}
+              onSwitchMode={switchMode}
+              onKey={(event, context) => handleCommentKey(event, context, () => void saveEdit(comment), cancelEditing)}
             />
             <span className={styles.buttons}>
               <button
-                type="submit"
+                type="button"
                 className={styles.save}
+                onClick={() => void saveEdit(comment)}
                 data-testid={commentCardTestIds.save}
                 data-track="CommentCard.save"
               >
@@ -117,7 +115,7 @@ export const CommentCard = ({ comment, mine }: { comment: Comment; mine: boolean
                 Cancel
               </button>
             </span>
-          </form>
+          </div>
         )}
       </div>
     </li>

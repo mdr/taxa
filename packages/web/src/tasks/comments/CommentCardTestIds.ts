@@ -5,7 +5,10 @@ export const commentCardTestIds = {
   body: "CommentCard.body",
   edit: "CommentCard.edit",
   delete: "CommentCard.delete",
+  root: "CommentCard.root",
   editor: "CommentCard.editor",
+  markdownMode: "CommentCard.markdownMode",
+  markdown: "CommentCard.markdown",
   save: "CommentCard.save",
   cancel: "CommentCard.cancel"
 }

@@ -20,6 +20,7 @@ import type { Tracked } from "../../live/remote-changes.ts"
 import { queryKeys } from "../../api/query-keys.ts"
 import { taxaApi } from "../../api/taxa-api.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
+import { localNotesModeStore } from "../../notes/notes-mode.ts"
 import { CommentCard } from "../comments/CommentCard.tsx"
 import { CommentComposer } from "../comments/CommentComposer.tsx"
 import { CommentsContext, CommentsService } from "../comments/comments-service.ts"
@@ -111,7 +112,8 @@ export const ActivityList = ({
         history,
         task,
         () => queryClient.invalidateQueries({ queryKey: queryKeys.comments(task.id) }),
-        appAnalytics
+        appAnalytics,
+        localNotesModeStore
       )
   )
   const [all, setAll] = useState(false)

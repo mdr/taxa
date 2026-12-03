@@ -18,7 +18,7 @@ export class TaskLinks extends PageObject {
   /** Opens the link box where the cursor is in the notes, by ⌘K or the toolbar's button. */
   async openLinkForm(by: "keyboard" | "toolbar"): Promise<void> {
     if (by === "keyboard") await this.#page.keyboard.press("ControlOrMeta+k")
-    else await this.#page.getByTestId(notesToolbarTestIds.link).click()
+    else await this.#page.getByTestId(notesEditorTestIds.root).getByTestId(notesToolbarTestIds.link).click()
     await expect(this.#page.getByTestId(linkFormTestIds.form)).toBeVisible()
   }
 

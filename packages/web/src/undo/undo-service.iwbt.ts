@@ -1,4 +1,5 @@
 import type { ChecklistRequest } from "@taxa/shared/tasks/checklist"
+import { FakeModeStore } from "../test-support/fake-mode-store.ts"
 import type { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { TaskId } from "@taxa/shared/ids"
 import type { ChangeStatusRequest, RecordOccurrenceRequest, UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
@@ -127,7 +128,14 @@ describe("UndoService", () => {
     const { matt, undo, changes, telemetry } = await makeUndoService(server)
     const tap = await matt.addTask("Fix the tap", { domain: "H" })
     const bodies = async (): Promise<string[]> => (await matt.client.comments(tap.id)).map(({ body }) => body)
-    const comments = new CommentsService(matt.client, undo, tap, () => Promise.resolve(), telemetry.analytics)
+    const comments = new CommentsService(
+      matt.client,
+      undo,
+      tap,
+      () => Promise.resolve(),
+      telemetry.analytics,
+      new FakeModeStore()
+    )
     await changes.change(tap, { type: TaskChangeType.UPDATE, request: { set: { priority: Priority.HIGH } } })
     comments.write("Rang the plumbr")
     await comments.post()
@@ -160,7 +168,14 @@ describe("UndoService", () => {
   it("waits for a comment still being sent before undoing it", async ({ server }) => {
     const { matt, server: slow, undo, telemetry } = await makeUndoService(server)
     const tap = await matt.addTask("Fix the tap", { domain: "H" })
-    const comments = new CommentsService(slow, undo, tap, () => Promise.resolve(), telemetry.analytics)
+    const comments = new CommentsService(
+      slow,
+      undo,
+      tap,
+      () => Promise.resolve(),
+      telemetry.analytics,
+      new FakeModeStore()
+    )
     slow.holdAnswers()
     comments.write("Rang the plumber")
     const posting = comments.post()

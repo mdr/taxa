@@ -330,7 +330,8 @@ export class TaskDetailPage extends PageObject {
   async typeNotesFormatted(format: NotesFormat, text: string): Promise<void> {
     await this.#page.getByTestId(notesEditorTestIds.editor).click()
     await this.#page.keyboard.press("End")
-    await this.#page.locator(`[data-testid="${notesToolbarTestIds.button}"][data-value="${format}"]`).click()
+    const notes = this.#page.getByTestId(notesEditorTestIds.root)
+    await notes.locator(`[data-testid="${notesToolbarTestIds.button}"][data-value="${format}"]`).click()
     await this.#page.keyboard.type(text)
     await this.#page.keyboard.press("Escape")
   }

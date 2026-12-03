@@ -8,34 +8,11 @@
 .form {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 0.4rem;
 }
 
-.text {
-  width: 100%;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.text:focus {
-  outline: none;
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-
-.text::placeholder {
-  color: var(--muted);
-}
-
 .post {
+  align-self: flex-end;
   padding: 0.35rem 0.85rem;
   border-radius: 6px;
   background: var(--accent);

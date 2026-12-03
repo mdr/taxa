@@ -45,7 +45,8 @@ export const ANALYTICS_CODES = {
     edited: "comment.edited",
     deleted: "comment.deleted",
     undone: "comment.undone",
-    redone: "comment.redone"
+    redone: "comment.redone",
+    modeSwitched: "comment.modeSwitched"
   },
   bin: {
     emptied: "bin.emptied"

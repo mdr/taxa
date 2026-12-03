@@ -93,19 +93,6 @@
   margin-top: 0.25rem;
 }
 
-.editor {
-  width: 100%;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--background);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-
 .buttons {
   display: flex;
   gap: 0.4rem;

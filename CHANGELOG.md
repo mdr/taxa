@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Changed
+
+- **Comments are formatted as you write them.** The comment box, and editing a comment, now work as notes do: a toolbar for bold, lists, quotes and the rest, the same shortcuts (**⌘B**, **⌘I**, **⌘K** for a link, Markdown as you type), and **Markdown** to write the source instead, a choice shared with notes. Enter still sends and Shift+Enter starts a new line; in a list, Enter adds the next item, Enter on an empty item leaves the list, and **⌘Enter** sends from anywhere.
+
 ## 0.16.0 (2026-12-03)
 
 ### New

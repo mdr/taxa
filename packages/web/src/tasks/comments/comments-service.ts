@@ -2,6 +2,8 @@ import type { AddCommentRequest, Comment, EditCommentRequest } from "@taxa/share
 import type { CommentId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
 import type { Version } from "@taxa/shared/units"
+import { normaliseNotes } from "../../notes/notes-markdown.ts"
+import { NotesMode, type NotesModeStore } from "../../notes/notes-mode.ts"
 import { problemMessage } from "../../api/problem-message.ts"
 import { AbstractService } from "../../services/abstract-service.ts"
 import { createServiceContext, useService, useServiceState } from "../../services/service-hooks.ts"
@@ -19,7 +21,9 @@ export interface CommentsApi {
 export type CommentHistory = Pick<UndoActions, "changeComment">
 
 export interface CommentsState {
-  /** The comment being written. */
+  /** How comments are written: the same choice as for notes. */
+  mode: NotesMode
+  /** The comment being written, as Markdown. */
   draft: string
   /** Waiting for the server to add it. */
   posting: boolean
@@ -37,6 +41,7 @@ export interface CommentsActions {
   cancelEditing: () => void
   saveEdit: (comment: Comment) => Promise<void>
   remove: (comment: Comment) => Promise<void>
+  switchMode: () => void
 }
 
 /** Writing, editing and deleting one task's comments, each change in the tab's history to undo. */
@@ -46,6 +51,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
   readonly #task: Pick<Task, "id" | "ref">
   readonly #refresh: () => Promise<void>
   readonly #analytics: Analytics
+  readonly #modes: NotesModeStore
 
   /** `refresh` reloads the comments shown, once they've changed. */
   constructor(
@@ -53,14 +59,16 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     history: CommentHistory,
     task: Pick<Task, "id" | "ref">,
     refresh: () => Promise<void>,
-    analytics: Analytics
+    analytics: Analytics,
+    modes: NotesModeStore
   ) {
-    super({ draft: "", posting: false, editing: undefined, problem: undefined })
+    super({ mode: modes.load(), draft: "", posting: false, editing: undefined, problem: undefined })
     this.#api = api
     this.#history = history
     this.#task = task
     this.#refresh = refresh
     this.#analytics = analytics
+    this.#modes = modes
   }
 
   readonly write = (draft: string): void => this.setState({ draft })
@@ -99,7 +107,8 @@ export class CommentsService extends AbstractService<CommentsState> implements C
   readonly saveEdit = async (comment: Comment): Promise<void> => {
     const { editing } = this.state
     if (!editing || editing.id !== comment.id) return
-    if (editing.body.trim() === comment.body || editing.body.trim() === "") {
+    // Compared as the editor would write both, so opening a comment an agent wrote never rewrites it.
+    if (normaliseNotes(editing.body) === normaliseNotes(comment.body) || editing.body.trim() === "") {
       this.cancelEditing()
       return
     }
@@ -127,6 +136,13 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     })
   }
 
+  readonly switchMode = (): void => {
+    const mode = this.state.mode === NotesMode.RICH ? NotesMode.MARKDOWN : NotesMode.RICH
+    this.setState({ mode })
+    this.#modes.save(mode)
+    this.#analytics.track(ANALYTICS_CODES.comment.modeSwitched, "switched how comments are written", { mode })
+  }
+
   async #attempt(change: () => Promise<void>, always: () => void = () => undefined): Promise<void> {
     this.setState({ problem: undefined })
     try {
@@ -148,6 +164,8 @@ export const CommentsContext = createServiceContext<CommentsService>()
 export const useCommentActions = (): CommentsActions => useService(CommentsContext)
 
 export const useCommentDraft = (): string => useServiceState(useService(CommentsContext), (state) => state.draft)
+
+export const useCommentMode = (): NotesMode => useServiceState(useService(CommentsContext), (state) => state.mode)
 
 export const useCommentPosting = (): boolean => useServiceState(useService(CommentsContext), (state) => state.posting)
 

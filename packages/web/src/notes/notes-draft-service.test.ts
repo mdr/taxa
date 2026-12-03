@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vite-plus/test"
 import { NotesDraftService } from "./notes-draft-service.ts"
-import { NotesMode, type NotesModeStore } from "./notes-mode.ts"
+import { NotesMode } from "./notes-mode.ts"
+import { FakeModeStore } from "../test-support/fake-mode-store.ts"
 import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 import { testTelemetry, type TestTelemetry } from "../test-support/test-telemetry.ts"
-
-class FakeModeStore implements NotesModeStore {
-  constructor(public mode = NotesMode.RICH) {}
-  readonly load = (): NotesMode => this.mode
-  readonly save = (mode: NotesMode): void => {
-    this.mode = mode
-  }
-}
 
 const makeNotesDraftService = (
   notes = "",
