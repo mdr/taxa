@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.15.0 (2026-12-03)
+
 ### New
 
 - **Events, for agents and the CLI.** Taxa can now hold what's happening, not just what to do: a talk at 19:00, a parcel due between 10:00 and 14:00, a trip from Wednesday to Friday. An event is at a time (with an end, if it has one) or on whole days, and either firm, a commitment, or loose, something that might happen. `taxa events` shows the week ahead by day; `taxa add-event`, `edit-event`, `delete-event` and `undo-event` change them, with who added each and where it came from.
