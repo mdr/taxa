@@ -103,7 +103,8 @@
   font-size: 0.85rem;
 }
 
-.planToday {
+.planToday,
+.addEvent {
   padding: 0.3rem 0.7rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -115,7 +116,8 @@
   white-space: nowrap;
 }
 
-.planToday:hover {
+.planToday:hover,
+.addEvent:hover {
   background: var(--hover);
 }
 
@@ -181,4 +183,10 @@
     min-height: 2.5rem;
     font-size: 1rem;
   }
+}
+
+.addEvent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }

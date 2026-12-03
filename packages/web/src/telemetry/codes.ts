@@ -94,6 +94,9 @@ export const ANALYTICS_CODES = {
     opened: "ui.opened",
     closed: "ui.closed"
   },
+  event: {
+    added: "event.added"
+  },
   today: {
     taskPlanned: "today.taskPlanned",
     taskUnplanned: "today.taskUnplanned",

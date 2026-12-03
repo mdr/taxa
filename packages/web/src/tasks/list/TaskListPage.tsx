@@ -19,6 +19,7 @@ import { Link, useLocation } from "wouter"
 import { PLAN_TODAY_PATH } from "../when/when-paths.ts"
 import { TodayAttention } from "../../days/TodayAttention.tsx"
 import { TodayEvents } from "../../events/TodayEvents.tsx"
+import { AddEvent } from "../../events/AddEvent.tsx"
 import { TagRename } from "../../tags/TagRename.tsx"
 import { useFollowOn } from "../follow-ons/follow-on-service.ts"
 import { realScheduler } from "../../services/scheduler.ts"
@@ -225,6 +226,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
             <ListSearch value={search} onSearch={session.search} input={searchBox} />
             {list.type === ListType.TAG && <TagRename name={list.name} />}
             {listed.length > 0 && <SelectButton />}
+            {list.type === ListType.TODAY && <AddEvent className={styles.addEvent} />}
             {/* Empty, Today offers planning as its main action instead. */}
             {list.type === ListType.TODAY && shown?.length !== 0 && (
               <Link href={PLAN_TODAY_PATH} className={styles.planToday} data-testid={taskListPageTestIds.planToday}>

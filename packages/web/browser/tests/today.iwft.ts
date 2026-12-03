@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test"
 import { Horizon, Priority } from "@taxa/shared/tasks/task"
 import { Firmness, WhenKind } from "@taxa/shared/events/event"
 import { test } from "../fixtures/taxa-fixture.ts"
@@ -147,4 +148,47 @@ test("Today shows no events when there are none", async ({ taxa }) => {
   await today.expectTasks(["H-1 Fix the tap"])
   await today.events.expectNothingHappening()
   await today.events.expectNothingAhead()
+})
+
+test("Matt adds events from Today: at a time, whole days, and ones that might happen", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  const work = await taxa.matt.addDomain("Work", "W")
+  const today = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Today"))
+
+  // Monday 5 January.
+  const talk = await today.events.addEvent()
+  await talk.expectAccessible()
+  await talk.fill({ title: "Botany talk", date: "2026-01-08", at: "19:00-18:00" })
+  await talk.expectRefused("It should end after it starts, on the same day.")
+  await talk.add({
+    title: "Botany talk",
+    date: "2026-01-08",
+    at: "19:00-20:30",
+    domain: "Work",
+    place: "Village Hall",
+    notes: "Bring the slides"
+  })
+  await today.events.expectAhead(["Thu Botany talk 19:00"])
+
+  await (await today.events.addEvent()).add({ title: "Parcel", at: "10:00-14:00", mightHappen: true })
+  await (await today.events.addEvent()).add({ title: "Edinburgh", until: "2026-01-07" })
+  await today.events.expectHappening([
+    "all day | Edinburgh | day 1 of 3 | firm",
+    "10:00–14:00 | Parcel might happen | loose"
+  ])
+
+  const cancelled = await today.events.addEvent()
+  await cancelled.fill({ title: "Not this one", at: "12:00" })
+  await cancelled.cancel()
+
+  const [held] = (await taxa.matt.client.events({ from: "2026-01-08", to: "2026-01-08" })).filter(
+    ({ title }) => title === "Botany talk"
+  )
+  expect(held).toMatchObject({
+    domainId: work.id,
+    place: "Village Hall",
+    notes: "Bring the slides",
+    when: { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00", end: "20:30" }
+  })
+  expect(await taxa.matt.client.events({ from: "2026-01-05", to: "2026-01-11" })).toHaveLength(3)
 })

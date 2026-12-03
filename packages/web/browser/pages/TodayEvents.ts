@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 import { PageObject } from "./steps.ts"
 import { todayEventsTestIds } from "../../src/events/TodayEventsTestIds.ts"
+import { addEventTestIds } from "../../src/events/AddEventTestIds.ts"
+import { AddEventDialog } from "./dialogs/AddEventDialog.ts"
 
 /** At the top of Today: the days ahead in brief, and what's happening today. */
 export class TodayEvents extends PageObject {
@@ -39,5 +41,13 @@ export class TodayEvents extends PageObject {
 
   async expectNothingAhead(): Promise<void> {
     await expect(this.#page.getByTestId(todayEventsTestIds.ahead)).toHaveCount(0)
+  }
+
+  /** Opens the dialog for a new event, from Today's header. */
+  async addEvent(): Promise<AddEventDialog> {
+    await this.#page.getByTestId(addEventTestIds.open).click()
+    const dialog = new AddEventDialog(this.#page)
+    await dialog.expectShown()
+    return dialog
   }
 }
