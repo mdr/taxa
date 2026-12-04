@@ -143,8 +143,12 @@ export class TaskDetailPage extends PageObject {
     await this.#page.keyboard.press("Enter")
     const focused = this.#page.locator(`[data-testid="${optionListTestIds.option}"]:focus`)
     await expect(focused).toHaveCount(1)
-    for (let step = 0; step < 6 && (await focused.getAttribute("data-value")) !== priority; step++) {
+    for (let step = 0; step < 6; step++) {
+      const at = await focused.getAttribute("data-value")
+      if (at === priority) break
       await this.#page.keyboard.press("ArrowDown")
+      // Focus moves on after the key: wait for it before reading again, or the next press overshoots.
+      await expect(focused).not.toHaveAttribute("data-value", at ?? "")
     }
     await expect(focused).toHaveAttribute("data-value", priority)
     await this.#page.keyboard.press("Enter")
@@ -182,8 +186,13 @@ export class TaskDetailPage extends PageObject {
   async pickDue(date: IsoDate): Promise<void> {
     await this.#openDate(taskPropertiesTestIds.due)
     const day = this.#page.locator(`[data-testid="${datePickerTestIds.day}"][data-date="${date}"]`)
+    const grid = this.#page.getByTestId(datePickerTestIds.day)
+    await expect(grid.first()).toBeVisible()
     for (let month = 0; month < 12 && (await day.count()) === 0; month++) {
+      const first = (await grid.first().getAttribute("data-date")) ?? ""
       await this.#page.getByTestId(datePickerTestIds.nextMonth).click()
+      // The next month's grid starts on another day: the click has landed.
+      await expect(grid.first()).not.toHaveAttribute("data-date", first)
     }
     await day.click()
   }
@@ -338,6 +347,7 @@ export class TaskDetailPage extends PageObject {
 
   async #setMarkdownMode(on: boolean): Promise<void> {
     const toggle = this.#page.getByTestId(notesEditorTestIds.markdownMode)
+    await expect(toggle).toBeVisible()
     if ((await toggle.getAttribute("aria-pressed")) !== String(on)) await toggle.click()
     await expect(toggle).toHaveAttribute("aria-pressed", String(on))
   }
@@ -387,13 +397,21 @@ export class TaskDetailPage extends PageObject {
 
   /** A change in the timeline, by what it says, every change shown. */
   async #entry(entry: string): Promise<Locator> {
-    await this.showAllChanges()
-    return this.#page.getByTestId(activityListTestIds.entry).filter({ hasText: entry })
+    const found = this.#page.getByTestId(activityListTestIds.entry).filter({ hasText: entry })
+    // The button comes once the timeline has loaded: keep looking until the entry is there.
+    await expect
+      .poll(async () => {
+        await this.showAllChanges()
+        return found.count()
+      })
+      .toBeGreaterThan(0)
+    return found
   }
 
   /** The notes a change in the timeline replaced, by what it says, shown. */
   async #notesBefore(entry: string): Promise<Locator> {
     const shown = (await this.#entry(entry)).getByTestId(activityListTestIds.notesBefore)
+    await expect(shown).toBeVisible()
     if (!(await shown.evaluate((details) => (details as HTMLDetailsElement).open)))
       await shown.getByText("Notes before this").click()
     return shown
@@ -412,10 +430,12 @@ export class TaskDetailPage extends PageObject {
   /** Every change in the timeline, oldest first, without times: all of them shown. */
   async expectActivity(entries: string[]): Promise<void> {
     const texts = this.#page.getByTestId(activityListTestIds.text)
-    await expect(async () => {
-      await this.showAllChanges()
-      await expect(texts).toHaveText(entries, { timeout: 1000 })
-    }).toPass()
+    await expect
+      .poll(async () => {
+        await this.showAllChanges()
+        return texts.allTextContents()
+      })
+      .toEqual(entries)
   }
 
   /** The changes the timeline shows, oldest first, without times, and what its "Show all changes" says. */

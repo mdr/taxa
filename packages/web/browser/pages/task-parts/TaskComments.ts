@@ -84,6 +84,7 @@ export class TaskComments extends PageObject {
   /** Chooses to write comments as Markdown, or formatted. */
   async writeAsMarkdown(on: boolean): Promise<void> {
     const toggle = this.#page.getByTestId(commentComposerTestIds.markdownMode)
+    await expect(toggle).toBeVisible()
     if ((await toggle.getAttribute("aria-pressed")) !== String(on)) await toggle.click()
     await expect(toggle).toHaveAttribute("aria-pressed", String(on))
   }

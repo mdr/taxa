@@ -283,7 +283,8 @@ export const useShortcuts = (scope: ShortcutScope, shortcuts: readonly Shortcut[
   useLayoutEffect(() => {
     latest.current = shortcuts
   })
-  useEffect(() => service.register(scope, () => latest.current), [service, scope])
+  // Registered as the page commits, not after it paints: a key pressed the moment rows show must act on them.
+  useLayoutEffect(() => service.register(scope, () => latest.current), [service, scope])
 }
 
 const TYPED_IN = new Set(["INPUT", "TEXTAREA", "SELECT"])

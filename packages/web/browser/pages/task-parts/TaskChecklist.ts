@@ -64,6 +64,7 @@ export class TaskChecklist extends PageObject {
   async drag(text: string, onto: string): Promise<void> {
     const grip = this.#item(text).getByTestId(checklistItemRowTestIds.grip)
     await this.#item(text).hover()
+    await this.#item(onto).hover({ trial: true })
     const start = await grip.boundingBox()
     const end = await this.#item(onto).boundingBox()
     if (!start || !end) throw new Error("Can't drag: the item or the place isn't showing.")

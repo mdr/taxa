@@ -190,5 +190,7 @@ test("Matt adds events from Today: at a time, whole days, and ones that might ha
     notes: "Bring the slides",
     when: { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00", end: "20:30" }
   })
-  expect(await taxa.matt.client.events({ from: "2026-01-05", to: "2026-01-11" })).toHaveLength(3)
+  await expect
+    .poll(async () => (await taxa.matt.client.events({ from: "2026-01-05", to: "2026-01-11" })).length)
+    .toBe(3)
 })

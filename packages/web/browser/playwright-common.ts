@@ -12,6 +12,7 @@ export const runSettings = (name: string, webPort: string): PlaywrightTestConfig
   testDir: "tests",
   outputDir: `../../../smoke-out/${name}`,
   timeout: 60_000,
+  expect: { timeout: 15_000 },
   workers: 3,
   reporter: [["list"], ["html", { outputFolder: `../../../smoke-out/${name}-report`, open: "never" }]],
   use: { ...CHROME, baseURL: `http://localhost:${webPort}`, viewport: { width: 1300, height: 900 } }

@@ -26,11 +26,13 @@ export class TodayAttention extends PageObject {
   /** Each task it offers, in order, as `title: reason`. */
   async expectOffered(items: string[]): Promise<void> {
     const offered = async (): Promise<string[]> =>
-      Promise.all(
-        (await this.#page.getByTestId(this.#ids.item).all()).map(
-          async (item) =>
-            `${await item.getByTestId(this.#ids.title).innerText()}: ${await item.getByTestId(this.#ids.reason).innerText()}`
-        )
+      this.#page.getByTestId(this.#ids.item).evaluateAll(
+        (rows, ids) =>
+          rows.map((row) => {
+            const text = (id: string): string => row.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.innerText
+            return `${text(ids.title)}: ${text(ids.reason)}`
+          }),
+        { title: this.#ids.title, reason: this.#ids.reason }
       )
     await expect.poll(offered).toEqual(items)
   }

@@ -17,6 +17,7 @@ export class ListControls extends PageObject {
 
   async #open(button: string, name: string): Promise<Locator> {
     const trigger = this.#page.getByTestId(button)
+    await expect(trigger).toBeVisible()
     if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
     await expect(this.#menu(name)).toBeVisible()
     return this.#menu(name)

@@ -58,11 +58,10 @@ export class BulkSelection extends PageObject {
 
   async expectSelecting(selecting: boolean): Promise<void> {
     await expect(this.#page.getByTestId(bulkBarTestIds.bar)).toHaveCount(selecting ? 1 : 0)
-    await expect(this.#page.getByTestId(taskRowTestIds.select)).toHaveCount(selecting ? await this.#rowCount() : 0)
-  }
-
-  async #rowCount(): Promise<number> {
-    return this.#page.getByTestId(taskRowTestIds.row).count()
+    const selects = this.#page.getByTestId(taskRowTestIds.select)
+    const rows = this.#page.getByTestId(taskRowTestIds.row)
+    // Counted together: a list still changing needs a pair read at one moment.
+    await expect.poll(async () => (await selects.count()) === (selecting ? await rows.count() : 0)).toBe(true)
   }
 
   /** A button on the bar that acts at once: Done, File or Delete. */

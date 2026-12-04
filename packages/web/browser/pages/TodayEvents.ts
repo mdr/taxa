@@ -17,16 +17,21 @@ export class TodayEvents extends PageObject {
   /** What's happening today, in order, each as `when | title | detail`, and whether it's firm or loose. */
   async expectHappening(events: string[]): Promise<void> {
     const shown = async (): Promise<string[]> =>
-      Promise.all(
-        (await this.#page.getByTestId(todayEventsTestIds.event).all()).map(async (event) => {
-          const detail = event.getByTestId(todayEventsTestIds.detail)
-          return [
-            await event.getByTestId(todayEventsTestIds.when).innerText(),
-            await event.getByTestId(todayEventsTestIds.title).innerText(),
-            ...((await detail.count()) > 0 ? [await detail.innerText()] : []),
-            (await event.getAttribute("data-firmness"))!.toLowerCase()
-          ].join(" | ")
-        })
+      this.#page.getByTestId(todayEventsTestIds.event).evaluateAll(
+        (events, ids) =>
+          events.map((event) => {
+            const text = (id: string): string[] => {
+              const found = event.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+              return found ? [found.innerText] : []
+            }
+            return [
+              ...text(ids.when),
+              ...text(ids.title),
+              ...text(ids.detail),
+              (event.getAttribute("data-firmness") ?? "").toLowerCase()
+            ].join(" | ")
+          }),
+        todayEventsTestIds
       )
     await expect.poll(shown).toEqual(events)
   }

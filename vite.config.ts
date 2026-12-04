@@ -68,13 +68,25 @@ const noFunctionExpressionConsts = [
 
 export default defineConfig({
   test: {
-    include: [
-      "packages/*/src/**/*.test.{ts,tsx}",
-      "packages/*/src/**/*.iwbt.ts",
-      "packages/web/browser/pages/*.test.ts",
-      "scripts/**/*.test.ts",
-      "lint/**/*.test.ts",
-      "packages/*/scripts/*.test.ts"
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: [
+            "packages/*/src/**/*.test.{ts,tsx}",
+            "packages/web/browser/pages/*.test.ts",
+            "scripts/**/*.test.ts",
+            "lint/**/*.test.ts",
+            "packages/*/scripts/*.test.ts"
+          ]
+        }
+      },
+      {
+        // Each starts a server and a database: slow when the machine is busy.
+        extends: true,
+        test: { name: "in-process", include: ["packages/*/src/**/*.iwbt.ts"], testTimeout: 20_000, hookTimeout: 20_000 }
+      }
     ]
   },
   lint: {

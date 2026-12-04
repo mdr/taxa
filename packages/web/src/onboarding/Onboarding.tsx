@@ -20,7 +20,7 @@ import {
 } from "./domain-choices.ts"
 
 /** The first screen: choose the domains to start with. */
-export const Onboarding = () => {
+export const Onboarding = ({ onFinished }: { onFinished: () => void }) => {
   const queryClient = useQueryClient()
   const [choices, setChoices] = useState<DomainChoice[]>([...STARTING_CHOICES])
   const [attempted, setAttempted] = useState(false)
@@ -40,7 +40,7 @@ export const Onboarding = () => {
       appAnalytics.track(ANALYTICS_CODES.onboarding.finished, "finished choosing domains", {
         domainCount: choices.filter(({ chosen }) => chosen).length
       })
-      return queryClient.invalidateQueries({ queryKey: queryKeys.domains })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.domains }).then(onFinished)
     }
   })
   const submit = (event: SubmitEvent) => {

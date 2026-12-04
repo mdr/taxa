@@ -27,17 +27,20 @@ export class OnboardingPage extends PageObject {
   async expectChoices(choices: string[]): Promise<void> {
     const rows = this.#page.getByTestId(onboardingTestIds.choice)
     await expect(rows).toHaveCount(choices.length)
-    const shown = await rows.evaluateAll(
-      (elements, ids) =>
-        elements.map((row) => {
-          const value = (id: string): string =>
-            row.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)?.value ?? ""
-          const chosen = row.querySelector<HTMLInputElement>(`[data-testid="${ids.chosen}"]`)?.checked
-          return `${chosen ? "✓" : "·"} ${value(ids.prefix)} ${value(ids.name)}`
-        }),
-      onboardingTestIds
-    )
-    expect(shown).toEqual(choices)
+    await expect
+      .poll(() =>
+        rows.evaluateAll(
+          (elements, ids) =>
+            elements.map((row) => {
+              const value = (id: string): string =>
+                row.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)?.value ?? ""
+              const chosen = row.querySelector<HTMLInputElement>(`[data-testid="${ids.chosen}"]`)?.checked
+              return `${chosen ? "✓" : "·"} ${value(ids.prefix)} ${value(ids.name)}`
+            }),
+          onboardingTestIds
+        )
+      )
+      .toEqual(choices)
   }
 
   async toggle(name: string): Promise<void> {

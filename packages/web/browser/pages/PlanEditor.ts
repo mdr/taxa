@@ -126,6 +126,7 @@ export class PlanEditor extends PageObject {
 
   /** Drags a suggestion into the gutter between the columns, level with a planned task's lower half: it's on the plan's side, and goes after that task. */
   async dragInToGutterAfter(title: string, level: string): Promise<void> {
+    await expect(this.#byId(planEditorTestIds.planColumn)).toBeVisible()
     const plan = await this.#byId(planEditorTestIds.planColumn).boundingBox()
     if (!plan) throw new Error("The plan isn't showing.")
     await this.#hold(this.#suggestion(title), this.#planned(level), (box) => ({

@@ -146,6 +146,7 @@ const Layout = () => {
   const undoNotice = useUndoNotice()
   useShortcuts(ShortcutScope.APP, appShortcuts(location, navigate, shortcuts, history))
   const [listsOpen, setListsOpen] = useState(false)
+  const [onboarding, setOnboarding] = useState(false)
   const closeLists = useCallback(() => setListsOpen(false), [])
   useEffect(closeLists, [location, closeLists])
   useEffect(() => {
@@ -157,10 +158,12 @@ const Layout = () => {
     return () => window.removeEventListener("keydown", close)
   }, [listsOpen, closeLists])
   if (isSignedOut(domains.error)) return <SignInPage />
-  if (domains.data?.length === 0) {
+  // Once started, onboarding stays until it finishes: a refetch that finds the first domain made mustn't end it early.
+  if (domains.data?.length === 0 && !onboarding) setOnboarding(true)
+  if (onboarding) {
     return (
       <main className={styles.onboarding}>
-        <Onboarding />
+        <Onboarding onFinished={() => setOnboarding(false)} />
       </main>
     )
   }

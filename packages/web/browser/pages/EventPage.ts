@@ -61,7 +61,11 @@ export class EventPage extends PageObject {
 
   /** Opens when it is and fills it in, without saving. */
   async fillWhen(when: MovedWhen): Promise<void> {
-    if ((await this.#id(whenFieldsTestIds.kind).count()) === 0) await this.#id(whenPropertyTestIds.when).click()
+    const kind = this.#id(whenFieldsTestIds.kind)
+    const chip = this.#id(whenPropertyTestIds.when)
+    // Either the page has loaded closed, or it is open: wait for one before deciding.
+    await expect(kind.or(chip).first()).toBeVisible()
+    if ((await kind.count()) === 0) await chip.click()
     await this.#id(whenFieldsTestIds.kind)
       .filter({ hasText: when.at === undefined ? "Whole days" : "At a time" })
       .click()

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test"
+import { expectHolds } from "./holds.ts"
 import { PageObject } from "./steps.ts"
 import { taskRowTestIds } from "../../src/tasks/list/row/TaskRowTestIds.ts"
 
@@ -98,7 +99,7 @@ export class LiveChanges extends PageObject {
       )
     expect(kept.length).toBeGreaterThan(0)
     expect(kept.every(Boolean)).toBe(true)
-    expect(await this.#movements()).toBe(0)
+    await expectHolds(() => this.#movements(), 0)
   }
 
   /** Counts what's moved from now on, as items glide, fade in and fade out. */
@@ -121,7 +122,7 @@ export class LiveChanges extends PageObject {
   }
 
   async expectNothingMoved(): Promise<void> {
-    expect(await this.#movements()).toBe(0)
+    await expectHolds(() => this.#movements(), 0)
   }
 
   /** Whatever's moving has stopped. */
@@ -141,6 +142,7 @@ export class LiveChanges extends PageObject {
 
   /** Where a task's row is on the screen, from the top. */
   async rowTop(title: string): Promise<number> {
+    await expect(this.#row(title)).toBeVisible()
     const box = await this.#row(title).boundingBox()
     if (!box) throw new Error(`no row for ${title}`)
     return box.y

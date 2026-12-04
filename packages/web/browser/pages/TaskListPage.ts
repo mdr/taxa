@@ -182,59 +182,86 @@ export class TaskListPage extends PageObject {
   /** On a desktop, the ref, the checklist and the when are level with the title's first line, and the title takes no more than two. */
   async expectBesideTitle(title: string): Promise<void> {
     const row = this.#row(title)
-    const top = async (id: string): Promise<number> => {
-      const found = await row.getByTestId(id).first().boundingBox()
-      expect(found, id).toBeTruthy()
-      return found?.y ?? 0
-    }
-    const name = await top(taskRowTestIds.title)
+    const top = async (id: string): Promise<number> => (await row.getByTestId(id).first().boundingBox())?.y ?? NaN
+    await expect(row.getByTestId(taskRowTestIds.title).first()).toBeVisible()
     for (const id of [taskRowTestIds.ref, taskRowTestIds.checklist]) {
-      expect(Math.abs((await top(id)) - name), `${id} level with the title`).toBeLessThan(8)
+      await expect(row.getByTestId(id).first()).toBeVisible()
+      await expect
+        .poll(async () => Math.abs((await top(id)) - (await top(taskRowTestIds.title))), {
+          message: `${id} level with the title`
+        })
+        .toBeLessThan(8)
     }
-    const lines = await row.getByTestId(taskRowTestIds.title).evaluate((element) => {
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
-    })
-    expect(lines, "lines of title").toBeLessThanOrEqual(2)
+    await expect
+      .poll(
+        () =>
+          row.getByTestId(taskRowTestIds.title).evaluate((element) => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+          }),
+        { message: "lines of title" }
+      )
+      .toBeLessThanOrEqual(2)
   }
 
   /** On a desktop, each kind of thing sits in its own column: these rows' refs, checklists and whens line up. */
   async expectColumns(titles: string[]): Promise<void> {
     for (const id of [taskRowTestIds.ref, taskRowTestIds.title, taskRowTestIds.checklist, taskRowTestIds.when]) {
-      const lefts: number[] = []
-      for (const title of titles) {
-        const part = this.#row(title).getByTestId(id).first()
-        if ((await part.count()) > 0) lefts.push(Math.round((await part.boundingBox())?.x ?? 0))
-      }
-      expect(new Set(lefts).size, `${id} in one column`).toBe(1)
+      await expect
+        .poll(
+          async () => {
+            const lefts: number[] = []
+            for (const title of titles) {
+              const part = this.#row(title).getByTestId(id).first()
+              if ((await part.count()) > 0) lefts.push(Math.round((await part.boundingBox())?.x ?? 0))
+            }
+            return new Set(lefts).size
+          },
+          { message: `${id} in one column` }
+        )
+        .toBe(1)
     }
   }
 
   /** The list is no wider than the page's cap, however wide the window. */
   async expectCappedWidth(maxWidth: number): Promise<void> {
-    const box = await this.#page.getByTestId(taskListPageTestIds.tasks).boundingBox()
-    expect(box?.width ?? 0).toBeLessThanOrEqual(maxWidth)
+    const tasks = this.#page.getByTestId(taskListPageTestIds.tasks)
+    await expect(tasks).toBeVisible()
+    await expect.poll(async () => (await tasks.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(maxWidth)
   }
 
   /** On a phone, the ref sits in the line under the title, with its other details, not in a column. */
   async expectRefUnderTitle(title: string): Promise<void> {
     const row = this.#row(title)
-    const [name, ref] = await Promise.all([
-      row.getByTestId(taskRowTestIds.title).boundingBox(),
-      row.getByTestId(taskRowTestIds.refInline).boundingBox()
-    ])
-    expect(name && ref && ref.y >= name.y + name.height - 1, "ref under the title").toBe(true)
     await expect(row.getByTestId(taskRowTestIds.ref)).toBeHidden()
+    await expect
+      .poll(
+        async () => {
+          const [name, ref] = await Promise.all([
+            row.getByTestId(taskRowTestIds.title).boundingBox(),
+            row.getByTestId(taskRowTestIds.refInline).boundingBox()
+          ])
+          return name && ref ? ref.y >= name.y + name.height - 1 : false
+        },
+        { message: "ref under the title" }
+      )
+      .toBe(true)
   }
 
   /** The tick circle, and the row's menu, are at least 44px square for a finger. */
   async expectTouchTargets(title: string): Promise<void> {
     const row = this.#row(title)
     for (const id of [taskRowTestIds.done, taskRowTestIds.title]) {
-      const box = await row.getByTestId(id).boundingBox()
-      expect(box?.height ?? 0, `${id} height`).toBeGreaterThanOrEqual(44)
-      if (id === taskRowTestIds.done) expect(box?.width ?? 0, `${id} width`).toBeGreaterThanOrEqual(44)
+      const target = row.getByTestId(id)
+      await expect(target).toBeVisible()
+      await expect
+        .poll(async () => (await target.boundingBox())?.height ?? 0, { message: `${id} height` })
+        .toBeGreaterThanOrEqual(44)
+      if (id === taskRowTestIds.done)
+        await expect
+          .poll(async () => (await target.boundingBox())?.width ?? 0, { message: `${id} width` })
+          .toBeGreaterThanOrEqual(44)
     }
   }
 

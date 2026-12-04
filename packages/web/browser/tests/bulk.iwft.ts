@@ -39,6 +39,8 @@ test("selecting by keyboard: Space chooses, ⌘A all, Esc stops; done and moved 
   await addFour(taxa)
   const home = await (await (await taxa.openTab("Matt")).openInbox()).sidebar.openDomain("Home")
 
+  // Keys act on the rows shown: wait for them.
+  await home.expectTasks(["H-1 Fix the tap", "H-2 Paint the fence", "H-3 Clear the gutters", "H-4 Mow the lawn"])
   await home.keyboard.press("j")
   await home.keyboard.press("Space")
   await home.bulk.expectChosen(["Fix the tap"])

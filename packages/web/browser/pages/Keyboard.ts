@@ -13,6 +13,7 @@ import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { notesEditorTestIds } from "../../src/notes/NotesEditorTestIds.ts"
 import { titleFieldTestIds } from "../../src/tasks/detail/TitleFieldTestIds.ts"
 import { rowTitleFieldTestIds } from "../../src/tasks/list/row/RowTitleFieldTestIds.ts"
+import { taskRowTestIds } from "../../src/tasks/list/row/TaskRowTestIds.ts"
 import { sidebarTestIds } from "../../src/app/SidebarTestIds.ts"
 import { quickCaptureTestIds } from "../../src/tasks/list/QuickCaptureTestIds.ts"
 import { tagPickerTestIds } from "../../src/tags/TagPickerTestIds.ts"
@@ -29,6 +30,8 @@ export class Keyboard extends PageObject {
   /** Presses each key of a sequence in turn, once the app is showing: unlike a click, a key press doesn't wait for that. */
   async press(keys: string): Promise<void> {
     await expect(this.#page.getByTestId(sidebarTestIds.inbox)).toBeVisible()
+    // j and k move through the rows shown: with none yet, they would do nothing.
+    if (/^[jk]\b/.test(keys)) await expect(this.#page.getByTestId(taskRowTestIds.row).first()).toBeVisible()
     for (const key of keys.split(" ")) await this.#page.keyboard.press(key.replace("mod+", "ControlOrMeta+"))
   }
 
@@ -107,8 +110,12 @@ export class Keyboard extends PageObject {
   async chooseInOpenPicker(value: string): Promise<void> {
     const focused = this.#page.locator(`[data-testid="${optionListTestIds.option}"]:focus`)
     await expect(focused).toHaveCount(1)
-    for (let step = 0; step < 10 && (await focused.getAttribute("data-value")) !== value; step++) {
+    for (let step = 0; step < 10; step++) {
+      const at = await focused.getAttribute("data-value")
+      if (at === value) break
       await this.#page.keyboard.press("ArrowDown")
+      // Focus moves on after the key: wait for it before reading again, or the next press overshoots.
+      await expect(focused).not.toHaveAttribute("data-value", at ?? "")
     }
     await expect(focused).toHaveAttribute("data-value", value)
     await this.#page.keyboard.press("Enter")
