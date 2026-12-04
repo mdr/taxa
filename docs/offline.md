@@ -371,8 +371,9 @@ bookkeeping, set when a change changes its text, as a task's
    over `applyOp`; CLI commands.
 4. **Web:** pages, reading through `useList` and `useRecord`, and changing
    through `store.change`. No store, sync, outbox or conflict code.
-5. **Tests:** `describeKind(kind, fixtures)` (section 12), plus tests of
-   its own rules.
+5. **Tests:** unit tests of its own rules, and a few specs through its
+   doors to show it's wired to the core (section 12). The core's own
+   specs don't run again for it.
 6. If it should be undoable or have a timeline: `history: true`, and its
    `ActivityType` values, which raises the minimum client (section 11).
 
@@ -1386,47 +1387,27 @@ the notes merge, and renaming a tag in one transaction.
 
 ## 14. Testing
 
-### The kind test kit
+### Testing kinds
 
-`describeKind(kind, fixtures)` generates the same specs for every kind
-from its declaration. A kind supplies only fixtures: how to make one, and
-an example request for each operation.
+The core is shared, so it's tested once, thoroughly; each kind is tested
+only for what's its own. Running the same core specs again for every kind
+would test the same code over and over, with a server and a database for
+each, and catch nothing more.
 
-| Generated           | Level         | Checks                                                                                                                                                                                                                                                                                    |
-| ------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Round trip          | IWBT          | Made on one device, it reaches another by the feed, equal                                                                                                                                                                                                                                 |
-| Scope               | IWBT          | Someone outside its scope never receives it; on leaving their scope it's `GONE`; its children follow                                                                                                                                                                                      |
-| Idempotency         | IWBT          | Each operation sent twice, and twice at once, changes things once                                                                                                                                                                                                                         |
-| Replay              | Unit          | `apply` on a record that already includes the change changes nothing                                                                                                                                                                                                                      |
-| Prediction          | IWBT          | What `apply` shows offline equals the server's answer, for operations with no effects                                                                                                                                                                                                     |
-| Merge, per field    | IWBT          | From the field's rule: two devices change different fields, and both hold with nothing said; the same field, and the later wins with a timeline line and Put back; for a `SET`, both elements; for a `LIST`, both moves; for `TEXT`, separate blocks merge and overlapping ones fall back |
-| Delete against edit | IWBT          | Both orders                                                                                                                                                                                                                                                                               |
-| Undo and redo       | IWBT          | Each operation: undone while queued (cancelled), after sending, and refused when changed since; redo restores                                                                                                                                                                             |
-| Parking             | IWBT          | A refused create parks what needs it                                                                                                                                                                                                                                                      |
-| Lists               | Unit and IWBT | Each list gives the same answer from the shared function and from the API                                                                                                                                                                                                                 |
-| Tolerance           | Unit          | An unknown field survives storage; an unknown enum value hides the record, not the page                                                                                                                                                                                                   |
-| Operation fixtures  | Unit          | Every request shape ever queued still applies, or migrates                                                                                                                                                                                                                                |
+| Layer                 | Level | Checks                                                                                                                                                                                                                                             |
+| --------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The core              | IWBT  | Once, against tasks: idempotency (twice, twice at once, an id reused, a refused operation retried); `If-Match`; replaced values; undo and redo, and their refusal; scope. An ordinary change, a delete, and a change with effects on other records |
+| Each kind's rules     | Unit  | Its operations' `apply`, its fields' merge rules, undo of its changes (`reverted`), with no server or database                                                                                                                                     |
+| Each kind's wiring    | IWBT  | A few specs through its doors: make, change, undo, and someone who can't see it                                                                                                                                                                    |
+| Sync, when it's built | IWBT  | The feed, merging and parking, again once against one kind, with each field rule (`VALUE`, `SET`, `LIST`, `TEXT`) tried where a kind has it                                                                                                        |
 
-The devices are store services over `memoryStorage`, against the
-in-process server, on the fake clock, as `task-changes-service.iwbt.ts`
-tests today's service. "Offline" is a `fetch` that throws.
-
-_As built (slice 1):_ `describeKind(serverKind, fixtures)` in
-`packages/server/src/test-support/kind-kit/`, used by
-`iwbt/task-kind.iwbt.ts`. There are no devices yet, so it asks the core
-directly, in the in-process server, and needs no route per kind. Generated
-so far: idempotency (each operation twice, twice at once, an id reused for
-another operation, a refused operation tried again); `If-Match` on each
-operation; a replaced value recorded, and when it isn't; undo and redo of
-each operation, and its refusal; scope (someone outside, and a narrowed
-record). The rest of the table waits for the feed and the store service.
-
-_As built (slice 2):_ events and comments run it too
-(`iwbt/event-kind.iwbt.ts`, `iwbt/comment-kind.iwbt.ts`). A comment is its
-author's to change, so its specs are played by an agent, who makes the
-comment, and its person, who changes it after. `clash.elsewhere` is optional:
-a comment has no second field. Comments have no narrowed scope to try: a
-task in an Inbox is covered in `iwbt/timeline.iwbt.ts`.
+_As built:_ `describeKind(serverKind, fixtures)` in
+`packages/server/src/test-support/kind-kit/` runs the core's specs, from
+`iwbt/core.iwbt.ts`, against tasks. A kind's own unit tests sit beside it
+(`task-state.test.ts`, `event-kind.test.ts`, `comment-kind.test.ts`), and
+its wiring is in `iwbt/*-doors.iwbt.ts`. Slices 1 and 2 first ran the core's
+specs for every kind and every operation: about 150 specs, each with its
+own server and database, which was more than CI's runners could hold.
 
 ### The rest
 
@@ -1519,7 +1500,7 @@ Each ships alone. S is days, M a week or two, L several weeks.
   endpoints as doors. One kind at a time: tasks, then comments, events,
   day plans. Each is a refactor the existing IWBT specs guard.
 - The gaps in section 13.
-- The test kit, growing with each kind moved.
+- The core's specs, run once; and each kind's own unit tests as it moves.
 - `X-Taxa-Client`, the web build's id, the minimum and 426. Unreachable
   told from signed out.
 

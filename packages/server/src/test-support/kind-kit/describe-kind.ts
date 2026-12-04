@@ -18,9 +18,14 @@ const turnedRound = (changes: Record<string, FieldChange>): Record<string, Field
   )
 
 /**
- * The specs every synced kind must pass, generated from its declaration: a
- * kind supplies only how to make one and an example of each operation. They
- * ask the core directly, so they hold whichever door a request comes through.
+ * The generic core's specs: retries, versions, replaced values, undo and
+ * scope. They test the core, which every kind shares, so they run against
+ * one kind, with one ordinary change and, where the kind has one, a change
+ * with effects on other records, which take a path of their own. What
+ * differs between kinds (each operation's rules) is unit tested with the
+ * kind; that each kind is wired to the core is shown by its doors' specs.
+ * They ask the core directly, so they hold whichever door a request comes
+ * through.
  */
 export const describeKind = <State extends object, Shown extends Kept<Id>, Id extends EntityId>(
   serverKind: ServerKind<State, Shown, Id>,
@@ -28,26 +33,22 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
 ): void => {
   const { kind } = serverKind
   const { clash } = fixtures
+  const anyCase = fixtures.change
+  /** The changes that take different paths through the core: an ordinary one, deleting, and one with effects. */
   const cases: OperationCase<Shown>[] = [
-    ...fixtures.operations,
+    anyCase,
     { type: CoreOp.DELETE, request: () => ({}) },
-    { type: CoreOp.RESTORE, request: () => ({}) }
+    ...(fixtures.withEffects ? [fixtures.withEffects] : [])
   ]
   const named = ({ type, name }: OperationCase<Shown>): string => (name ? `${type} (${name})` : type)
-  const [anyCase] = cases
   const clashCase = (request: unknown): OperationCase<Shown> => ({ type: clash.type, request: () => request })
   /** What a clash is filed under: the field, or the group it changes with. */
   const clashField = kind.fields[clash.field as keyof State & string].group ?? clash.field
 
-  describe(`${kind.noun}s, as a synced kind`, () => {
+  describe(`the generic core, against ${kind.noun}s`, () => {
     const it = useInProcessServer()
     const benchOn = async (server: InProcessServer): Promise<KindBench<State, Shown, Id>> =>
       new KindBench(server, serverKind, fixtures, await fixtures.world(server))
-
-    it("has an example of every operation", () => {
-      const changing = Object.entries(kind.operations).flatMap(([type, { creates }]) => (creates ? [] : [type]))
-      expect([...new Set(fixtures.operations.map(({ type }) => type))].sort()).toEqual(changing.sort())
-    })
 
     describe("asked twice with the same id, changes things once", () => {
       it("making one", async ({ server }) => {
@@ -75,7 +76,7 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
       it("an undo", async ({ server }) => {
         const bench = await benchOn(server)
         const { member } = bench.world
-        const changed = (await bench.try(member, anyCase!, await bench.madeFor(anyCase!))).record
+        const changed = (await bench.try(member, anyCase, await bench.madeFor(anyCase))).record
         const first = await bench.undo(member, changed, { id: "undone-once" })
         expect(await bench.undo(member, changed, { id: "undone-once" })).toEqual(first)
         expect((await bench.now(changed)).version).toBe(changed.version + 1)
@@ -84,10 +85,10 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
       it("even when both arrive at once", async ({ server }) => {
         const bench = await benchOn(server)
         const { member } = bench.world
-        const record = await bench.madeFor(anyCase!)
+        const record = await bench.madeFor(anyCase)
         const [one, other] = await Promise.all([
-          bench.try(member, anyCase!, record, { id: "at-once" }),
-          bench.try(member, anyCase!, record, { id: "at-once" })
+          bench.try(member, anyCase, record, { id: "at-once" }),
+          bench.try(member, anyCase, record, { id: "at-once" })
         ])
         expect(other).toEqual(one)
         expect((await bench.now(record)).version).toBe(record.version + 1)
@@ -96,41 +97,38 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
       it("and refuses the id for a different operation", async ({ server }) => {
         const bench = await benchOn(server)
         const { member } = bench.world
-        const record = await bench.madeFor(anyCase!)
-        await bench.try(member, anyCase!, record, { id: "mine" })
+        const record = await bench.madeFor(anyCase)
+        await bench.try(member, anyCase, record, { id: "mine" })
         await expectRefused(bench.undo(member, record, { id: "mine" }), ProblemType.INVALID_REQUEST)
       })
 
       it("and a refused operation leaves its id free to try again", async ({ server }) => {
         const bench = await benchOn(server)
         const { member } = bench.world
-        const record = await bench.madeFor(anyCase!)
+        const record = await bench.madeFor(anyCase)
         const stale = { id: "retried", ifMatch: record.version + 1 }
-        await expectRefused(bench.try(member, anyCase!, record, stale), ProblemType.VERSION_CONFLICT)
-        expect((await bench.try(member, anyCase!, record, { id: "retried" })).changed).toBe(true)
+        await expectRefused(bench.try(member, anyCase, record, stale), ProblemType.VERSION_CONFLICT)
+        expect((await bench.try(member, anyCase, record, { id: "retried" })).changed).toBe(true)
       })
     })
 
     describe("with a version to match", () => {
-      it.for(cases.map((each) => [named(each), each] as const))(
-        "%s is refused unless the record is at it",
-        async ([, each], { server }) => {
-          const bench = await benchOn(server)
-          const { member } = bench.world
-          const record = await bench.madeFor(each)
-          const stale = bench.try(member, each, record, { ifMatch: record.version + 1 })
-          const problem = await expectRefused(stale, ProblemType.VERSION_CONFLICT)
-          expect(problem.current).toMatchObject({ id: record.id, version: record.version })
-          expect((await bench.now(record)).version).toBe(record.version)
-          const matched = await bench.try(member, each, record, { ifMatch: record.version })
-          expect(matched.record.version).toBe(record.version + 1)
-        }
-      )
+      it("a change is refused unless the record is at it", async ({ server }) => {
+        const bench = await benchOn(server)
+        const { member } = bench.world
+        const record = await bench.madeFor(anyCase)
+        const stale = bench.try(member, anyCase, record, { ifMatch: record.version + 1 })
+        const problem = await expectRefused(stale, ProblemType.VERSION_CONFLICT)
+        expect(problem.current).toMatchObject({ id: record.id, version: record.version })
+        expect((await bench.now(record)).version).toBe(record.version)
+        const matched = await bench.try(member, anyCase, record, { ifMatch: record.version })
+        expect(matched.record.version).toBe(record.version + 1)
+      })
 
       it("an undo is refused unless the record is at it", async ({ server }) => {
         const bench = await benchOn(server)
         const { member } = bench.world
-        const changed = (await bench.try(member, anyCase!, await bench.madeFor(anyCase!))).record
+        const changed = (await bench.try(member, anyCase, await bench.madeFor(anyCase))).record
         const stale = bench.undo(member, changed, { ifMatch: changed.version - 1 })
         await expectRefused(stale, ProblemType.VERSION_CONFLICT)
         expect((await bench.undo(member, changed, { ifMatch: changed.version })).changed).toBe(true)
@@ -242,7 +240,7 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
       })
 
       it.for(
-        [...cases, { type: CoreOp.UNDO, request: () => ({ version: 1 }) }].map((each) => [named(each), each] as const)
+        [anyCase, { type: CoreOp.UNDO, request: () => ({ version: 1 }) }].map((each) => [named(each), each] as const)
       )("%s is beyond someone outside it", async ([, each], { server }) => {
         const bench = await benchOn(server)
         const { member, colleague, outsider } = bench.world

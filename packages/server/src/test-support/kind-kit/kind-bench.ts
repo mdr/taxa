@@ -44,8 +44,10 @@ export interface KindFixtures<Shown> {
   create: { type: string; request: unknown }
   /** A request to make one, changed to make one only its maker sees, if the kind's scope narrows. */
   narrowed?: (request: unknown) => unknown
-  /** At least one example of each operation on a record that exists. */
-  operations: OperationCase<Shown>[]
+  /** An ordinary change to a record that exists. */
+  change: OperationCase<Shown>
+  /** A change with effects on other records, which the core runs as nested operations, if the kind has one. */
+  withEffects?: OperationCase<Shown>
   /** Two requests that set one field to different values, and one that leaves that field alone, if the kind has another to change. */
   clash: { type: string; field: string; ours: unknown; theirs: unknown; elsewhere?: unknown }
 }
