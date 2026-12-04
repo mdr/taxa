@@ -1,6 +1,6 @@
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import type { ListTasksQuery } from "@taxa/shared/tasks/task-requests"
-import { When } from "@taxa/shared/tasks/when"
+import { DEFAULT_WHENS, When } from "@taxa/shared/tasks/when"
 
 export enum ListType {
   INBOX = "INBOX",
@@ -93,3 +93,20 @@ export const capturesWhen = (list: TaskList): CaptureWhen | undefined => {
 
 /** Whether tasks live in the list, so it can take new ones and show those finished: not so for a view across lists. */
 export const isHome = (list: TaskList): boolean => list.type === ListType.INBOX || list.type === ListType.DOMAIN
+
+/** The Whens a list can have tasks for, to filter by: none for a list made of one, those it doesn't fetch left out. */
+export const filterableWhens = (list: TaskList): readonly When[] => {
+  switch (list.type) {
+    case ListType.TODAY:
+    case ListType.SOON:
+    case ListType.SOMEDAY:
+      return []
+    case ListType.DOMAIN:
+    case ListType.TAG:
+      return Object.values(When)
+    case ListType.INBOX:
+    case ListType.IN_PROGRESS:
+    case ListType.DEADLINES:
+      return DEFAULT_WHENS
+  }
+}

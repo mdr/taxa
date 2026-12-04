@@ -1,7 +1,7 @@
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { describe, expect, it } from "vite-plus/test"
 import { When } from "@taxa/shared/tasks/when"
-import { capturesWhen, isHome, listQuery, ListType } from "./task-list.ts"
+import { capturesWhen, filterableWhens, isHome, listQuery, ListType } from "./task-list.ts"
 
 describe("task lists", () => {
   it("ask for the Inbox, a domain's tasks, or everything in progress", () => {
@@ -38,5 +38,13 @@ describe("task lists", () => {
     expect(capturesWhen({ type: ListType.SOMEDAY })).toBe(When.SOMEDAY)
     expect(capturesWhen({ type: ListType.IN_PROGRESS })).toBeUndefined()
     expect(capturesWhen({ type: ListType.INBOX })).toBeUndefined()
+  })
+})
+
+describe("filterableWhens", () => {
+  it("offers someday only where the list fetches it, and nothing on a list made of one When", () => {
+    expect(filterableWhens({ type: ListType.DOMAIN, prefix: "H" })).toContain(When.SOMEDAY)
+    expect(filterableWhens({ type: ListType.INBOX })).not.toContain(When.SOMEDAY)
+    expect(filterableWhens({ type: ListType.SOON })).toEqual([])
   })
 })

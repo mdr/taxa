@@ -12,7 +12,8 @@ import { FollowOnDialog } from "./dialogs/FollowOnDialog.ts"
 import { quickCaptureTestIds } from "../../src/tasks/list/QuickCaptureTestIds.ts"
 import { taskListPageTestIds } from "../../src/tasks/list/TaskListPageTestIds.ts"
 import { deadlinesComingUpTestIds } from "../../src/deadlines/DeadlinesComingUpTestIds.ts"
-import { deadlineGroupsTestIds } from "../../src/deadlines/DeadlineGroupsTestIds.ts"
+import { groupedTasksTestIds } from "../../src/tasks/list/view/GroupedTasksTestIds.ts"
+import { ListControls } from "./task-parts/ListControls.ts"
 import { taskRowTestIds } from "../../src/tasks/list/row/TaskRowTestIds.ts"
 import { UndoNotice } from "./UndoNotice.ts"
 import { BulkSelection } from "./BulkSelection.ts"
@@ -30,6 +31,8 @@ export class TaskListPage extends PageObject {
   readonly undoNotice: UndoNotice
   /** Choosing tasks to change together. */
   readonly bulk: BulkSelection
+  /** The Filter and View buttons, the chips and the tag bar. */
+  readonly controls: ListControls
   /** On Today: what might want planning for it. */
   readonly attention: TodayAttention
   /** On Today: deadlines overdue or due within the week. */
@@ -47,6 +50,7 @@ export class TaskListPage extends PageObject {
     this.keyboard = new Keyboard(page)
     this.undoNotice = new UndoNotice(page)
     this.bulk = new BulkSelection(page)
+    this.controls = new ListControls(page)
   }
 
   #row(title: string): Locator {
@@ -122,15 +126,15 @@ export class TaskListPage extends PageObject {
     await expect(this.#page.getByTestId(taskListPageTestIds.tasks).getByTestId(taskRowTestIds.row)).toHaveCount(count)
   }
 
-  /** The Deadlines list: each group's name, with its tasks as `ref title`. */
-  async expectDeadlines(groups: [string, string[]][]): Promise<void> {
-    const shown = this.#page.getByTestId(deadlineGroupsTestIds.group)
+  /** A list shown in groups, as Deadlines is: each group's name, with its tasks as `ref title`. */
+  async expectGroups(groups: [string, string[]][]): Promise<void> {
+    const shown = this.#page.getByTestId(groupedTasksTestIds.group)
     await expect
       .poll(() => shown.evaluateAll((elements) => elements.map((group) => group.dataset["group"])))
       .toEqual(groups.map(([name]) => name))
     for (const [name, tasks] of groups)
       await this.#expectRows(
-        this.#page.locator(`[data-testid="${deadlineGroupsTestIds.group}"][data-group="${name}"]`),
+        this.#page.locator(`[data-testid="${groupedTasksTestIds.group}"][data-group="${name}"]`),
         tasks
       )
   }

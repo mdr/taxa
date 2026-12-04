@@ -1,7 +1,7 @@
-import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import type { Task } from "@taxa/shared/tasks/task"
 import type { TaskId } from "@taxa/shared/ids"
-import { ChevronDown, ChevronRight, Search } from "lucide-react"
-import { useEffect, useRef, useState, type Ref } from "react"
+import { Search } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import { useRemoteChanges } from "../../live/use-remote-changes.ts"
 import { useListMotion } from "../../live/list-motion.ts"
 import styles from "./TaskListPage.module.css"
@@ -10,8 +10,6 @@ import { QuickCapture } from "./QuickCapture.tsx"
 import { TaskRow } from "./row/TaskRow.tsx"
 import { filedRequest } from "../filing/filing.ts"
 import { UndoToast } from "./UndoToast.tsx"
-import { withTicked } from "./with-ticked.ts"
-import { listSearch } from "./list-search.ts"
 import { ElsewhereMatches } from "./ElsewhereMatches.tsx"
 import { ListSessionContext, ListSessionService } from "./list-session-service.ts"
 import { listShortcuts } from "./list-shortcuts.ts"
@@ -32,11 +30,15 @@ import { ShortcutScope, useShortcuts } from "../../shortcuts/shortcut-service.ts
 import { problemMessage } from "../../api/problem-message.ts"
 import { useToday } from "../../dates/use-today.ts"
 import { useDomains } from "../../domains/domain-queries.ts"
-import { useTasks } from "../task-queries.ts"
 import { EmptyList, ListIcon, listHeading, listWhen } from "./ListLooks.tsx"
-import { capturesWhen, isHome, listQuery, ListType, type TaskList } from "./task-list.ts"
+import { capturesWhen, isHome, ListType, type TaskList } from "./task-list.ts"
 import { openedMemoryFor } from "./opened-memory.ts"
-import { DeadlineGroups } from "../../deadlines/DeadlineGroups.tsx"
+import { GroupedTasks } from "./view/GroupedTasks.tsx"
+import { FilteredOut, ListBar, ListMenus } from "./view/ListControls.tsx"
+import { FinishedTasks } from "./FinishedTasks.tsx"
+import { useViewedTasks } from "./view/use-viewed-tasks.ts"
+import { type TaskGroup } from "./view/list-group.ts"
+import { NO_FILTER } from "./view/list-view.ts"
 import type { Domain } from "@taxa/shared/domains/domain"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { DeadlinesComingUp } from "../../deadlines/DeadlinesComingUp.tsx"
@@ -81,7 +83,7 @@ const ShownTasks = ({
   search,
   tasks,
   fresh,
-  grouped,
+  groups,
   today,
   domains,
   onFile,
@@ -94,7 +96,8 @@ const ShownTasks = ({
   tasks: readonly Task[] | undefined
   /** Fetched since the list was opened: before, they may be what was kept from an earlier visit, out of date. */
   fresh: boolean
-  grouped: boolean
+  /** Under headings, if so. */
+  groups: readonly TaskGroup[] | undefined
   today: IsoDate
   domains: readonly Domain[]
   onFile: ((task: Task) => void) | undefined
@@ -103,11 +106,20 @@ const ShownTasks = ({
   const listed = useRef<HTMLUListElement>(null)
   useListMotion(
     () => listed.current ?? undefined,
-    useRemoteChanges(`${JSON.stringify(list)} ${search}`, grouped || !fresh ? undefined : tasks)
+    useRemoteChanges(`${JSON.stringify(list)} ${search}`, groups || !fresh ? undefined : tasks)
   )
-  return grouped ? (
+  return groups ? (
     <div data-testid={taskListPageTestIds.tasks}>
-      <DeadlineGroups tasks={tasks ?? []} today={today} domains={domains} onDelete={onDelete} />
+      <GroupedTasks
+        groups={groups}
+        today={today}
+        domains={domains}
+        listedBy={listWhen(list)}
+        listedTag={list.type === ListType.TAG ? list.name : undefined}
+        countdown={list.type === ListType.DEADLINES}
+        onFile={onFile}
+        onDelete={onDelete}
+      />
     </div>
   ) : (
     <ul ref={listed} className={styles.tasks} data-testid={taskListPageTestIds.tasks}>
@@ -126,6 +138,60 @@ const ShownTasks = ({
     </ul>
   )
 }
+
+/** What the list shows in place of its tasks when there's a problem, nothing found, or nothing to show; its tasks, as children, otherwise. */
+const ListContent = ({
+  list,
+  error,
+  noMatches,
+  filteredOut,
+  onClearFilters,
+  empty,
+  children
+}: {
+  list: TaskList
+  error: string | undefined
+  noMatches: string | undefined
+  /** The filter is what leaves it empty. */
+  filteredOut: boolean
+  onClearFilters: () => void
+  empty: boolean
+  children: ReactNode
+}) => {
+  if (error !== undefined)
+    return (
+      <p className={styles.problem} role="alert" data-testid={taskListPageTestIds.error}>
+        {error}
+      </p>
+    )
+  if (noMatches)
+    return (
+      <p className={styles.noMatches} data-testid={taskListPageTestIds.noMatches}>
+        {noMatches}
+      </p>
+    )
+  if (empty && filteredOut) return <FilteredOut onClear={onClearFilters} />
+  if (empty)
+    return (
+      <div className={styles.empty} data-testid={taskListPageTestIds.empty}>
+        <EmptyList list={list} />
+      </div>
+    )
+  return children
+}
+
+/** On Today: adds an event, and plans the day, which empty it offers as its main action instead. */
+const TodayActions = ({ list, empty }: { list: TaskList; empty: boolean }) =>
+  list.type === ListType.TODAY && (
+    <>
+      <AddEvent className={styles.addEvent} />
+      {!empty && (
+        <Link href={PLAN_TODAY_PATH} className={styles.planToday} data-testid={taskListPageTestIds.planToday}>
+          Plan today
+        </Link>
+      )}
+    </>
+  )
 
 /** A list of tasks: the Inbox, a domain's, or everything in progress. */
 export const TaskListPage = ({ list }: { list: TaskList }) => {
@@ -147,24 +213,25 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
   /** The order the list was last shown in, to keep ticked tasks in their places. */
   const lastShown = useRef<readonly TaskId[]>([])
   const domains = useDomains()
-  const query = listQuery(list)
-  const tasks = useTasks(query)
-  // Finished: done or cancelled, out of the way until asked for.
-  const completed = useTasks({ ...query, status: `${TaskStatus.DONE},${TaskStatus.CANCELLED}` }, home)
   const today = useToday()
   const [showCompleted, setShowCompleted] = useState(false)
   const domain = domains.data?.find(({ prefix }) => prefix === domainPrefix?.toUpperCase())
-  const found = listSearch(
-    tasks.data ? withTicked(tasks.data, ticked, lastShown.current) : undefined,
-    (completed.data ?? []).filter(({ id }) => ticked[id] === undefined),
-    search,
-    showCompleted
+  const { view, changeView, viewSearch, tasks, found, groups, inOrder, tagsHere, filtering, inList } = useViewedTasks(
+    list,
+    {
+      home,
+      ticked,
+      lastShown: lastShown.current,
+      search,
+      showCompleted,
+      today
+    }
   )
   const { open: shown, completed: earlierFound, completedOpen } = found
   useEffect(() => {
     lastShown.current = (shown ?? []).map(({ id }) => id)
   })
-  const listed = [...(shown ?? []), ...(completedOpen ? earlierFound : [])]
+  const listed = [...inOrder, ...(completedOpen ? earlierFound : [])]
   const listedIds = useRef<readonly TaskId[]>([])
   listedIds.current = listed.map(({ id }) => id)
   const [selection] = useState(() => new SelectionService(() => listedIds.current))
@@ -172,10 +239,12 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
   const [, navigate] = useLocation()
   const { start: startFollowOn } = useFollowOn()
   const openCount = tasks.data?.length ?? 0
+  /** On Today, what else there is to do, but not while searching it. */
+  const todayExtras = list.type === ListType.TODAY && !search
   const remove = (task: Task): void =>
     void session.delete(
       task,
-      (shown ?? []).map(({ id }) => id)
+      inOrder.map(({ id }) => id)
     )
   // Filed, a task leaves the Inbox, the highlight going on past it; elsewhere it stays, and can go back.
   const file = (task: Task): void =>
@@ -183,7 +252,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
       ? session.file(
           task,
           filedRequest(task),
-          (shown ?? []).map(({ id }) => id)
+          inOrder.map(({ id }) => id)
         )
       : changes.change(task, { type: TaskChangeType.UPDATE, request: filedRequest(task) }))
   useShortcuts(
@@ -222,91 +291,64 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
             <h1 id="list-heading" className={styles.heading} data-testid={taskListPageTestIds.heading}>
               {listHeading(list, domain)}
             </h1>
-            {openCount > 0 && <span className={styles.count}>{openCount}</span>}
+            {openCount > 0 && (
+              <span className={styles.count}>{filtering ? `${inOrder.length} of ${openCount}` : openCount}</span>
+            )}
+            <ListMenus list={list} view={view} onChange={changeView} tags={tagsHere} />
             <ListSearch value={search} onSearch={session.search} input={searchBox} />
             {list.type === ListType.TAG && <TagRename name={list.name} />}
             {listed.length > 0 && <SelectButton />}
-            {list.type === ListType.TODAY && <AddEvent className={styles.addEvent} />}
-            {/* Empty, Today offers planning as its main action instead. */}
-            {list.type === ListType.TODAY && shown?.length !== 0 && (
-              <Link href={PLAN_TODAY_PATH} className={styles.planToday} data-testid={taskListPageTestIds.planToday}>
-                Plan today
-              </Link>
-            )}
+            <TodayActions list={list} empty={shown?.length === 0} />
           </header>
+          <ListBar list={list} view={view} onChange={changeView} tags={tagsHere} />
           {(home || capturesFor !== undefined) && (
             <QuickCapture domainPrefix={domain?.prefix} when={capturesFor} highlight={session.highlight} />
           )}
-          {list.type === ListType.TODAY && !search && <TodayEvents />}
-          {tasks.isError ? (
-            <p className={styles.problem} role="alert" data-testid={taskListPageTestIds.error}>
-              {problemMessage(tasks.error)}
-            </p>
-          ) : found.noMatches ? (
-            <p className={styles.noMatches} data-testid={taskListPageTestIds.noMatches}>
-              {found.noMatches}
-            </p>
-          ) : shown?.length === 0 ? (
-            <div className={styles.empty} data-testid={taskListPageTestIds.empty}>
-              <EmptyList list={list} />
-            </div>
-          ) : (
+          {todayExtras && <TodayEvents />}
+          <ListContent
+            list={list}
+            error={tasks.isError ? problemMessage(tasks.error) : undefined}
+            noMatches={found.noMatches}
+            filteredOut={filtering && (tasks.data?.length ?? 0) > 0}
+            onClearFilters={() => changeView({ ...view, filter: NO_FILTER })}
+            empty={shown?.length === 0}
+          >
             <ShownTasks
               list={list}
-              search={search}
+              search={`${search}?${viewSearch}`}
               tasks={shown}
               fresh={tasks.isFetchedAfterMount}
-              grouped={list.type === ListType.DEADLINES && !search}
+              groups={groups}
               today={today}
               domains={domains.data ?? []}
               onFile={list.type === ListType.INBOX ? file : undefined}
               onDelete={remove}
             />
-          )}
-          {earlierFound.length > 0 && (
-            <div className={styles.completed}>
-              <button
-                type="button"
-                className={styles.toggle}
-                aria-expanded={completedOpen}
-                onClick={() => {
-                  if (!completedOpen)
-                    appAnalytics.track(ANALYTICS_CODES.list.completedShown, "showed finished tasks", {
-                      domainPrefix: domain?.prefix
-                    })
-                  setShowCompleted(!completedOpen)
-                }}
-                data-testid={taskListPageTestIds.showCompleted}
-                data-track="TaskListPage.showCompleted"
-              >
-                {completedOpen ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
-                {earlierFound.length} finished
-              </button>
-              {completedOpen && (
-                <ul className={styles.tasks} data-testid={taskListPageTestIds.completed}>
-                  {earlierFound.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      today={today}
-                      domains={domains.data ?? []}
-                      onFile={list.type === ListType.INBOX ? file : undefined}
-                      onDelete={remove}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          </ListContent>
+          <FinishedTasks
+            tasks={earlierFound}
+            open={completedOpen}
+            onToggle={() => {
+              if (!completedOpen)
+                appAnalytics.track(ANALYTICS_CODES.list.completedShown, "showed finished tasks", {
+                  domainPrefix: domain?.prefix
+                })
+              setShowCompleted(!completedOpen)
+            }}
+            today={today}
+            domains={domains.data ?? []}
+            onFile={list.type === ListType.INBOX ? file : undefined}
+            onDelete={remove}
+          />
           <ElsewhereMatches
             search={search}
-            inList={[...(tasks.data ?? []), ...(completed.data ?? [])]}
+            inList={inList}
             today={today}
             domains={domains.data ?? []}
             onDelete={remove}
           />
-          {list.type === ListType.TODAY && !search && <DeadlinesComingUp />}
-          {list.type === ListType.TODAY && !search && <TodayAttention />}
+          {todayExtras && <DeadlinesComingUp />}
+          {todayExtras && <TodayAttention />}
           <SelectionFooter listed={listed} today={today} domains={domains.data ?? []} bulk={bulk}>
             {undoable && <UndoToast task={undoable} undoes={undoes} />}
           </SelectionFooter>

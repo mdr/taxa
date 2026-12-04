@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Filter, group and sort any task list.** Every list has **Filter** and **View** buttons in its header. Filter narrows by status (including done and cancelled), when (including Someday), deadline (overdue, this week, any), tag, having a checklist, and repeating; each filter shows as a chip under the header that you can take off, or **Clear all**. View groups tasks by status, when or tag (Deadlines still groups by due date unless you turn it off) and sorts them by due date, title, ref or recently changed. A domain's list also has a bar of its tags, with how many tasks each has, to narrow to one in a click. Your choices are kept in the page's address, so they survive a reload and can be shared as a link.
+
 ### Changed
 
 - **Task lists are easier to scan.** Each row now has the tick circle, a short ref column (P-43), the title, then columns for the checklist (8/10) and when (date, Someday, repeat), so the same things line up down the list, and the list is no wider than a page of text. The circle shows status: half filled amber for in progress, a purple pause for waiting (ticking it still completes the task). A waiting task shows what it's waiting on, in full, under its title; tags are quiet text after the title; a repeating task shows a repeat icon, and its rule ("Monthly on the first Saturday") is on hover. On a phone, the ref, checklist, when and tags go in a line under the title.

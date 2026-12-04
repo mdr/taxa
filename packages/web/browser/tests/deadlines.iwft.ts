@@ -17,7 +17,7 @@ test("Deadlines lists what's due, soonest first, under when, and the sidebar cou
   await inbox.sidebar.expectDeadlinesCount(3, true)
 
   const deadlines = await inbox.sidebar.openDeadlines()
-  await deadlines.expectDeadlines([
+  await deadlines.expectGroups([
     ["Overdue", ["H-3 Pay the bill"]],
     ["Today", ["H-6 Renew the insurance"]],
     ["This week", ["H-2 Book the MOT"]],
@@ -43,7 +43,7 @@ test("Today brings deadlines coming up, and leads to them all", async ({ taxa })
   await today.deadlines.expectOffered(["Book the MOT: Due Fri 9 Jan · in 4 days"])
   await today.deadlines.openMore("All deadlines")
   await today.expectHeading("Deadlines")
-  await today.expectDeadlines([
+  await today.expectGroups([
     ["This week", ["H-1 Book the MOT"]],
     ["Next week", ["H-2 Send the form"]]
   ])
