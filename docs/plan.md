@@ -84,9 +84,13 @@ with `X` and `I`, replanning, and a summary at the end. Not yet in the CLI.
 
 ## Stage 5: Mobile and offline (v1 complete)
 
-- An installable PWA
-- A read-only local copy in IndexedDB
-- The offline capture queue, conflict detection and "changed while you were offline" notices
+Designed in [offline.md](offline.md), which sets out the stages:
+
+- The installable PWA (done in 0.12.0)
+- The generic core on the server: one path for every change to every kind of thing (offline.md Stage 0, first)
+- The app shell offline, with updates and version checks
+- A read-only local copy in IndexedDB, kept current from a change feed
+- Adding things offline, then editing offline, with changes merged by field and replaced values noted in the timeline
 
 ## After v1
 
