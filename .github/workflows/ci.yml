@@ -10,6 +10,9 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A normal run takes about 5 minutes. A hang should fail with its log
+    # kept, not sit until it's cancelled by hand, which keeps no log.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: DeterminateSystems/nix-installer-action@v23
@@ -36,6 +39,7 @@ jobs:
   # changes its dependencies: put the hash it got in nix/.
   packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Let the Nix build user use KVM
