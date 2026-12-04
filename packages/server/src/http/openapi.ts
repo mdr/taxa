@@ -32,7 +32,7 @@ export const listOf = <T extends z.ZodType>(item: T): z.ZodObject<{ items: z.Zod
 
 export const IfMatchHeaderSchema = z.object({
   "if-match": z.string().optional().openapi({
-    description: 'The version you last saw, e.g. "3": the change is refused if the task has changed since.'
+    description: 'The version you last saw, e.g. "3": the change is refused if the record has changed since.'
   })
 })
 

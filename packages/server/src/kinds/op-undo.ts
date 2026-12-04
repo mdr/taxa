@@ -7,7 +7,7 @@ import { changeTo } from "../activity/activity-store.ts"
 import type { EntityId } from "../activity/entity-id.ts"
 import { changedSinceText, isRedo, laterChangeBy } from "../activity/later-change.ts"
 import { ProblemError } from "../http/problem-error.ts"
-import { checked, ruled } from "./op-request.ts"
+import { checked, ruled, sentenceOf } from "./op-request.ts"
 import type { OpRun, ServerKind } from "./server-kind.ts"
 
 const UndoRequestSchema = z.object({ version: z.number().int().min(1) })
@@ -38,7 +38,10 @@ export const undone = async <State extends object, Shown, Id extends EntityId>(
   const { version } = checked(UndoRequestSchema, request)
   const change = await changeTo(tx, id, version)
   if (!change)
-    throw new ProblemError(ProblemType.NOT_FOUND, `${held.name} has no change to version ${version} to undo.`)
+    throw new ProblemError(
+      ProblemType.NOT_FOUND,
+      `${sentenceOf(held.name)} has no change to version ${version} to undo.`
+    )
   await serverKind.refuseUndo(tx, change, held.name)
   const result = ruled(() => reverted(kind, held, change, context))
   if (result.type === RevertType.REVERTED) return { outcome: result.outcome, reverts: change, undoesVersion: version }
@@ -47,6 +50,9 @@ export const undone = async <State extends object, Shown, Id extends EntityId>(
   const labels = [...new Set(result.fields.map((field) => kind.fields[field as keyof State & string].label))]
   throw new ProblemError(
     ProblemType.VERSION_CONFLICT,
-    changedSinceText({ redoing, what: `${held.name}'s ${listed(labels)}`, by }, caller)
+    changedSinceText(
+      { redoing, what: serverKind.refusesByRecord ? held.name : `${held.name}'s ${listed(labels)}`, by },
+      caller
+    )
   )
 }

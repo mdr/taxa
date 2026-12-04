@@ -182,6 +182,19 @@ describe("events", () => {
     expect(await matt.client.events()).toEqual([])
   })
 
+  it("accepts changes to a deleted event, which stays deleted until it's restored", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const talk = await matt.client.addEvent({ title: "Talk", when: days("2026-01-08") })
+    await matt.client.deleteEvent(talk.id)
+    const renamed = await matt.client.updateEvent(talk.id, { set: { title: "Botany talk" } })
+    expect(renamed).toMatchObject({ title: "Botany talk", version: 3, deletedAt: "2026-01-05T09:00:00.000Z" })
+    expect(await matt.client.undoEvent(talk.id, renamed.version)).toMatchObject({ title: "Talk", version: 4 })
+    expect(await matt.client.events()).toEqual([])
+    expect((await matt.client.restoreEvent(talk.id)).deletedAt).toBeUndefined()
+    expect((await matt.client.events()).map(({ title }) => title)).toEqual(["Talk"])
+  })
+
   it("won't undo a change to something changed since, saying by whom", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

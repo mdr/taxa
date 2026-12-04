@@ -23,3 +23,6 @@ export const ruled = <Result>(rules: () => Result): Result => {
     throw error
   }
 }
+
+/** A record's name to start a sentence with: "that event" is "That event". */
+export const sentenceOf = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1)

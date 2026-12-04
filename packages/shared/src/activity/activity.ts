@@ -59,3 +59,5 @@ export const ActivitySchema = z.object({
 })
 
 export type Activity = z.infer<typeof ActivitySchema>
+
+export const TIMELINE_PATH = "/api/timeline"

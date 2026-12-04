@@ -1,3 +1,4 @@
+import type { DomainId } from "@taxa/shared/ids"
 import type { Kind } from "@taxa/shared/kinds/kind"
 import type { Held, Operation, Outcome } from "@taxa/shared/kinds/operation"
 import type { LoggedChange } from "@taxa/shared/kinds/revert"
@@ -47,6 +48,12 @@ export interface BoundOperation<State, Id, Request, Resolved> {
   resolve(run: OpRun, request: Request, target: Target<State, Id>): Promise<Resolved>
 }
 
+/** Who made a record, and when. */
+interface Made {
+  caller: Caller
+  now: Instant
+}
+
 interface Saved<State> {
   outcome: Outcome<State>
   version: Version
@@ -61,10 +68,14 @@ export interface ServerKind<State, Shown, Id extends EntityId> {
   codes: { deleted: ServerLogCode; restored: ServerLogCode; undone: ServerLogCode }
   /** A new record's id, checked. */
   idOf(text: string): Id
+  /** The domain whose members see a record, for its activity: where it's in, or where its parent is. */
+  domainOf(tx: Db, state: State): Promise<DomainId | undefined>
   /** The record named, locked until the transaction ends: one the viewer can see, or any if there's no viewer. */
   find(tx: Db, viewer: Caller | undefined, record: string): Promise<Target<State, Id> & { held: Held<State> }>
+  /** Refuses a caller who can see a record but isn't allowed to change it, before its version is checked. */
+  mayChange?(tx: Db, caller: Caller, id: Id): Promise<void>
   exists(tx: Db, id: Id): Promise<boolean>
-  insert(tx: Db, id: Id, state: State, now: Instant): Promise<void>
+  insert(tx: Db, id: Id, state: State, made: Made): Promise<void>
   save(tx: Db, id: Id, saved: Saved<State>): Promise<void>
   /** The record as the API shows it now. */
   shown(tx: Db, id: Id): Promise<Shown>
@@ -72,6 +83,8 @@ export interface ServerKind<State, Shown, Id extends EntityId> {
   logged(shown: Shown): { name: string; fields: LogFields }
   /** What a change does to other records, in the same transaction. */
   effects(run: OpRun, change: Change<State, Id>, self: ServerKind<State, Shown, Id>): Promise<void>
+  /** Says "that event" where a refused undo would name the fields it would put back: for a kind whose fields are none of a reader's concern. */
+  refusesByRecord?: true
   /** Refuses an undo that the fields alone can't rule out. */
   refuseUndo(tx: Db, change: LoggedChange, name: string): Promise<void>
 }

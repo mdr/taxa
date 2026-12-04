@@ -20,6 +20,8 @@ export const CommentSchema = z.object({
   createdAt: z.iso.datetime(),
   /** When its author last changed it. */
   editedAt: z.iso.datetime().optional(),
+  /** When it was deleted, if it has been: it can be restored. Lists leave deleted comments out. */
+  deletedAt: z.iso.datetime().optional(),
   version: VersionSchema
 })
 

@@ -350,6 +350,16 @@ _As built:_ a task's `DELETE` and `RESTORE` are the core's. It has one more
 operation, `RENAME_TAG`: one task's part of renaming a tag everywhere, not
 offline.
 
+_As built (slice 2):_ events and comments are kinds too
+(`events/kind/`, `comments/kind/` in `shared`). An event is `CREATE` and
+`UPDATE`; a comment is `CREATE` and `EDIT`; delete, restore and undo are the
+core's, and neither has a bin, so undoing the making of one deletes it.
+A comment's scope is `PARENT`: its task, by `taskId`. Its public create
+request is the task's `{ id, body }` with the task from the path; the
+operation's own is that plus `task`, as typed. A comment's `editedAt` is
+bookkeeping, set when a change changes its text, as a task's
+`horizonSetAt` is.
+
 ### Adding a kind
 
 1. **`shared`:** its schema, and its `Kind`: scope, field rules,
@@ -434,6 +444,29 @@ Idempotency keys are kept until their task is purged today, which is long
 enough. If they're ever reaped (Stripe keeps a day, Brandur suggests three
 [48]), the outbox must park operations older than the limit, not send them.
 
+_As built (slice 2), the core changed in four small ways:_
+
+- A kind's scope can be `PARENT` (`ScopeType.PARENT`: the parent's kind,
+  and the field holding its id). The core no longer reads the domain from
+  the state for the activity entry: the binding says (`domainOf`), which for
+  a comment is its task's.
+- `insert` is given who made the record and when, as an event's and a
+  comment's author are kept beside its fields, not in them.
+- A binding may refuse a caller who can see a record but may not change it
+  (`mayChange`), before `If-Match` is checked: a comment is its author's, and
+  the person's whose agent wrote it. Seeing it is `find`'s.
+- A binding may say its refusals name the record, not the fields
+  (`refusesByRecord`), so an event's and a comment's undo says "changed that
+  event since" as before. A record's name starts a sentence capitalised.
+
+And one fix: whether a field still holds what a change logged now ignores
+the order of an object's keys, as jsonb hands them back in its own. An
+event's `when` is such a value.
+
+`GET /api/timeline/{kind}/{record}` gives the activity of any kind that keeps
+a history, as the task's and the event's own routes do (kept, as the CLI and
+the web app use them).
+
 ### Two doors
 
 **`POST /api/ops`**, for the web app's outbox:
@@ -454,6 +487,13 @@ OpenAPI spec. `PATCH /api/tasks/{ref}` becomes: resolve the ref, build a
 They gain `Idempotency-Key` on every route for free. `If-Match` stays
 theirs: an agent reads, thinks and writes, and should be refused if the
 task moved.
+
+_As built (slice 2):_ the event and comment routes are doors too: every one
+that changes something takes `Idempotency-Key` and `If-Match`, restore
+included. `onceFor` (`http/idempotency.ts`) is gone from them but stays for
+creating a domain and starting a session: a domain isn't a kind (its
+create needs a connection, and it has no operation of its own yet), and
+sessions are slice 3's. It goes when they do.
 
 _As built:_ every task route that changes one is a door: create, update,
 status, occurrence, checklist, delete, restore and undo all take
@@ -1330,6 +1370,14 @@ line means. All of it is Stage 0.
 | Purging and the nightly clear-out announce nothing                                                                            | `purging.ts`, `task-purge.ts`                                             | A change-log row each                                                                                    |
 | Preferences are per device                                                                                                    | Four `localStorage` modules                                               | Stay, unless wanted across devices; then the settings kind                                               |
 
+_Closed for events and comments in slice 2:_ both are on `applyOp`
+(`changeEvent`, `event-undo.ts`, `changeComment` and the comment undo are
+gone); editing something deleted is accepted for every kind, tasks, events
+and comments, and it stays deleted; `If-Match` and `Idempotency-Key` are
+taken on every event and comment operation; a comment carries `deletedAt`
+(lists still leave deleted ones out); and there's one timeline route. Still
+open: events in the tab's ⌘Z (the web app's, Stage 4).
+
 _Closed for tasks in slice 1:_ `changeTask` and `task-undo.ts` are gone
 into `applyOp` and the generic revert; `If-Match` and `Idempotency-Key` are
 taken on every task operation; `replaced` is on the activity entry. Still
@@ -1372,6 +1420,13 @@ another operation, a refused operation tried again); `If-Match` on each
 operation; a replaced value recorded, and when it isn't; undo and redo of
 each operation, and its refusal; scope (someone outside, and a narrowed
 record). The rest of the table waits for the feed and the store service.
+
+_As built (slice 2):_ events and comments run it too
+(`iwbt/event-kind.iwbt.ts`, `iwbt/comment-kind.iwbt.ts`). A comment is its
+author's to change, so its specs are played by an agent, who makes the
+comment, and its person, who changes it after. `clash.elsewhere` is optional:
+a comment has no second field. Comments have no narrowed scope to try: a
+task in an Inbox is covered in `iwbt/timeline.iwbt.ts`.
 
 ### The rest
 

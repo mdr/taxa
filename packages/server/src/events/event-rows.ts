@@ -1,21 +1,20 @@
-import { daysOf, WhenKind, type Event, type EventWhen, type Firmness } from "@taxa/shared/events/event"
+import { daysOf, WhenKind, type Event, type EventWhen } from "@taxa/shared/events/event"
+import { normalWhen, type EventState } from "@taxa/shared/events/kind/event-fields"
 import type { Actor } from "@taxa/shared/identity/actor"
-import type { DomainId } from "@taxa/shared/ids"
 import type { ActorIds } from "@taxa/shared/identity/actor-ids"
+import { Deletion, type Held } from "@taxa/shared/kinds/operation"
 import type { events } from "../database/schema.ts"
 
 export type EventRow = typeof events.$inferSelect
 
-export type EventValues = Partial<Omit<EventRow, "id" | "userId" | "createdAt">>
-
-/** A when with its fields in their usual order, as Postgres's jsonb keeps them in its own. */
-const normalWhen = (when: EventWhen): EventWhen =>
-  when.kind === WhenKind.TIME
-    ? { kind: when.kind, date: when.date, start: when.start, ...(when.end !== undefined && { end: when.end }) }
-    : { kind: when.kind, from: when.from, to: when.to }
+/** The columns that hold what an event says. */
+type EventValues = Pick<
+  EventRow,
+  "domainId" | "title" | "notes" | "place" | "when" | "firstDay" | "lastDay" | "startTime" | "firmness" | "source"
+>
 
 /** The columns that follow from a when: the days it touches, and when it starts. */
-export const whenColumns = (when: EventWhen): Pick<EventRow, "when" | "firstDay" | "lastDay" | "startTime"> => {
+const whenColumns = (when: EventWhen): Pick<EventRow, "when" | "firstDay" | "lastDay" | "startTime"> => {
   const { first, last } = daysOf(when)
   return {
     when: normalWhen(when),
@@ -47,49 +46,34 @@ export const eventOf = (row: EventRow, actorOf: (ids: ActorIds) => Actor): Event
   version: row.version
 })
 
-/** What a person sets on an event, as its changes record it: absent when empty. */
-export interface EventState {
-  title: string
-  notes: string
-  place: string | undefined
-  when: EventWhen
-  firmness: Firmness
-  source: string | undefined
-  domainId: DomainId
-}
-
-export const stateOf = (row: EventRow): EventState => ({
-  title: row.title,
-  notes: row.notes,
-  place: row.place ?? undefined,
-  when: normalWhen(row.when),
-  firmness: row.firmness,
-  source: row.source ?? undefined,
-  domainId: row.domainId
+/** An event as operations find it. */
+export const heldOf = (row: EventRow): Held<EventState> => ({
+  state: {
+    domainId: row.domainId,
+    title: row.title,
+    notes: row.notes,
+    place: row.place ?? undefined,
+    when: normalWhen(row.when),
+    firmness: row.firmness,
+    source: row.source ?? undefined
+  },
+  version: row.version,
+  deletedAt: row.deletedAt?.getTime(),
+  uncreated: false,
+  name: "that event"
 })
 
 /** The columns that hold a state, emptied where it has nothing. */
-export const valuesOf = (state: Partial<EventState>): EventValues => ({
-  ...(state.title !== undefined && { title: state.title }),
-  ...(state.notes !== undefined && { notes: state.notes }),
-  ...("place" in state && { place: state.place ?? null }),
-  ...(state.when !== undefined && whenColumns(state.when)),
-  ...(state.firmness !== undefined && { firmness: state.firmness }),
-  ...("source" in state && { source: state.source ?? null }),
-  ...(state.domainId !== undefined && { domainId: state.domainId })
+export const valuesOf = (state: EventState): EventValues => ({
+  domainId: state.domainId,
+  title: state.title,
+  notes: state.notes,
+  place: state.place ?? null,
+  ...whenColumns(state.when),
+  firmness: state.firmness,
+  source: state.source ?? null
 })
 
-/** Whether two values are the same, however the keys of objects in them are ordered. */
-export const sameValue = (a: unknown, b: unknown): boolean => {
-  if (a === b) return true
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false
-  const aKeys = Object.keys(a).filter((key) => (a as Record<string, unknown>)[key] !== undefined)
-  const bKeys = Object.keys(b).filter((key) => (b as Record<string, unknown>)[key] !== undefined)
-  return (
-    aKeys.length === bKeys.length &&
-    aKeys.every((key) => sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
-  )
-}
-
-/** An event as it's restored: no longer deleted. */
-export const RESTORED_EVENT: EventValues = { deletedAt: null }
+/** A record's deletion, as stored: when it was deleted, or nothing once restored. */
+export const deletedAtFor = (deletion: Deletion, now: number): Date | null =>
+  deletion === Deletion.RESTORE ? null : new Date(now)

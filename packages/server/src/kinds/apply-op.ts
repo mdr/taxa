@@ -1,7 +1,7 @@
 import type { ActivityType } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { dateIn } from "@taxa/shared/dates/plain-date"
-import { uuidv7, type DomainId } from "@taxa/shared/ids"
+import { uuidv7 } from "@taxa/shared/ids"
 import { deleted, restored, uncreated } from "@taxa/shared/kinds/deletion"
 import { CoreOp, coreOpOf } from "@taxa/shared/kinds/kind"
 import type { Held, OpAnswer, OpContext, OpRequest, Outcome } from "@taxa/shared/kinds/operation"
@@ -16,7 +16,7 @@ import { callerFields } from "../telemetry/change-fields.ts"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
 import { claimed, keep, keyOf } from "./op-idempotency.ts"
 import { replacedSince } from "./op-replaced.ts"
-import { checked, ruled } from "./op-request.ts"
+import { checked, ruled, sentenceOf } from "./op-request.ts"
 import { undone } from "./op-undo.ts"
 import type { OpRun, ServerKind, Target } from "./server-kind.ts"
 
@@ -112,10 +112,11 @@ const targetOf = async <State extends object, Shown, Id extends EntityId>(
     return { id, held: undefined }
   }
   const found = await serverKind.find(tx, unseen ? undefined : caller, op.record)
+  if (!unseen) await serverKind.mayChange?.(tx, caller, found.id)
   if (op.ifMatch !== undefined && op.ifMatch !== found.held.version)
     throw new ProblemError(
       ProblemType.VERSION_CONFLICT,
-      `${found.held.name} has changed since version ${op.ifMatch}: it's at version ${found.held.version} now.`,
+      `${sentenceOf(found.held.name)} has changed since version ${op.ifMatch}: it's at version ${found.held.version} now.`,
       await serverKind.shown(tx, found.id)
     )
   return found
@@ -148,7 +149,7 @@ export const applyWithin = async <State extends object, Shown, Id extends Entity
     return { id, answer: { record: await serverKind.shown(tx, id), changed: false, changes, replaced: [] } }
   const version = (held?.version ?? 0) + 1
   if (held) await serverKind.save(tx, id, { outcome, version, now })
-  else await serverKind.insert(tx, id, state, now)
+  else await serverKind.insert(tx, id, state, { caller, now })
   // Its own line first, then those of what it sets off.
   const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
   run.committed.push((log) => line.write(log))
@@ -160,7 +161,7 @@ export const applyWithin = async <State extends object, Shown, Id extends Entity
     await recordActivity(tx, caller, now, {
       type,
       entityId: id,
-      domainId: state[kind.scope.domain] as DomainId | undefined,
+      domainId: await serverKind.domainOf(tx, state),
       version,
       ...(undoesVersion !== undefined && { undoesVersion }),
       ...(replaced.length > 0 && { replaced }),

@@ -46,8 +46,8 @@ export interface KindFixtures<Shown> {
   narrowed?: (request: unknown) => unknown
   /** At least one example of each operation on a record that exists. */
   operations: OperationCase<Shown>[]
-  /** Two requests that set one field to different values, and one that leaves that field alone. */
-  clash: { type: string; field: string; ours: unknown; theirs: unknown; elsewhere: unknown }
+  /** Two requests that set one field to different values, and one that leaves that field alone, if the kind has another to change. */
+  clash: { type: string; field: string; ours: unknown; theirs: unknown; elsewhere?: unknown }
 }
 
 /** What an operation is asked with, besides its request. */

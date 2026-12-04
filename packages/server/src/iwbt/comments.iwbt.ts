@@ -76,11 +76,19 @@ describe("comments", () => {
     expect(await matt.client.editComment(comment.id, { body: "Rang the plumber" })).toMatchObject({ version: 2 })
 
     const deleted = await matt.client.deleteComment(comment.id)
-    expect(deleted.version).toBe(3)
+    expect(deleted).toMatchObject({ version: 3, deletedAt: "2026-01-05T09:01:00.000Z" })
     expect(await matt.client.comments(tap.ref)).toEqual([])
-    await expectProblem(matt.client.editComment(comment.id, { body: "Rang him" }), ProblemType.INVALID_REQUEST)
-    expect(await matt.client.restoreComment(comment.id)).toMatchObject({ body: "Rang the plumber", version: 4 })
-    expect((await matt.client.comments(tap.ref)).map(({ body }) => body)).toEqual(["Rang the plumber"])
+    // Edited while deleted, it stays deleted until restored.
+    expect(await matt.client.editComment(comment.id, { body: "Rang him" })).toMatchObject({
+      body: "Rang him",
+      version: 4,
+      deletedAt: "2026-01-05T09:01:00.000Z"
+    })
+    expect(await matt.client.comments(tap.ref)).toEqual([])
+    const restored = await matt.client.restoreComment(comment.id)
+    expect(restored).toMatchObject({ body: "Rang him", version: 5 })
+    expect(restored.deletedAt).toBeUndefined()
+    expect((await matt.client.comments(tap.ref)).map(({ body }) => body)).toEqual(["Rang him"])
 
     expect(
       server.logs.filter(({ code }) => code.startsWith("comment.")).map(({ code, fields }) => [code, fields["version"]])
@@ -88,12 +96,14 @@ describe("comments", () => {
       ["comment.added", 1],
       ["comment.edited", 2],
       ["comment.deleted", 3],
-      ["comment.restored", 4]
+      ["comment.edited", 4],
+      ["comment.restored", 5]
     ])
     expect((await server.storedComments(tap.id))[0]!.logged).toEqual([
       { body: { to: "Rang the plumbr" } },
       { body: { from: "Rang the plumbr", to: "Rang the plumber" } },
       { deletedAt: { to: "2026-01-05T09:01:00.000Z" } },
+      { body: { from: "Rang the plumber", to: "Rang him" } },
       { deletedAt: { from: "2026-01-05T09:01:00.000Z" } }
     ])
   })

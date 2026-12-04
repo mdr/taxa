@@ -3,7 +3,9 @@ import type { Operation } from "./operation.ts"
 
 /** The kinds of synced thing. */
 export enum KindName {
-  TASK = "TASK"
+  TASK = "TASK",
+  EVENT = "EVENT",
+  COMMENT = "COMMENT"
 }
 
 /** How two changes to one field at once come out. */
@@ -34,16 +36,26 @@ export interface FieldRule {
 
 export enum ScopeType {
   /** Seen by a domain's members. */
-  DOMAIN = "DOMAIN"
+  DOMAIN = "DOMAIN",
+  /** Seen by whoever can see its parent. */
+  PARENT = "PARENT"
 }
 
-/** Who can see a record. */
+/** Who can see a record: a domain's members. */
 interface DomainScope<State> {
   type: ScopeType.DOMAIN
   /** The field holding its domain. */
   domain: keyof State & string
   /** A field that, when set, narrows it to that one person. */
   narrowedTo?: keyof State & string
+}
+
+/** Who can see a record: whoever can see the record it's under. */
+interface ParentScope<State> {
+  type: ScopeType.PARENT
+  parent: KindName
+  /** The field holding the parent's id. */
+  field: keyof State & string
 }
 
 export enum KeyRule {
@@ -79,7 +91,7 @@ export interface Kind<State> {
     /** Listed in a bin until restored or purged: undoing what made one takes it out of the bin too. */
     bin: boolean
   }
-  scope: DomainScope<State>
+  scope: DomainScope<State> | ParentScope<State>
   fields: Record<keyof State & string, FieldRule>
   operations: Record<string, Operation<State, unknown, unknown>>
   /** Kept in the activity log, so its changes can be undone. Anything a person wrote must be. */

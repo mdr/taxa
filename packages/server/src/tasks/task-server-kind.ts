@@ -70,13 +70,14 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   operations,
   codes: { deleted: LOG_CODES.task.deleted, restored: LOG_CODES.task.restored, undone: LOG_CODES.task.undone },
   idOf: taskId,
+  domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
   find: async (tx, viewer, record) => {
     const lookup = lookupOf(record)
     const found = viewer ? await findTask(tx, viewer.user.id, lookup, true) : await findAnyTask(tx, lookup, true)
     return { id: found.row.id, held: heldOf(found) }
   },
   exists: taskIdExists,
-  insert: async (tx, id, state, now) => {
+  insert: async (tx, id, state, { now }) => {
     const at = new Date(now)
     await tx.insert(tasks).values({
       id,

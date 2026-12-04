@@ -1,6 +1,8 @@
 import type { Comment } from "@taxa/shared/comments/comment"
+import type { CommentState } from "@taxa/shared/comments/kind/comment-fields"
 import type { Actor } from "@taxa/shared/identity/actor"
 import type { ActorIds } from "@taxa/shared/identity/actor-ids"
+import { Deletion, type Held } from "@taxa/shared/kinds/operation"
 import type { comments } from "../database/schema.ts"
 
 export type CommentRow = typeof comments.$inferSelect
@@ -18,13 +20,22 @@ export const commentOf = (row: CommentRow, actorOf: (ids: ActorIds) => Actor): C
   body: row.body,
   createdAt: row.createdAt.toISOString(),
   ...(row.editedAt && { editedAt: row.editedAt.toISOString() }),
+  ...(row.deletedAt && { deletedAt: row.deletedAt.toISOString() }),
   version: row.version
 })
 
-export type CommentValues = Partial<Omit<CommentRow, "id" | "taskId" | "userId" | "createdAt">>
-
-/** A comment as it's restored: no longer deleted. */
-export const RESTORED_COMMENT: CommentValues = { deletedAt: null }
+/** A comment as operations find it. */
+export const heldOf = (row: CommentRow): Held<CommentState> => ({
+  state: { taskId: row.taskId, body: row.body },
+  version: row.version,
+  deletedAt: row.deletedAt?.getTime(),
+  uncreated: false,
+  name: "that comment"
+})
 
 /** What deleting its task for good leaves of a comment. */
 export const PURGED_COMMENT = { body: "", agentContext: null }
+
+/** A record's deletion, as stored: when it was deleted, or nothing once restored. */
+export const deletedAtFor = (deletion: Deletion, now: number): Date | null =>
+  deletion === Deletion.RESTORE ? null : new Date(now)

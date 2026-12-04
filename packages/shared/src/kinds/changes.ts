@@ -3,7 +3,18 @@ import type { FieldRule } from "./kind.ts"
 
 type Fields<State> = Record<keyof State & string, FieldRule>
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+/** A value with the keys of every object in it in order: the log's jsonb hands them back in its own. */
+const inOrder = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(inOrder)
+  if (typeof value !== "object" || !value) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, each]) => [key, inOrder(each)])
+  )
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(inOrder(a)) === JSON.stringify(inOrder(b))
 
 /** A field's value as the activity log keeps it: instants as ISO strings, which people and agents can read. */
 const loggedValue = (rule: FieldRule | undefined, value: unknown): unknown =>

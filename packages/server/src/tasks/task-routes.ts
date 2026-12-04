@@ -16,13 +16,13 @@ import { ChecklistRequestSchema } from "@taxa/shared/tasks/checklist"
 import { listOccurrences } from "./occurrence-service.ts"
 import { BIN_PATH, PurgedSchema } from "@taxa/shared/tasks/bin"
 import type { Db } from "../database/database.ts"
-import { ifMatchVersion } from "../http/if-match.ts"
 import { BEARER, ChangeHeadersSchema, PROBLEMS, json, jsonBody, listOf } from "../http/openapi.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
 import { CoreOp } from "@taxa/shared/kinds/kind"
 import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import { getTask, listTasks, taskActivity } from "./task-service.ts"
-import { createTask, taskOp, type Asking } from "./task-ops.ts"
+import { askingOf } from "../kinds/op-door.ts"
+import { createTask, taskOp } from "./task-ops.ts"
 import { emptyBin, purgeTask } from "./task-purge.ts"
 
 const TASK_PATH = `${TASKS_PATH}/{ref}`
@@ -152,12 +152,6 @@ const routes = {
     responses: { 200: json(listOf(ActivitySchema), "The task's changes"), ...PROBLEMS }
   })
 }
-
-/** What a change's headers say: the version it expects, and the key that makes retrying it safe. */
-const askingOf = (headers: z.infer<typeof ChangeHeadersSchema>): Asking => ({
-  ifMatch: ifMatchVersion(headers["if-match"]),
-  key: headers["idempotency-key"]
-})
 
 const etagOf = (task: Task): { etag: string } => ({ etag: `"${task.version}"` })
 

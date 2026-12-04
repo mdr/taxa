@@ -151,7 +151,7 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
         ])
       })
 
-      it("isn't, when they changed something else", async ({ server }) => {
+      it.skipIf(clash.elsewhere === undefined)("isn't, when they changed something else", async ({ server }) => {
         const bench = await benchOn(server)
         const { member, colleague } = bench.world
         const seen = await bench.make()
@@ -220,7 +220,8 @@ export const describeKind = <State extends object, Shown extends Kept<Id>, Id ex
         await bench.try(colleague, clashCase(clash.theirs), ours.record)
         const problem = await expectRefused(bench.undo(member, ours.record), ProblemType.VERSION_CONFLICT)
         expect(problem.message).toContain(colleague.name)
-        expect(problem.message).toContain(kind.fields[clash.field as keyof State & string].label)
+        if (!serverKind.refusesByRecord)
+          expect(problem.message).toContain(kind.fields[clash.field as keyof State & string].label)
         expect((await bench.now(ours.record)).version).toBe(ours.record.version + 1)
       })
 

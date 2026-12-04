@@ -20,7 +20,8 @@ import {
 } from "../comments/comment.ts"
 import type { Version } from "../units.ts"
 import { z } from "zod"
-import { ActivitySchema, type Activity } from "../activity/activity.ts"
+import { ActivitySchema, TIMELINE_PATH, type Activity } from "../activity/activity.ts"
+import type { KindName } from "../kinds/kind.ts"
 import { DOMAINS_PATH, DomainSchema, type CreateDomainRequest, type Domain } from "../domains/domain.ts"
 import { AGENT_CONTEXT_HEADER, ME_PATH, MeSchema, TIME_ZONE_HEADER, type Me } from "../identity/actor.ts"
 import type { TimeZone } from "../dates/plain-date.ts"
@@ -192,6 +193,12 @@ export class TaxaClient {
 
   async activity(ref: string): Promise<Activity[]> {
     return (await this.#request(ListSchema(ActivitySchema), `${taskPath(ref)}/activity`)).items
+  }
+
+  /** Every change to a task, event or comment, oldest first, whichever kind it is. */
+  async timeline(kind: KindName, record: string): Promise<Activity[]> {
+    return (await this.#request(ListSchema(ActivitySchema), `${TIMELINE_PATH}/${kind}/${encodeURIComponent(record)}`))
+      .items
   }
 
   /** A task's comments, oldest first. */
