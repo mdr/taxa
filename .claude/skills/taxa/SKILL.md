@@ -69,14 +69,15 @@ taxa add "Dispose of the old disks" --domain H --follows-on H-142
 taxa start H-142                    # you're working on it: a claim others can see
 taxa start H-142 --for-person       # your user is working on it; you're just marking it
 taxa wait H-142 --on "Dave's quote" --follow-up mon
+taxa unwait H-142                   # no longer waiting: open again
 taxa done H-142
 taxa cancel H-142 --reason "Not needed after all"
-taxa reopen H-142
+taxa reopen H-142                   # back from done or cancelled
 taxa delete H-142                   # soft: taxa restore brings it back; taxa list --deleted shows the bin
 taxa undo H-142 --version 3         # takes back change 3 from taxa log (find your own there first)
 ```
 
-`done`, `skip`, `start`, `wait`, `cancel`, `reopen`, `delete`, `restore`,
+`done`, `skip`, `start`, `wait`, `unwait`, `cancel`, `reopen`, `delete`, `restore`,
 `file` and `edit` take several refs: `taxa done H-142 H-143 H-150`,
 `taxa edit H-142 H-143 --due fri`. Each is changed in turn and gets its own
 line; one that fails is reported and the rest go ahead, and the exit code

@@ -10,6 +10,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 - **Comments are formatted as you write them.** The comment box, and editing a comment, now work as notes do: a toolbar for bold, lists, quotes and the rest, the same shortcuts (**⌘B**, **⌘I**, **⌘K** for a link, Markdown as you type), and **Markdown** to write the source instead, a choice shared with notes. Enter still sends and Shift+Enter starts a new line; in a list, Enter adds the next item, Enter on an empty item leaves the list, and **⌘Enter** sends from anywhere.
 
+### Fixed
+
+- **Taking a task off waiting no longer says it was reopened.** Its timeline now says "stopped waiting on Dave's quote", and stopping work on one says "stopped working on it"; "reopened" is kept for tasks brought back from done or cancelled. Agents and the CLI have `taxa unwait` for it, alongside `taxa reopen`.
+
 ## 0.16.0 (2026-12-03)
 
 ### New

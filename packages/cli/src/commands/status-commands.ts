@@ -194,8 +194,14 @@ export const STATUS_COMMANDS: Command[] = [
     request: (values) => ({ reason: stringOption(values, "reason") })
   }),
   statusCommand({
+    name: "unwait",
+    summary: `Stop waiting: make a waiting task ${STATUS_TEXT[TaskStatus.OPEN]} again`,
+    status: TaskStatus.OPEN,
+    verb: "No longer waiting:"
+  }),
+  statusCommand({
     name: "reopen",
-    summary: `Make a task ${STATUS_TEXT[TaskStatus.OPEN]} again`,
+    summary: `Make a done or cancelled task ${STATUS_TEXT[TaskStatus.OPEN]} again`,
     status: TaskStatus.OPEN,
     verb: "Reopened"
   }),

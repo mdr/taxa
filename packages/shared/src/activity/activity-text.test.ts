@@ -83,6 +83,28 @@ describe("activityText", () => {
     ).toBe("Matt cancelled it because “Kept it”")
   })
 
+  it("says open again by what it left: only a done or cancelled task is reopened", () => {
+    expect(
+      said(ActivityType.TASK_STATUS_CHANGED, {
+        status: { from: TaskStatus.WAITING, to: TaskStatus.OPEN },
+        waitingOn: { from: "Dave's quote" },
+        followUp: { from: "2026-01-12" }
+      })
+    ).toBe("Matt stopped waiting on Dave's quote")
+    expect(said(ActivityType.TASK_STATUS_CHANGED, { status: { from: TaskStatus.WAITING, to: TaskStatus.OPEN } })).toBe(
+      "Matt stopped waiting"
+    )
+    expect(
+      said(ActivityType.TASK_STATUS_CHANGED, { status: { from: TaskStatus.IN_PROGRESS, to: TaskStatus.OPEN } })
+    ).toBe("Matt stopped working on it")
+    expect(
+      said(ActivityType.TASK_STATUS_CHANGED, {
+        status: { from: TaskStatus.DONE, to: TaskStatus.OPEN },
+        completedAt: { from: "2026-01-05T09:00:00.000Z" }
+      })
+    ).toBe("Matt reopened it")
+  })
+
   it("says when a repeating task was done or skipped, and taken back, and how it repeats", () => {
     const occurrence = {
       id: "0190a1b2-0000-7000-8000-0000000000aa",

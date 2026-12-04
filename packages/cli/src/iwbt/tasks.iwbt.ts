@@ -317,6 +317,9 @@ describe("taxa edit and status commands", () => {
       waitingOn: "Dave",
       followUp: "2026-01-08"
     })
+    expect((await taxa(server, matt, "unwait", "1")).stdout).toBe("No longer waiting: M-1  Get boiler quotes\n")
+    expect((await matt.client.task("1")).status).toBe(TaskStatus.OPEN)
+    expect((await taxa(server, matt, "log", "1")).stdout).toContain("Matt stopped waiting on Dave\n")
     await taxa(server, matt, "done", "1")
     expect((await matt.client.task("1")).status).toBe(TaskStatus.DONE)
     await taxa(server, matt, "delete", "1")

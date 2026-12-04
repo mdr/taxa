@@ -155,6 +155,16 @@ const workerOf = (changes: Activity["changes"], actor: Activity["actor"]): Worke
   return actor.agent && typeof agentId !== "string" ? Worker.PERSON : Worker.SELF
 }
 
+/** Back to open, said by what it's leaving: only done or cancelled ones are reopened. */
+const openedAction = (changes: Activity["changes"]): string => {
+  const from = changes["status"]?.from
+  const waitedOn = changes["waitingOn"]?.from
+  if (from === TaskStatus.WAITING)
+    return typeof waitedOn === "string" ? `stopped waiting on ${waitedOn}` : "stopped waiting"
+  if (from === TaskStatus.IN_PROGRESS) return "stopped working on it"
+  return STATUS_ACTION[TaskStatus.OPEN]
+}
+
 const statusAction = (changes: Activity["changes"], actor: Activity["actor"]): string => {
   const to = changes["status"]?.to
   const worker = workerOf(changes, actor)
@@ -167,6 +177,7 @@ const statusAction = (changes: Activity["changes"], actor: Activity["actor"]): s
   const reason = changes["cancelledReason"]?.to
   if (to === TaskStatus.WAITING && typeof waitingOn === "string") return `${STATUS_ACTION[to]} on ${waitingOn}`
   if (to === TaskStatus.CANCELLED && typeof reason === "string") return `${STATUS_ACTION[to]} because ${quoted(reason)}`
+  if (to === TaskStatus.OPEN) return openedAction(changes)
   return STATUS_ACTION[to]
 }
 
