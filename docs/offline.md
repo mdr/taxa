@@ -263,6 +263,8 @@ What the server does beyond `apply`, in the same transaction. The rules:
   task's next date depends on the day the request arrives; the client's
   guess is only a guess. Replicache says the same of its mutators [34].
 
+_As built:_ a comment made with a change (`comment` on the status, edit and occurrence requests) is another such effect: `taskEffects` makes it through `applyWithin` on the comment kind, and sets its `with_version` to the version the change made, which is how the timeline joins them. `apply` ignores it, so the client needn't predict it.
+
 _As built:_ `apply` logs beside the fields what the server must store
 elsewhere (`occurrence`, `missed`), and the kind's `effects` stores it, so
 `apply` stays pure and still predicts it. A nested operation may reach a

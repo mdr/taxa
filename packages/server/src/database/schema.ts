@@ -243,6 +243,8 @@ export const comments = pgTable(
     createdAt: instant("created_at").notNull(),
     editedAt: instant("edited_at"),
     deletedAt: instant("deleted_at"),
+    /** The version of its task that the change it was made with brought it to. */
+    withVersion: integer("with_version").$type<Version>(),
     version: version()
   },
   (table) => [index("comments_task").on(table.taskId, table.createdAt)]

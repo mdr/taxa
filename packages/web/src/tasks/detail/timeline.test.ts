@@ -32,6 +32,21 @@ const described = (entry: TimelineEntry): string => {
 }
 
 describe("timeline", () => {
+  it("joins a comment to the change it was made with, but shows it alone when that change is hidden", () => {
+    const changes = [
+      makeChange("2026-01-05T09:00:00.000Z", 2, ActivityType.TASK_STATUS_CHANGED),
+      makeChange("2026-01-05T09:01:00.000Z", 3, ActivityType.TASK_UPDATED, { priority: { to: "HIGH" } })
+    ]
+    const comments = [
+      { ...makeComment("2026-01-05T09:00:00.000Z", "Posted it"), withVersion: 2 },
+      { ...makeComment("2026-01-05T09:01:00.000Z", "Bumped it"), withVersion: 3 }
+    ]
+    const [first, second, ...rest] = timeline(changes, comments, false)
+    expect(first).toMatchObject({ type: TimelineEntryType.CHANGE, comment: { body: "Posted it" } })
+    expect(second).toMatchObject({ type: TimelineEntryType.COMMENT, comment: { body: "Bumped it" } })
+    expect(rest).toEqual([])
+  })
+
   it("puts changes and comments in the order they happened, changes first at the same moment", () => {
     const entries = timeline(
       [

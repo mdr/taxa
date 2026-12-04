@@ -5,6 +5,7 @@ import { TaskIdSchema } from "../ids.ts"
 import { OccurrenceOutcome, RepeatRequestSchema } from "./repeat.ts"
 import { flavoured, type Minutes } from "../units.ts"
 import { MAX_TAGS, TagSchema } from "./tags.ts"
+import { CommentWithChangeSchema } from "../comments/comment.ts"
 import { ChecklistTextSchema, MAX_CHECKLIST_ITEMS } from "./checklist.ts"
 
 const TitleSchema = z.string().trim().min(1).max(500)
@@ -66,7 +67,8 @@ export const UpdateTaskRequestSchema = z.object({
   /** Tags to take off, in any case. */
   removeTags: z.array(TagSchema).max(MAX_TAGS).default([]),
   /** Markdown to add at the end of the notes, after a blank line, keeping what's there: for progress notes. */
-  appendNotes: z.string().trim().min(1).max(100_000).optional()
+  appendNotes: z.string().trim().min(1).max(100_000).optional(),
+  comment: CommentWithChangeSchema
 })
 
 export type UpdateTaskRequest = z.input<typeof UpdateTaskRequestSchema>
@@ -84,7 +86,8 @@ export const ChangeStatusRequestSchema = z.object({
    * agent, which is just marking it for them. Who made the change is still
    * the agent, as the activity says.
    */
-  forPerson: z.boolean().optional()
+  forPerson: z.boolean().optional(),
+  comment: CommentWithChangeSchema
 })
 
 export type ChangeStatusRequest = z.input<typeof ChangeStatusRequestSchema>
@@ -93,7 +96,8 @@ export type ChangeStatusRequest = z.input<typeof ChangeStatusRequestSchema>
 export const RecordOccurrenceRequestSchema = z.object({
   outcome: z.enum([OccurrenceOutcome.DONE, OccurrenceOutcome.SKIPPED]),
   /** The date it's for, which must be the task's scheduled date, so a retry, or another tab, can't do it twice. By default, whatever it's at. */
-  date: IsoDateSchema.optional()
+  date: IsoDateSchema.optional(),
+  comment: CommentWithChangeSchema
 })
 
 export type RecordOccurrenceRequest = z.input<typeof RecordOccurrenceRequestSchema>

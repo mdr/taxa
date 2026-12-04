@@ -8,6 +8,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
+- **Say why with a change.** `taxa done H-41 --comment "Posted the parcel"` (and `start`, `wait`, `unwait`, `cancel`, `reopen` and `edit`) saves a comment together with the change, or neither if the change is refused. The task's timeline shows them as one entry, "Marked done" with the comment under it. It's for agents mainly; the web app only shows it.
 - **Filter, group and sort any task list.** Every list has **Filter** and **View** buttons in its header. Filter narrows by status (including done and cancelled), when (including Someday), deadline (overdue, this week, any), tag, having a checklist, and repeating; each filter shows as a chip under the header that you can take off, or **Clear all**. View groups tasks by status, when or tag (Deadlines still groups by due date unless you turn it off) and sorts them by due date, title, ref or recently changed. A domain's list also has a bar of its tags, with how many tasks each has, to narrow to one in a click. Your choices are kept in the page's address, so they survive a reload and can be shared as a link.
 
 ### Changed

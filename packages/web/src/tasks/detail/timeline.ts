@@ -10,6 +10,8 @@ interface ChangeEntry {
   type: TimelineEntryType.CHANGE
   at: string
   change: Activity
+  /** The comment made with it, shown under it. */
+  comment: Comment | undefined
 }
 
 interface CommentEntry {
@@ -43,16 +45,28 @@ const isNotable = (change: Activity): boolean =>
 
 /**
  * A task's changes and comments, oldest first; a change made at the same
- * moment as a comment comes first. Unless all are asked for, only the
- * changes that matter.
+ * moment as a comment comes first. A comment made with a change is joined to
+ * it, if the change is shown. Unless all are asked for, only the changes
+ * that matter.
  */
-export const timeline = (changes: readonly Activity[], comments: readonly Comment[], all: boolean): TimelineEntry[] =>
-  [
-    ...changes
-      .filter((change) => all || isNotable(change))
-      .map((change): TimelineEntry => ({ type: TimelineEntryType.CHANGE, at: change.at, change })),
-    ...comments.map((comment): TimelineEntry => ({ type: TimelineEntryType.COMMENT, at: comment.createdAt, comment }))
+export const timeline = (changes: readonly Activity[], comments: readonly Comment[], all: boolean): TimelineEntry[] => {
+  const shown = changes.filter((change) => all || isNotable(change))
+  const joined = new Map<number, Comment>()
+  for (const comment of comments)
+    if (comment.withVersion !== undefined && shown.some(({ version }) => version === comment.withVersion))
+      joined.set(comment.withVersion, comment)
+  return [
+    ...shown.map((change): TimelineEntry => ({
+      type: TimelineEntryType.CHANGE,
+      at: change.at,
+      change,
+      comment: joined.get(change.version)
+    })),
+    ...comments
+      .filter((comment) => comment !== joined.get(comment.withVersion ?? 0))
+      .map((comment): TimelineEntry => ({ type: TimelineEntryType.COMMENT, at: comment.createdAt, comment }))
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
 
 /** How many changes go without saying, hidden unless all are asked for. */
 export const hiddenCount = (changes: readonly Activity[]): number =>

@@ -70,7 +70,7 @@ taxa start H-142                    # you're working on it: a claim others can s
 taxa start H-142 --for-person       # your user is working on it; you're just marking it
 taxa wait H-142 --on "Dave's quote" --follow-up mon
 taxa unwait H-142                   # no longer waiting: open again
-taxa done H-142
+taxa done H-142 --comment "Posted it; tracking 1Z999"   # --comment: why or what, shown with the change
 taxa cancel H-142 --reason "Not needed after all"
 taxa reopen H-142                   # back from done or cancelled
 taxa delete H-142                   # soft: taxa restore brings it back; taxa list --deleted shows the bin
@@ -185,12 +185,16 @@ taxa delete-event <id>              # taxa restore-event <id> brings it back
   replaces them all. Report progress with `taxa comment`, which leaves the
   task as it is.
 - **Say what happened.** As you go, and when you finish, add a short
-  comment: what you did, what you found, what's left. Don't mark something
+  comment: what you did, what you found, what's left. When you change a
+  task's status (`done`, `start`, `wait`, `unwait`, `cancel`, `reopen`) or
+  edit it, say why or what in `--comment "..."` on that command: it's saved
+  with the change and shown joined to it, so use `taxa comment` only for
+  what isn't a change. Don't mark something
   done you haven't checked. Link files on this Mac as
   `[letter.md](vscode://file/<absolute path>/letter.md)`, which opens them in
   VS Code; `file://` links don't work.
 - **Blocked?** `taxa wait H-142 --on "..."` with a comment saying why, rather
-  than leaving it in progress. What's left over that's new work is a new
+  than leaving it in progress (`--comment` on `wait` is the place). What's left over that's new work is a new
   task with `--follows-on`.
 - **Ask before deleting or cancelling** anything you didn't create, or
   changing the priority, dates or domain of your user's tasks: suggest it in a

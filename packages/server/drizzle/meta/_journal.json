@@ -127,6 +127,13 @@
       "when": 1796394542263,
       "tag": "0017_activity_replaced",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796421898508,
+      "tag": "0018_comment_with_version",
+      "breakpoints": true
     }
   ]
 }

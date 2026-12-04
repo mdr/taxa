@@ -1,6 +1,7 @@
 import { browserTimeZone } from "../../dates/browser-time-zone.ts"
 import { activityParts } from "@taxa/shared/activity/activity-text"
 import type { Activity } from "@taxa/shared/activity/activity"
+import type { Comment } from "@taxa/shared/comments/comment"
 import type { Domain } from "@taxa/shared/domains/domain"
 import { realClock } from "@taxa/shared/clock"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
@@ -54,7 +55,15 @@ const NotesBefore = ({ notes, restore }: { notes: string; restore: (notes: strin
   </details>
 )
 
-const ChangeRow = ({ entry, context }: { entry: Activity; context: RowContext }) => {
+const ChangeRow = ({
+  entry,
+  comment,
+  context
+}: {
+  entry: Activity
+  comment: Comment | undefined
+  context: RowContext
+}) => {
   const { actor, action } = activityParts(entry, context)
   const notesBefore = entry.changes["notes"]?.from
   return (
@@ -73,6 +82,13 @@ const ChangeRow = ({ entry, context }: { entry: Activity; context: RowContext })
         </div>
         {typeof notesBefore === "string" && notesBefore.trim() !== "" && (
           <NotesBefore notes={notesBefore} restore={context.restoreNotes} />
+        )}
+        {comment && (
+          <MarkdownView
+            markdown={comment.body}
+            className={styles.withComment}
+            testId={activityListTestIds.changeComment}
+          />
         )}
       </div>
     </li>
@@ -168,7 +184,9 @@ export const ActivityList = ({
                   />
                 )
               case TimelineEntryType.CHANGE:
-                return <ChangeRow key={item.change.sequence} entry={item.change} context={context} />
+                return (
+                  <ChangeRow key={item.change.sequence} entry={item.change} comment={item.comment} context={context} />
+                )
             }
           })}
         </ol>

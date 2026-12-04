@@ -108,4 +108,17 @@ describe("taxa comment", () => {
       "Thanks"
     ])
   })
+
+  it("saves a comment with a status change, given --comment", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const claude = await matt.agent("Claude Code")
+    const parcel = await matt.addTask("Post the parcel")
+    const done = await taxaAs(server, claude.secret, ["done", parcel.ref, "--comment", "Posted; tracking 1Z999"])
+    expect(done.exitCode).toBe(ExitCode.OK)
+    expect(await matt.client.task(parcel.ref)).toMatchObject({ status: "DONE", version: parcel.version + 1 })
+    expect(await matt.client.comments(parcel.ref)).toMatchObject([
+      { body: "Posted; tracking 1Z999", withVersion: parcel.version + 1 }
+    ])
+  })
 })

@@ -21,6 +21,7 @@ export const commentOf = (row: CommentRow, actorOf: (ids: ActorIds) => Actor): C
   createdAt: row.createdAt.toISOString(),
   ...(row.editedAt && { editedAt: row.editedAt.toISOString() }),
   ...(row.deletedAt && { deletedAt: row.deletedAt.toISOString() }),
+  ...(row.withVersion !== null && { withVersion: row.withVersion }),
   version: row.version
 })
 

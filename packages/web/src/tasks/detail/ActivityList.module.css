@@ -144,3 +144,11 @@
 .restore:hover {
   background: var(--sidebar);
 }
+
+.withComment {
+  margin: 0.4rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
+  color: var(--text);
+  font-size: 0.875rem;
+}

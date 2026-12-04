@@ -15,6 +15,7 @@ import { ProblemError } from "../http/problem-error.ts"
 import { applyWithin } from "../kinds/apply-op.ts"
 import type { Change, OpRun, ServerKind } from "../kinds/server-kind.ts"
 import { logStopped, stopDeletedTask } from "../sessions/deleted-tasks.ts"
+import { commentWithChange } from "./change-comments.ts"
 import { madeTasksReverted } from "./made-tasks.ts"
 import { occurrencesRecorded, occurrencesReverted } from "./occurrence-effects.ts"
 
@@ -63,6 +64,7 @@ export const taskEffects = async (run: OpRun, change: TaskChange, taskKind: Task
     await occurrencesReverted(tx, now, version, reverts.changes)
   } else {
     await occurrencesRecorded(run, id, version, outcome.changes)
+    await commentWithChange(run, id, version, change.request)
     if (isOp(change.type, TaskOp.CHECKLIST)) await itemMadeTask(run, change, taskKind)
   }
   if (outcome.deletion === Deletion.DELETE || outcome.deletion === Deletion.UNCREATE)

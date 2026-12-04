@@ -22,10 +22,15 @@ export const CommentSchema = z.object({
   editedAt: z.iso.datetime().optional(),
   /** When it was deleted, if it has been: it can be restored. Lists leave deleted comments out. */
   deletedAt: z.iso.datetime().optional(),
+  /** The version of its task that the change it came with brought it to: the timeline shows them together. */
+  withVersion: VersionSchema.optional(),
   version: VersionSchema
 })
 
 export type Comment = z.infer<typeof CommentSchema>
+
+/** A comment to save with a change to its task, shown with it in the timeline: why, or what happened. */
+export const CommentWithChangeSchema = BodySchema.optional()
 
 export const AddCommentRequestSchema = z.object({
   /** Chosen by the client (a UUIDv7), so it can show the comment at once. */

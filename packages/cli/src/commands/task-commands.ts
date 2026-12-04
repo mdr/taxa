@@ -35,6 +35,7 @@ import {
   TASK_FIELD_OPTIONS
 } from "../input/task-input.ts"
 import type { RepeatRequest } from "@taxa/shared/tasks/repeat"
+import { COMMENT_HELP, COMMENT_OPTION, commentOption } from "../input/comment-option.ts"
 import { ifVersion, VERSION_HELP, VERSION_OPTION } from "../input/version-option.ts"
 
 const ALL_WHENS = Object.values(When).join(",")
@@ -200,6 +201,7 @@ ${TASK_FIELD_HELP}
   --untag NAME          Take a tag off; again for more
   --append-notes TEXT   Add to the end of the notes, keeping what's there (for progress, taxa comment)
   --clear FIELDS        Empty these fields, e.g. due,estimate (due, scheduled, at, start, estimate, horizon, follows-on, repeat)
+${COMMENT_HELP}
 ${VERSION_HELP}
 With -, stdin holds {"set": {...}, "clear": [...], "addTags": [...], "removeTags": [...], "appendNotes": "..."},
 as the API's UpdateTaskRequest.
@@ -210,6 +212,7 @@ ${MANY_HELP}`,
     untag: { type: "string", multiple: true },
     "append-notes": { type: "string" },
     clear: { type: "string" },
+    ...COMMENT_OPTION,
     ...VERSION_OPTION
   },
   run: async (context, values, positionals) => {
@@ -220,7 +223,7 @@ ${MANY_HELP}`,
     return eachTask(context, refs, values, async (each, ref, many) => {
       const updated = await each.client.updateTask(
         ref,
-        typed ?? (await editRequest(each, ref, values)),
+        { ...(typed ?? (await editRequest(each, ref, values))), ...commentOption(values) },
         ifVersion(values)
       )
       if (many) print(each, linked(each, updated), () => confirmation("Edited", updated, each))

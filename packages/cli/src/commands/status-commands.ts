@@ -17,6 +17,7 @@ import {
   type OptionValues
 } from "../command.ts"
 import { STATUS_TEXT } from "@taxa/shared/tasks/task-text"
+import { COMMENT_HELP, COMMENT_OPTION, commentOption } from "../input/comment-option.ts"
 import { ifVersion, VERSION_HELP, VERSION_OPTION } from "../input/version-option.ts"
 import { eachTask, MANY_HELP, REFS } from "./each-task.ts"
 
@@ -46,10 +47,10 @@ const statusCommand = ({
 }: StatusCommandSpec): Command => ({
   name,
   summary,
-  usage: `${REFS}${usage ? ` ${usage}` : ""}\n${VERSION_HELP}\n${MANY_HELP}`,
-  options: { ...options, ...VERSION_OPTION },
+  usage: `${REFS}${usage ? ` ${usage}` : ""}\n${COMMENT_HELP}\n${VERSION_HELP}\n${MANY_HELP}`,
+  options: { ...options, ...COMMENT_OPTION, ...VERSION_OPTION },
   run: async (context, values, positionals) => {
-    const asked = { status, ...request?.(values, context) }
+    const asked = { status, ...request?.(values, context), ...commentOption(values) }
     return eachTask(context, positionals, values, async (each, ref) =>
       changed(each, await each.client.changeStatus(ref, asked, ifVersion(values)), verb)
     )
@@ -83,9 +84,10 @@ const deletion = (name: string, summary: string, verb: string, versioned: boolea
 const recorded = async (
   context: CommandContext,
   task: Task,
-  outcome: OccurrenceOutcome.DONE | OccurrenceOutcome.SKIPPED
+  outcome: OccurrenceOutcome.DONE | OccurrenceOutcome.SKIPPED,
+  comment: { comment?: string } = {}
 ): Promise<ExitCode> => {
-  const moved = await context.client.recordOccurrence(task.ref, { outcome, date: task.scheduled })
+  const moved = await context.client.recordOccurrence(task.ref, { outcome, date: task.scheduled, ...comment })
   const today = context.today()
   const verb = outcome === OccurrenceOutcome.DONE ? "Done" : "Skipped"
   const next = moved.scheduled === undefined ? "" : `; next ${formatDay(moved.scheduled, today)}`
@@ -103,22 +105,24 @@ const done: Command = {
   summary: "Mark a task done; a repeating one, done this time",
   usage: `${REFS} [--stop-repeating]
   --stop-repeating      A repeating task: stop it repeating, and mark it done for good
+${COMMENT_HELP}
 ${VERSION_HELP}
 ${MANY_HELP}`,
-  options: { "stop-repeating": { type: "boolean" }, ...VERSION_OPTION },
+  options: { "stop-repeating": { type: "boolean" }, ...COMMENT_OPTION, ...VERSION_OPTION },
   run: async (context, values, positionals) =>
     eachTask(context, positionals, values, (each, ref) => doneOne(each, ref, values))
 }
 
 const doneOne = async (context: CommandContext, ref: string, values: OptionValues): Promise<ExitCode> => {
   const task = await context.client.task(ref)
-  if (task.repeat && values["stop-repeating"] !== true) return recorded(context, task, OccurrenceOutcome.DONE)
+  if (task.repeat && values["stop-repeating"] !== true)
+    return recorded(context, task, OccurrenceOutcome.DONE, commentOption(values))
   const stopped = task.repeat
     ? await context.client.updateTask(ref, { clear: [ClearableField.REPEAT] }, ifVersion(values))
     : task
   const finished = await context.client.changeStatus(
     ref,
-    { status: TaskStatus.DONE },
+    { status: TaskStatus.DONE, ...commentOption(values) },
     task.repeat ? stopped.version : ifVersion(values)
   )
   return changed(context, finished, "Done:")
