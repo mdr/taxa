@@ -27,6 +27,19 @@ describe("a comment with a change", () => {
     expect(log.at(-1)).toMatchObject({ type: ActivityType.TASK_STATUS_CHANGED, version: done.version })
   })
 
+  it("is saved as an ordinary comment when the change changes nothing", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const parcel = await matt.addTask("Post the parcel")
+    const done = await matt.client.changeStatus(parcel.ref, { status: TaskStatus.DONE })
+
+    const again = await matt.client.changeStatus(parcel.ref, { status: TaskStatus.DONE, comment: "Tracking 1Z999" })
+
+    expect(again.version).toBe(done.version)
+    expect(await matt.client.comments(parcel.ref)).toMatchObject([{ body: "Tracking 1Z999" }])
+    expect((await matt.client.comments(parcel.ref))[0]).not.toHaveProperty("withVersion")
+  })
+
   it("is not saved when the change is refused", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

@@ -83,6 +83,8 @@ export interface ServerKind<State, Shown, Id extends EntityId> {
   logged(shown: Shown): { name: string; fields: LogFields }
   /** What a change does to other records, in the same transaction. */
   effects(run: OpRun, change: Change<State, Id>, self: ServerKind<State, Shown, Id>): Promise<void>
+  /** What a request that changed nothing still does, in the same transaction. */
+  unchanged?(run: OpRun, id: Id, request: unknown): Promise<void>
   /** Says "that event" where a refused undo would name the fields it would put back: for a kind whose fields are none of a reader's concern. */
   refusesByRecord?: true
   /** Refuses an undo that the fields alone can't rule out. */

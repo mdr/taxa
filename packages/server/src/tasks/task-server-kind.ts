@@ -8,6 +8,7 @@ import { domainForNewTask, findDomain } from "../domains/domain-store.ts"
 import { asAsked, bound } from "../kinds/server-kind.ts"
 import { LOG_CODES } from "../telemetry/log.ts"
 import { followsOnIdFor } from "./follow-ons.ts"
+import { commentWithChange } from "./change-comments.ts"
 import { refuseDeletedDomain, taskEffects, type TaskServerKind } from "./task-effects.ts"
 import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.ts"
 import { findAnyTask, findTask, taskIdExists } from "./task-store.ts"
@@ -107,5 +108,6 @@ export const TASK_SERVER_KIND: TaskServerKind = {
     fields: { taskId: task.id, taskRef: task.ref, domainId: task.domainId, version: task.version }
   }),
   effects: taskEffects,
+  unchanged: (run, id, request) => commentWithChange(run, id, undefined, request),
   refuseUndo: refuseDeletedDomain
 }

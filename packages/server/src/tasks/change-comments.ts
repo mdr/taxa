@@ -11,11 +11,11 @@ import type { Version } from "@taxa/shared/units"
 
 const CommentedSchema = z.object({ comment: CommentWithChangeSchema })
 
-/** The comment a change was asked to come with, saved as a nested operation and linked to the version the change made. */
+/** The comment a change was asked to come with, saved as a nested operation and linked to the version the change made; with no version, because it changed nothing, an ordinary comment. */
 export const commentWithChange = async (
   run: OpRun,
   task: TaskId,
-  version: Version,
+  version: Version | undefined,
   request: unknown
 ): Promise<void> => {
   const { comment } = CommentedSchema.parse(request)
@@ -29,5 +29,5 @@ export const commentWithChange = async (
     ifMatch: undefined,
     seen: undefined
   })
-  await run.tx.update(comments).set({ withVersion: version }).where(eq(comments.id, id))
+  if (version !== undefined) await run.tx.update(comments).set({ withVersion: version }).where(eq(comments.id, id))
 }

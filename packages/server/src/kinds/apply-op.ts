@@ -145,8 +145,10 @@ export const applyWithin = async <State extends object, Shown, Id extends Entity
   const { outcome, activity, code, request, reverts, undoesVersion } = await planned(run, serverKind, op, target)
   const { state, changes } = outcome
   // A change that matches the record as it is has no effect: no new version, and nothing to log.
-  if (Object.keys(changes).length === 0)
+  if (Object.keys(changes).length === 0) {
+    await serverKind.unchanged?.(run, id, request)
     return { id, answer: { record: await serverKind.shown(tx, id), changed: false, changes, replaced: [] } }
+  }
   const version = (held?.version ?? 0) + 1
   if (held) await serverKind.save(tx, id, { outcome, version, now })
   else await serverKind.insert(tx, id, state, { caller, now })
