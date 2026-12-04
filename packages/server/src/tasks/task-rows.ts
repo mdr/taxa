@@ -6,9 +6,10 @@ import type { ChecklistItem } from "@taxa/shared/tasks/checklist"
 import type { TaskId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
 import type { Instant } from "@taxa/shared/units"
-import type { ActorIds } from "../activity/actor-names.ts"
+import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import type { tasks } from "../database/schema.ts"
-import type { TaskState } from "./task-state.ts"
+import type { TaskState } from "@taxa/shared/tasks/kind/task-fields"
+import { Deletion, type Held } from "@taxa/shared/kinds/operation"
 import type { FoundTask } from "./task-store.ts"
 
 export type TaskRow = typeof tasks.$inferSelect
@@ -17,13 +18,6 @@ export type TaskValues = Omit<typeof tasks.$inferInsert, "id" | "number" | "crea
 const instantOf = (date: Date | null): number | undefined => date?.getTime()
 const dateOf = (instant: number | undefined): Date | null => (instant === undefined ? null : new Date(instant))
 const isoOf = (date: Date | null): string | undefined => date?.toISOString()
-
-export enum Deletion {
-  DELETE = "DELETE",
-  /** Deleted by undoing what made it: out of the bin too. */
-  UNCREATE = "UNCREATE",
-  RESTORE = "RESTORE"
-}
 
 /** When a task was put in its horizon, as stored: now, if it has one; none, if not. */
 export const horizonSetAtFor = (state: TaskState, now: number): Date | null => (state.horizon ? new Date(now) : null)
@@ -43,7 +37,7 @@ export const inProgressIdsOf = (row: TaskRow): ActorIds | undefined =>
       }
     : undefined
 
-export const stateOf = (row: TaskRow): TaskState => ({
+const stateOf = (row: TaskRow): TaskState => ({
   domainId: row.domainId,
   inboxUserId: row.inboxUserId ?? undefined,
   title: row.title,
@@ -109,6 +103,15 @@ const checklistOf = (row: TaskRow, itemTask: (id: TaskId) => ItemTask | undefine
     const task = taskId && itemTask(taskId)
     return task ? { id, text, done: task.done, task: { id: taskId, ref: task.ref } } : { id, text, done }
   })
+
+/** A task as operations find it. */
+export const heldOf = ({ row, prefix }: FoundTask): Held<TaskState> => ({
+  state: stateOf(row),
+  version: row.version,
+  deletedAt: instantOf(row.deletedAt),
+  uncreated: row.uncreated,
+  name: formatTaskRef(prefix, row.number)
+})
 
 /** A task as the API shows it. */
 export const taskOf = (

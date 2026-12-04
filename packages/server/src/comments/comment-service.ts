@@ -14,7 +14,7 @@ import { comments } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import { LOG_CODES, type ServerLogCode, type ServerLogger } from "../telemetry/log.ts"
-import { lookupOf } from "../tasks/task-service.ts"
+import { lookupOf } from "../tasks/task-lookup.ts"
 import { findTask, type FoundTask } from "../tasks/task-store.ts"
 import { authorIdsOf, commentOf, RESTORED_COMMENT, type CommentRow, type CommentValues } from "./comment-rows.ts"
 

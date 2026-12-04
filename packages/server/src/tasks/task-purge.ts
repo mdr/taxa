@@ -10,7 +10,7 @@ import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
 import { purge } from "./purging.ts"
-import { lookupOf } from "./task-service.ts"
+import { lookupOf } from "./task-lookup.ts"
 import { findTask, findTasks } from "./task-store.ts"
 
 /** Deletes a task in the bin for good. */

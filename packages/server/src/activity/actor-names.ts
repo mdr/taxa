@@ -1,15 +1,8 @@
-import type { AgentId, UserId } from "@taxa/shared/ids"
+import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import { inArray } from "drizzle-orm"
 import type { Actor } from "@taxa/shared/identity/actor"
 import type { Db } from "../database/database.ts"
 import { agents, users } from "../database/schema.ts"
-
-/** The ids of an actor, as rows hold them. */
-export interface ActorIds {
-  userId: UserId
-  agentId: AgentId | undefined
-  agentContext: string | undefined
-}
 
 /** Turns actors' ids into names, looking each person and agent up once. */
 export const actorsNamed = async (db: Db, ids: readonly ActorIds[]): Promise<(ids: ActorIds) => Actor> => {

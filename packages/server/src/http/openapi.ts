@@ -35,3 +35,11 @@ export const IfMatchHeaderSchema = z.object({
     description: 'The version you last saw, e.g. "3": the change is refused if the task has changed since.'
   })
 })
+
+/** What any change to a synced record may be sent with. */
+export const ChangeHeadersSchema = IfMatchHeaderSchema.extend({
+  "idempotency-key": z.string().optional().openapi({
+    description:
+      "Makes a retry safe: sent again with the same key, the change isn't made twice, and the first answer comes back. Use a new one for each change."
+  })
+})

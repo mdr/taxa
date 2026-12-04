@@ -1,3 +1,5 @@
+import { CoreOp } from "@taxa/shared/kinds/kind"
+import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import { and, eq, isNull } from "drizzle-orm"
 import type { z } from "zod"
 import { ProblemType } from "@taxa/shared/api/problem"
@@ -8,8 +10,8 @@ import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { sessions } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
-import { changeTaskStatus, tasksWithIds } from "../tasks/task-service.ts"
-import { undoTask } from "../tasks/task-undo.ts"
+import { tasksWithIds } from "../tasks/task-service.ts"
+import { taskOp } from "../tasks/task-ops.ts"
 import { changeTo } from "../activity/activity-store.ts"
 import { ActivityType } from "@taxa/shared/activity/activity"
 import { callerFields } from "../telemetry/change-fields.ts"
@@ -54,8 +56,8 @@ const moveTasks = async (
       task.repeat &&
       (await changeTo(db, task.id, task.version))?.type === ActivityType.TASK_OCCURRENCE_RECORDED
     )
-      await undoTask(db, log, caller, taskId, task.version, now)
-    if (from.includes(task.status)) await changeTaskStatus(db, log, caller, taskId, { status: to }, undefined, now)
+      await taskOp({ db, log }, caller, CoreOp.UNDO, taskId, { version: task.version }, now)
+    if (from.includes(task.status)) await taskOp({ db, log }, caller, TaskOp.STATUS, taskId, { status: to }, now)
   }
 }
 

@@ -1,0 +1,73 @@
+import { and, eq } from "drizzle-orm"
+import { ProblemType } from "@taxa/shared/api/problem"
+import type { KindName } from "@taxa/shared/kinds/kind"
+import type { OpAnswer } from "@taxa/shared/kinds/operation"
+import type { Instant } from "@taxa/shared/units"
+import type { Caller } from "../auth/caller.ts"
+import type { Db } from "../database/database.ts"
+import { idempotencyKeys } from "../database/schema.ts"
+import { ProblemError } from "../http/problem-error.ts"
+
+/** What's kept under an operation's id: `id` is the record's, which purging finds it by. */
+interface Kept {
+  id: string
+  kind: KindName
+  type: string
+  answer: OpAnswer<unknown>
+}
+
+interface Asked {
+  key: string
+  kind: KindName
+  type: string
+}
+
+const LONGEST_KEY = 200
+
+/** An operation's id as it's kept. */
+export const keyOf = (id: string | undefined): string | undefined => id?.slice(0, LONGEST_KEY) || undefined
+
+/**
+ * Claims an operation's id, in the operation's own transaction, so the claim
+ * and the change commit together or not at all. Undefined if it's new. If
+ * it's been used, the answer kept then: a second request arriving while the
+ * first is still under way waits here for it to finish.
+ */
+export const claimed = async (
+  tx: Db,
+  caller: Caller,
+  { key, kind, type }: Asked,
+  now: Instant
+): Promise<OpAnswer<unknown> | undefined> => {
+  const mine = and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key))
+  const claim = await tx
+    .insert(idempotencyKeys)
+    .values({ userId: caller.user.id, key, createdAt: new Date(now), status: 200, body: {} })
+    .onConflictDoNothing()
+    .returning({ key: idempotencyKeys.key })
+  if (claim.length > 0) return undefined
+  const [seen] = await tx.select({ body: idempotencyKeys.body }).from(idempotencyKeys).where(mine)
+  const kept = seen?.body as Partial<Kept> | undefined
+  // Kept before answers said what they were for: the record alone.
+  if (kept?.answer === undefined) return { record: kept, changed: false, changes: {}, replaced: [] }
+  if (kept.kind !== kind || kept.type !== type)
+    throw new ProblemError(
+      ProblemType.INVALID_REQUEST,
+      "That Idempotency-Key has been used for a different change: send a new one with each change, and the same one only to retry it."
+    )
+  return kept.answer
+}
+
+/** Keeps an operation's answer under its id, for any retry. */
+export const keep = async (
+  tx: Db,
+  caller: Caller,
+  { key, kind, type }: Asked,
+  kept: Omit<Kept, "kind" | "type">
+): Promise<void> => {
+  const body: Kept = { ...kept, kind, type }
+  await tx
+    .update(idempotencyKeys)
+    .set({ body })
+    .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
+}

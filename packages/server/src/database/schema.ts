@@ -20,6 +20,7 @@ import {
 import type { SessionOutcome } from "@taxa/shared/sessions/session"
 import type { EventWhen, Firmness } from "@taxa/shared/events/event"
 import type { ActivityType, FieldChange } from "@taxa/shared/activity/activity"
+import type { Replaced } from "@taxa/shared/kinds/operation"
 import type { EntityId } from "../activity/entity-id.ts"
 import type { IsoDate, IsoTime, TimeZone } from "@taxa/shared/dates/plain-date"
 import type { DomainPrefix } from "@taxa/shared/domains/domain"
@@ -217,6 +218,8 @@ export const activity = pgTable(
     version: integer("version").$type<Version>().notNull(),
     /** When the change undid an earlier one, the version that one brought it to. */
     undoesVersion: integer("undoes_version").$type<Version>(),
+    /** The fields where the change replaced what someone else had set since its maker last looked. */
+    replaced: jsonb("replaced").$type<Replaced[]>(),
     changes: jsonb("changes").$type<Record<string, FieldChange>>().notNull()
   },
   (table) => [index("activity_entity").on(table.entityId, table.sequence)]

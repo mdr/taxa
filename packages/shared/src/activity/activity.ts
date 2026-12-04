@@ -40,6 +40,20 @@ export const ActivitySchema = z.object({
   version: flavoured<Version>(z.number().int()),
   /** When the change undid an earlier one, the version that one brought it to. */
   undoesVersion: flavoured<Version>(z.number().int()).optional(),
+  /**
+   * Where the change replaced what someone else had set since its maker
+   * last looked: the field (or the group of fields that change together),
+   * the version their change made, and who they were.
+   */
+  replaced: z
+    .array(
+      z.object({
+        field: z.string(),
+        version: flavoured<Version>(z.number().int()),
+        by: ActorSchema.optional()
+      })
+    )
+    .optional(),
   /** What changed, field by field. */
   changes: z.record(z.string(), FieldChangeSchema)
 })

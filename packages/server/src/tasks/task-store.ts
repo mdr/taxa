@@ -40,6 +40,18 @@ export const findTask = async (db: Db, userId: UserId, ref: TaskLookup, forUpdat
   return foundOf(found)
 }
 
+/** A task named by ref, whoever can see it, locked until the transaction ends: for what the server does itself. */
+export const findAnyTask = async (db: Db, ref: TaskLookup, forUpdate = false): Promise<FoundTask> => {
+  const query = db
+    .select({ row: tasks, prefix: domains.prefix })
+    .from(tasks)
+    .innerJoin(domains, eq(domains.id, tasks.domainId))
+    .where(ref.type === "ID" ? eq(tasks.id, ref.id) : eq(tasks.number, ref.number))
+  const [found] = forUpdate ? await query.for("update", { of: tasks }) : await query
+  if (!found) throw new ProblemError(ProblemType.NOT_FOUND, "There's no such task.")
+  return foundOf(found)
+}
+
 export interface TaskFilter {
   domainId: DomainId | undefined
   statuses: readonly TaskStatus[]

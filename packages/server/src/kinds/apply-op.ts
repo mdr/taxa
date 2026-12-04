@@ -1,0 +1,204 @@
+import type { ActivityType } from "@taxa/shared/activity/activity"
+import { ProblemType } from "@taxa/shared/api/problem"
+import { dateIn } from "@taxa/shared/dates/plain-date"
+import { uuidv7, type DomainId } from "@taxa/shared/ids"
+import { deleted, restored, uncreated } from "@taxa/shared/kinds/deletion"
+import { CoreOp, coreOpOf } from "@taxa/shared/kinds/kind"
+import type { Held, OpAnswer, OpContext, OpRequest, Outcome } from "@taxa/shared/kinds/operation"
+import type { LoggedChange } from "@taxa/shared/kinds/revert"
+import type { Instant, Version } from "@taxa/shared/units"
+import { recordActivity } from "../activity/activity-store.ts"
+import type { EntityId } from "../activity/entity-id.ts"
+import type { Caller } from "../auth/caller.ts"
+import type { Db } from "../database/database.ts"
+import { ProblemError } from "../http/problem-error.ts"
+import { callerFields } from "../telemetry/change-fields.ts"
+import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
+import { claimed, keep, keyOf } from "./op-idempotency.ts"
+import { replacedSince } from "./op-replaced.ts"
+import { checked, ruled } from "./op-request.ts"
+import { undone } from "./op-undo.ts"
+import type { OpRun, ServerKind, Target } from "./server-kind.ts"
+
+/** What the core changes records through. */
+export interface Core {
+  db: Db
+  log: ServerLogger
+}
+
+/** What an operation comes to, before anything's saved. */
+interface Planned<State> {
+  outcome: Outcome<State>
+  /** What the activity log calls it, unless the outcome says otherwise. */
+  activity: ActivityType | undefined
+  code: ServerLogCode
+  request: unknown
+  reverts?: LoggedChange
+  undoesVersion?: Version
+}
+
+const contextOf = ({ caller, now }: OpRun): OpContext => ({
+  actor: { userId: caller.user.id, agentId: caller.agent?.id, agentContext: caller.agentContext },
+  now,
+  today: dateIn(caller.user.timeZone, now),
+  newId: () => uuidv7(now)
+})
+
+/** One of the core's own operations on a record: delete, restore, uncreate or undo. */
+const corePlanned = async <State extends object, Shown, Id extends EntityId>(
+  run: OpRun,
+  serverKind: ServerKind<State, Shown, Id>,
+  op: OpRequest,
+  { id, held }: { id: Id; held: Held<State> }
+): Promise<Planned<State> | undefined> => {
+  const coreOp = coreOpOf(op.type)
+  if (coreOp === undefined) return undefined
+  const { kind, codes } = serverKind
+  const context = contextOf(run)
+  const { request } = op
+  switch (coreOp) {
+    case CoreOp.DELETE:
+      return { outcome: deleted(held, context), activity: kind.history?.deleted, code: codes.deleted, request }
+    case CoreOp.UNCREATE:
+      return { outcome: uncreated(held, context), activity: kind.history?.deleted, code: codes.deleted, request }
+    case CoreOp.RESTORE:
+      return { outcome: restored(held), activity: kind.history?.restored, code: codes.restored, request }
+    case CoreOp.UNDO:
+      return {
+        ...(await undone(run, serverKind, id, held, request, context)),
+        activity: undefined,
+        code: codes.undone,
+        request
+      }
+  }
+}
+
+/** What an operation would do to its record, by the kind's rules: nothing's saved yet. */
+const planned = async <State extends object, Shown, Id extends EntityId>(
+  run: OpRun,
+  serverKind: ServerKind<State, Shown, Id>,
+  op: OpRequest,
+  target: Target<State, Id>
+): Promise<Planned<State>> => {
+  const { id, held } = target
+  const core = held && (await corePlanned(run, serverKind, op, { id, held }))
+  if (core) return core
+  const bound = serverKind.operations[op.type]
+  if (!bound)
+    throw new ProblemError(ProblemType.INVALID_REQUEST, `A ${serverKind.kind.noun} has no operation ${op.type}.`)
+  const { operation, code } = bound
+  const request = await bound.resolve(run, checked(operation.request, op.request), target)
+  const context = contextOf(run)
+  const outcome = ruled(() => {
+    if (operation.creates) return operation.apply(request, context)
+    if (!held) throw new Error(`${op.type} needs a ${serverKind.kind.noun} that exists`)
+    return operation.apply(held, request, context)
+  })
+  return { outcome, activity: operation.activity, code, request }
+}
+
+/** The record an operation is for: found and locked, or, for one that creates, not there yet. */
+const targetOf = async <State extends object, Shown, Id extends EntityId>(
+  { tx, caller }: OpRun,
+  serverKind: ServerKind<State, Shown, Id>,
+  op: OpRequest,
+  unseen: boolean
+): Promise<Target<State, Id>> => {
+  const { kind } = serverKind
+  if (serverKind.operations[op.type]?.operation.creates) {
+    const id = serverKind.idOf(op.record)
+    if (await serverKind.exists(tx, id))
+      throw new ProblemError(ProblemType.INVALID_REQUEST, `A ${kind.noun} with id ${id} already exists.`)
+    return { id, held: undefined }
+  }
+  const found = await serverKind.find(tx, unseen ? undefined : caller, op.record)
+  if (op.ifMatch !== undefined && op.ifMatch !== found.held.version)
+    throw new ProblemError(
+      ProblemType.VERSION_CONFLICT,
+      `${found.held.name} has changed since version ${op.ifMatch}: it's at version ${found.held.version} now.`,
+      await serverKind.shown(tx, found.id)
+    )
+  return found
+}
+
+export interface Applied<Shown, Id> {
+  id: Id
+  answer: OpAnswer<Shown>
+}
+
+/**
+ * Applies one operation in a transaction already begun: for the operation a
+ * request asks for, and for those it sets off on other records. `unseen`
+ * reaches a record the caller can't see, as an effect may need to.
+ */
+export const applyWithin = async <State extends object, Shown, Id extends EntityId>(
+  run: OpRun,
+  serverKind: ServerKind<State, Shown, Id>,
+  op: OpRequest,
+  { unseen = false }: { unseen?: boolean } = {}
+): Promise<Applied<Shown, Id>> => {
+  const { tx, caller, now } = run
+  const { kind } = serverKind
+  const target = await targetOf(run, serverKind, op, unseen)
+  const { id, held } = target
+  const { outcome, activity, code, request, reverts, undoesVersion } = await planned(run, serverKind, op, target)
+  const { state, changes } = outcome
+  // A change that matches the record as it is has no effect: no new version, and nothing to log.
+  if (Object.keys(changes).length === 0)
+    return { id, answer: { record: await serverKind.shown(tx, id), changed: false, changes, replaced: [] } }
+  const version = (held?.version ?? 0) + 1
+  if (held) await serverKind.save(tx, id, { outcome, version, now })
+  else await serverKind.insert(tx, id, state, now)
+  // Its own line first, then those of what it sets off.
+  const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
+  run.committed.push((log) => line.write(log))
+  await serverKind.effects(run, { type: op.type, id, before: held, outcome, version, request, reverts }, serverKind)
+  const replaced =
+    held && op.seen !== undefined ? await replacedSince(tx, caller, id, op.seen, kind.fields, changes) : []
+  const type = outcome.activity ?? activity
+  if (type !== undefined)
+    await recordActivity(tx, caller, now, {
+      type,
+      entityId: id,
+      domainId: state[kind.scope.domain] as DomainId | undefined,
+      version,
+      ...(undoesVersion !== undefined && { undoesVersion }),
+      ...(replaced.length > 0 && { replaced }),
+      changes
+    })
+  const record = await serverKind.shown(tx, id)
+  line.write = (log) => {
+    const { name, fields } = serverKind.logged(record)
+    log.info(code, `${name} changed`, { ...callerFields(caller), ...fields, fields: Object.keys(changes).join(",") })
+  }
+  return { id, answer: { record, changed: true, changes, replaced } }
+}
+
+/**
+ * The only way a synced record changes. In one transaction: claims the
+ * operation's id, so asking twice changes things once; finds the record,
+ * locked, as its caller sees it; refuses a stale `ifMatch`; applies the
+ * kind's rules; saves the record with its version one up; runs what the
+ * change sets off; and logs it in the record's activity, with whatever of
+ * someone else's it replaced.
+ */
+export const applyOp = async <State extends object, Shown, Id extends EntityId>(
+  { db, log }: Core,
+  caller: Caller,
+  serverKind: ServerKind<State, Shown, Id>,
+  op: OpRequest,
+  now: Instant
+): Promise<OpAnswer<Shown>> => {
+  const committed: ((log: ServerLogger) => void)[] = []
+  const key = keyOf(op.id)
+  const asked = key === undefined ? undefined : { key, kind: serverKind.kind.name, type: op.type }
+  const answer = await db.transaction(async (tx) => {
+    const kept = asked && (await claimed(tx, caller, asked, now))
+    if (kept) return kept as OpAnswer<Shown>
+    const applied = await applyWithin({ tx, caller, now, committed }, serverKind, op)
+    if (asked) await keep(tx, caller, asked, applied)
+    return applied.answer
+  })
+  for (const write of committed) write(log)
+  return answer
+}

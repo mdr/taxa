@@ -1,7 +1,9 @@
 # Offline
 
 Status: **Agreed** (4 December 2026): the pattern and decisions 1–9 below,
-and Stage 0 first. Nothing here is built yet. It fills in
+and Stage 0 first. Stage 0's first slice is built: the contract, `applyOp`,
+and tasks moved onto it. Notes marked _As built_ say where the code differs
+from the design. Nothing else is built yet. It fills in
 "Concurrency, sync and offline" in [design.md](design.md) and Stage 5 of
 [plan.md](plan.md); where it departs from either, it says so, and those
 documents change once this is agreed.
@@ -141,6 +143,17 @@ interface Kind<R> {
 }
 ```
 
+_As built (slice 1), in `packages/shared/src/kinds/`:_ a kind is declared
+over its **state**, `Kind<State>`, not its wire shape. The state is the
+fields its operations change (`TaskState`), without its id, version and
+deletion, which the core keeps beside it (`Held`), or what's worked out to
+show it (a ref, people's names, an item's task). The wire shape is too far
+from what's stored for one `apply` to serve both: `inbox` against
+`inboxUserId`, names against ids. The web app will turn a record into its
+state when it starts predicting (Stage 4). `history` is the names the
+core's changes are logged under, or nothing. `lists` and `load` aren't
+declared yet: they come with the replica.
+
 ### Identity, version, deletion
 
 - **Id:** made by whoever creates it, a UUIDv7. A kind with a natural key
@@ -183,6 +196,12 @@ counts as one change replacing another, and what undo puts back.
 `LIST` items have ids made by the client, so an item added offline can be
 changed before it's sent, and applying an insert twice inserts once.
 
+_As built:_ four rules, `VALUE` (the table's `SCALAR`), `TEXT`, `SET` and
+`LIST`. `REFERENCE`, `GROUP` and `SERVER` are attributes of a `VALUE` field
+(`references`, `group`, `server`), as each merges as one value. A field
+also declares what people call it, for "you changed H-142's due date
+since".
+
 How each rule merges, and why these rules, is section 7.
 
 ### Operations
@@ -212,6 +231,21 @@ interface Operation<R, Request> {
 - **Applying must be safe to repeat** on a record that already includes the
   change. Setting, adding to a set, and inserting by id all are.
 
+_As built:_
+
+- An operation has two request types: its public body (`request`), and
+  that with what it names found (`Resolved`), a domain's prefix or a task's
+  ref turned into an id. The server's binding resolves, through what the
+  caller can see; `apply` is given the resolved one. The web app will
+  resolve from its replica.
+- `apply` refuses by throwing a `Refusal`, which the core answers as a
+  problem: the rules that refuse sit several calls down.
+- `OpContext` also carries `newId`, for what `apply` makes (checklist
+  items, occurrences), until items' ids come from the client.
+- `DELETE`, `RESTORE` and `UNDO` aren't declared by a kind: the core gives
+  them to every kind (`CoreOp`), with `UNCREATE` for its own use.
+- `needs` isn't declared yet: nothing is queued.
+
 ### Server-side effects
 
 What the server does beyond `apply`, in the same transaction. The rules:
@@ -229,6 +263,12 @@ What the server does beyond `apply`, in the same transaction. The rules:
   task's next date depends on the day the request arrives; the client's
   guess is only a guess. Replicache says the same of its mutators [34].
 
+_As built:_ `apply` logs beside the fields what the server must store
+elsewhere (`occurrence`, `missed`), and the kind's `effects` stores it, so
+`apply` stays pure and still predicts it. A nested operation may reach a
+record its caller can't see: undoing a checklist change uncreates the task
+made of an item, which is in its maker's Inbox.
+
 ### Undo
 
 A kind with `history` can be undone by the core, generically: take the
@@ -236,6 +276,10 @@ change that made a version, and put each field back to its `from` if it
 still holds its `to`; a create is uncreated, a delete restored. Refused if
 a field has changed since. This is `revertedState` in `task-state.ts`
 today, written three times.
+
+_As built:_ `reverted` in `kinds/revert.ts`. What a change logged beside
+its fields is turned round the same way, so the kind's `effects` can take
+it back.
 
 A kind without history can't be undone by the server. It either goes
 without (settings) or its operations have obvious inverses the client
@@ -302,6 +346,10 @@ Other kinds, briefly:
 - **Membership:** not a kind. Joining or leaving a domain changes a
   person's scope, which the feed reports specially (section 4).
 
+_As built:_ a task's `DELETE` and `RESTORE` are the core's. It has one more
+operation, `RENAME_TAG`: one task's part of renaming a tag everywhere, not
+offline.
+
 ### Adding a kind
 
 1. **`shared`:** its schema, and its `Kind`: scope, field rules,
@@ -363,6 +411,25 @@ This fixes the gaps found: every write is idempotent, atomically; every
 write is announced; every kind handles versions, deletion and undo the
 same way.
 
+_As built (slice 1), in `packages/server/src/kinds/`:_
+
+- `applyOp(core, caller, serverKind, op, now)`: it's given the kind bound
+  to its storage (`ServerKind`: find, insert, save, show, resolve,
+  effects).
+- **Saving comes before effects** (steps 6 and 8 the other way round), so
+  an effect finds the record as changed. Its activity entry still follows
+  theirs.
+- **The id's row is inserted first and filled in last**, with the kind,
+  the operation and the whole answer. The same id sent for a different
+  operation is refused (400), not answered with something unrelated. A
+  refused operation rolls its claim back, so the same id can try again.
+- **No change log yet**, so step 9 reads the record's activity (section
+  7), and the answer has no `sequence`.
+- **Announcing** is still the middleware's, after any request that
+  changes something.
+- **Log lines** keep their per-kind codes (`task.updated`…), named by the
+  binding.
+
 Idempotency keys are kept until their task is purged today, which is long
 enough. If they're ever reaped (Stripe keeps a day, Brandur suggests three
 [48]), the outbox must park operations older than the limit, not send them.
@@ -387,6 +454,11 @@ OpenAPI spec. `PATCH /api/tasks/{ref}` becomes: resolve the ref, build a
 They gain `Idempotency-Key` on every route for free. `If-Match` stays
 theirs: an agent reads, thinks and writes, and should be refused if the
 task moved.
+
+_As built:_ every task route that changes one is a door: create, update,
+status, occurrence, checklist, delete, restore and undo all take
+`Idempotency-Key` and `If-Match`. `POST /api/ops` isn't built (Stage 3), so
+for now only the core's own callers and the test kit can say `seen`.
 
 Weighing the two:
 
@@ -958,6 +1030,15 @@ activity entry (`replaced`: the field, and whose change it was), beside the
 `from` that's already there. That's all the timeline needs. The answer
 carries the same, for the device that sent it.
 
+_As built (slice 1):_ until the change log exists, later changes are read
+from the record's activity, and "someone else" is another person or another
+agent, as there are no client ids. So only kinds with history record what
+they replaced, and one person's two devices aren't told apart yet. An entry's
+`replaced` holds the field (or the name of the group it changes with) and
+the version of the change replaced; the API adds who made that one. Until
+the three-way merge, setting a `TEXT` field whole counts as replacing;
+adding to its end never does.
+
 `If-Match` stays for the CLI and agents, which read, think and write, and
 should be refused if the record moved. **The web app stops sending it,
 online too:** one rule everywhere, and today's "your change wasn't saved …
@@ -1249,6 +1330,12 @@ line means. All of it is Stage 0.
 | Purging and the nightly clear-out announce nothing                                                                            | `purging.ts`, `task-purge.ts`                                             | A change-log row each                                                                                    |
 | Preferences are per device                                                                                                    | Four `localStorage` modules                                               | Stay, unless wanted across devices; then the settings kind                                               |
 
+_Closed for tasks in slice 1:_ `changeTask` and `task-undo.ts` are gone
+into `applyOp` and the generic revert; `If-Match` and `Idempotency-Key` are
+taken on every task operation; `replaced` is on the activity entry. Still
+open for tasks: item ids made by the client, a missing anchor, positions,
+the notes merge, and renaming a tag in one transaction.
+
 ## 14. Testing
 
 ### The kind test kit
@@ -1275,6 +1362,16 @@ an example request for each operation.
 The devices are store services over `memoryStorage`, against the
 in-process server, on the fake clock, as `task-changes-service.iwbt.ts`
 tests today's service. "Offline" is a `fetch` that throws.
+
+_As built (slice 1):_ `describeKind(serverKind, fixtures)` in
+`packages/server/src/test-support/kind-kit/`, used by
+`iwbt/task-kind.iwbt.ts`. There are no devices yet, so it asks the core
+directly, in the in-process server, and needs no route per kind. Generated
+so far: idempotency (each operation twice, twice at once, an id reused for
+another operation, a refused operation tried again); `If-Match` on each
+operation; a replaced value recorded, and when it isn't; undo and redo of
+each operation, and its refusal; scope (someone outside, and a narrowed
+record). The rest of the table waits for the feed and the store service.
 
 ### The rest
 
@@ -1370,6 +1467,10 @@ Each ships alone. S is days, M a week or two, L several weeks.
 - The test kit, growing with each kind moved.
 - `X-Taxa-Client`, the web build's id, the minimum and 426. Unreachable
   told from signed out.
+
+In slices: **1 (built)** the contract, `applyOp`, tasks on it, and the
+kit; 2 comments and events; 3 day plans, checklists (ids, anchors,
+positions) and sessions; 4 version handling (`X-Taxa-Client`, 426).
 
 **Unlocks:** everything after. At once: safe retries for agents and the
 CLI on every call, and kinds that behave alike.

@@ -23,7 +23,13 @@ import { pgliteDatabase } from "./pglite-database.ts"
 import { inProcessChangeFeed, type ChangeFeed } from "../changes/change-feed.ts"
 import type { SignInOptions } from "../auth/sign-in-config.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
-import { TestUser } from "./test-user.ts"
+import { TestUser, type TestCaller } from "./test-user.ts"
+import type { Activity } from "@taxa/shared/activity/activity"
+import type { OpAnswer, OpRequest } from "@taxa/shared/kinds/operation"
+import { activityOf } from "../activity/activity-store.ts"
+import type { EntityId } from "../activity/entity-id.ts"
+import { applyOp } from "../kinds/apply-op.ts"
+import type { ServerKind } from "../kinds/server-kind.ts"
 import { timeZone as zoneNamed, type TimeZone } from "@taxa/shared/dates/plain-date"
 
 const LONDON = zoneNamed("Europe/London")
@@ -174,6 +180,27 @@ export class InProcessServer {
       user: { id: userId }
     } = await user.client.me()
     await this.#database.db.insert(domainMembers).values({ domainId, userId })
+  }
+
+  /** Asks the core for an operation directly, as a door would for this caller. */
+  async apply<State extends object, Shown, Id extends EntityId>(
+    as: TestCaller,
+    kind: ServerKind<State, Shown, Id>,
+    op: OpRequest
+  ): Promise<OpAnswer<Shown>> {
+    const { user, agent } = await as.client.me()
+    const caller = { user, agent, agentContext: undefined }
+    return applyOp({ db: this.#database.db, log: this.#logger }, caller, kind, op, this.clock.now())
+  }
+
+  /** A record as it is now, whoever can see it. */
+  shown<State, Shown, Id extends EntityId>(kind: ServerKind<State, Shown, Id>, id: Id): Promise<Shown> {
+    return kind.shown(this.#database.db, id)
+  }
+
+  /** Every change to a record, oldest first. */
+  activityOf(id: EntityId): Promise<Activity[]> {
+    return activityOf(this.#database.db, id)
   }
 
   clearOldBin(): Promise<number> {

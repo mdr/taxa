@@ -1,7 +1,7 @@
 import { daysOf, WhenKind, type Event, type EventWhen, type Firmness } from "@taxa/shared/events/event"
 import type { Actor } from "@taxa/shared/identity/actor"
 import type { DomainId } from "@taxa/shared/ids"
-import type { ActorIds } from "../activity/actor-names.ts"
+import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import type { events } from "../database/schema.ts"
 
 export type EventRow = typeof events.$inferSelect

@@ -4,14 +4,9 @@ import { ActivityType, type FieldChange } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { TaskId } from "@taxa/shared/ids"
 import { StoredChecklistItemSchema } from "@taxa/shared/tasks/checklist"
-import type { Instant } from "@taxa/shared/units"
-import { recordActivity } from "../activity/activity-store.ts"
-import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { activity, domains, tasks } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
-import { stopDeletedTask } from "../sessions/deleted-tasks.ts"
-import { Deletion, deletionValues } from "./task-rows.ts"
 
 const itemsOf = (value: unknown): z.infer<typeof StoredChecklistItemSchema>[] => {
   const parsed = z.array(StoredChecklistItemSchema).safeParse(value)
@@ -36,7 +31,7 @@ const linksChanged = (change: FieldChange | undefined): { made: TaskId[]; unmade
 }
 
 /** A task's ref as people know it, however it was asked for. */
-export const refOf = async (tx: Db, id: TaskId): Promise<string> => {
+const refOf = async (tx: Db, id: TaskId): Promise<string> => {
   const [found] = await tx
     .select({ number: tasks.number, prefix: domains.prefix })
     .from(tasks)
@@ -59,30 +54,6 @@ const untouched = async (tx: Db, id: TaskId): Promise<boolean> => {
   )
 }
 
-/** Uncreates a task, or brings one back, as a change of its own in its log. */
-const setDeletion = async (tx: Db, caller: Caller, now: Instant, id: TaskId, deletion: Deletion): Promise<void> => {
-  const [row] = await tx.select().from(tasks).where(eq(tasks.id, id)).for("update")
-  if (!row) return
-  const version = row.version + 1
-  await tx
-    .update(tasks)
-    .set({ ...deletionValues(deletion, now), updatedAt: new Date(now), version })
-    .where(eq(tasks.id, id))
-  const at = new Date(now).toISOString()
-  await recordActivity(tx, caller, now, {
-    ...(deletion === Deletion.RESTORE
-      ? {
-          type: ActivityType.TASK_RESTORED,
-          changes: { deletedAt: { from: row.deletedAt?.toISOString() }, uncreated: { from: true } }
-        }
-      : { type: ActivityType.TASK_DELETED, changes: { deletedAt: { to: at }, uncreated: { to: true } } }),
-    entityId: id,
-    domainId: row.domainId,
-    version
-  })
-  if (deletion !== Deletion.RESTORE) await stopDeletedTask(tx, id, now)
-}
-
 /**
  * Undoing a change to a checklist, the tasks it made of items go too, as if
  * never made, unless they've changed since; and those an undo took back
@@ -90,9 +61,8 @@ const setDeletion = async (tx: Db, caller: Caller, now: Instant, id: TaskId, del
  */
 export const madeTasksReverted = async (
   tx: Db,
-  caller: Caller,
-  now: Instant,
-  changes: Record<string, FieldChange>
+  changes: Record<string, FieldChange>,
+  { uncreate, restore }: { uncreate: (id: TaskId) => Promise<void>; restore: (id: TaskId) => Promise<void> }
 ): Promise<void> => {
   const { made, unmade } = linksChanged(changes["checklist"])
   for (const id of made) {
@@ -101,7 +71,7 @@ export const madeTasksReverted = async (
         ProblemType.VERSION_CONFLICT,
         `${await refOf(tx, id)} has changed since it was made from the checklist, so undoing that would lose it: undo its changes first, or delete it.`
       )
-    await setDeletion(tx, caller, now, id, Deletion.UNCREATE)
+    await uncreate(id)
   }
   for (const id of unmade) {
     const [row] = await tx
@@ -114,6 +84,6 @@ export const madeTasksReverted = async (
         ProblemType.VERSION_CONFLICT,
         `${await refOf(tx, id)} has been deleted for good since, so that can't be redone.`
       )
-    await setDeletion(tx, caller, now, id, Deletion.RESTORE)
+    await restore(id)
   }
 }

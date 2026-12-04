@@ -10,28 +10,19 @@ import {
   ListTasksQuerySchema,
   UpdateTaskRequestSchema
 } from "@taxa/shared/tasks/task-requests"
-import { TASKS_PATH, TaskSchema } from "@taxa/shared/tasks/task"
+import { TASKS_PATH, TaskSchema, type Task } from "@taxa/shared/tasks/task"
 import { OccurrenceSchema } from "@taxa/shared/tasks/occurrence"
 import { ChecklistRequestSchema } from "@taxa/shared/tasks/checklist"
-import { changeChecklist } from "./checklist-service.ts"
-import { listOccurrences, recordOccurrence } from "./occurrence-service.ts"
+import { listOccurrences } from "./occurrence-service.ts"
 import { BIN_PATH, PurgedSchema } from "@taxa/shared/tasks/bin"
 import type { Db } from "../database/database.ts"
-import { onceFor } from "../http/idempotency.ts"
 import { ifMatchVersion } from "../http/if-match.ts"
-import { BEARER, IfMatchHeaderSchema, PROBLEMS, json, jsonBody, listOf } from "../http/openapi.ts"
+import { BEARER, ChangeHeadersSchema, PROBLEMS, json, jsonBody, listOf } from "../http/openapi.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
-import {
-  changeTaskStatus,
-  createTask,
-  deleteTask,
-  getTask,
-  listTasks,
-  restoreTask,
-  taskActivity,
-  updateTask
-} from "./task-service.ts"
-import { undoTask } from "./task-undo.ts"
+import { CoreOp } from "@taxa/shared/kinds/kind"
+import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
+import { getTask, listTasks, taskActivity } from "./task-service.ts"
+import { createTask, taskOp, type Asking } from "./task-ops.ts"
 import { emptyBin, purgeTask } from "./task-purge.ts"
 
 const TASK_PATH = `${TASKS_PATH}/{ref}`
@@ -54,7 +45,7 @@ const routes = {
     summary: "Create a task",
     description: "Without a domain, it goes in your Inbox. Send an Idempotency-Key header to make retries safe.",
     security: BEARER,
-    request: jsonBody(CreateTaskRequestSchema),
+    request: { headers: ChangeHeadersSchema, ...jsonBody(CreateTaskRequestSchema) },
     responses: { 201: json(TaskSchema, "The new task"), ...PROBLEMS }
   }),
   get: createRoute({
@@ -70,7 +61,7 @@ const routes = {
     path: TASK_PATH,
     summary: "Set and clear a task's fields",
     security: BEARER,
-    request: { params: RefSchema, headers: IfMatchHeaderSchema, ...jsonBody(UpdateTaskRequestSchema) },
+    request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(UpdateTaskRequestSchema) },
     responses: { 200: json(TaskSchema, "The task as it is now"), ...PROBLEMS }
   }),
   status: createRoute({
@@ -78,7 +69,7 @@ const routes = {
     path: `${TASK_PATH}/status`,
     summary: "Move a task to a status: OPEN, IN_PROGRESS, WAITING, DONE or CANCELLED",
     security: BEARER,
-    request: { params: RefSchema, headers: IfMatchHeaderSchema, ...jsonBody(ChangeStatusRequestSchema) },
+    request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(ChangeStatusRequestSchema) },
     responses: { 200: json(TaskSchema, "The task as it is now"), ...PROBLEMS }
   }),
   recordOccurrence: createRoute({
@@ -88,7 +79,7 @@ const routes = {
     description:
       "Give the date it's for, its scheduled date, so a retry can't do it twice: once it's moved on, that date is refused (409).",
     security: BEARER,
-    request: { params: RefSchema, ...jsonBody(RecordOccurrenceRequestSchema) },
+    request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(RecordOccurrenceRequestSchema) },
     responses: { 200: json(TaskSchema, "The task, at its next date"), ...PROBLEMS }
   }),
   checklist: createRoute({
@@ -98,7 +89,7 @@ const routes = {
     description:
       "Items are named by id, as the task shows them. ADD adds lines (after an item, or at the end), TICK ticks or unticks one, RENAME rewords one, REMOVE takes one off, and MAKE_TASK makes one a task of its own, following on from this one, in the same domain: the item stays, ticked when that task is done.",
     security: BEARER,
-    request: { params: RefSchema, ...jsonBody(ChecklistRequestSchema) },
+    request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(ChecklistRequestSchema) },
     responses: { 200: json(TaskSchema, "The task as it is now"), ...PROBLEMS }
   }),
   occurrences: createRoute({
@@ -114,7 +105,7 @@ const routes = {
     path: TASK_PATH,
     summary: "Delete a task (it can be restored)",
     security: BEARER,
-    request: { params: RefSchema, headers: IfMatchHeaderSchema },
+    request: { params: RefSchema, headers: ChangeHeadersSchema },
     responses: { 200: json(TaskSchema, "The deleted task"), ...PROBLEMS }
   }),
   restore: createRoute({
@@ -122,7 +113,7 @@ const routes = {
     path: `${TASK_PATH}/restore`,
     summary: "Restore a deleted task",
     security: BEARER,
-    request: { params: RefSchema },
+    request: { params: RefSchema, headers: ChangeHeadersSchema },
     responses: { 200: json(TaskSchema, "The restored task"), ...PROBLEMS }
   }),
   purge: createRoute({
@@ -149,7 +140,7 @@ const routes = {
     description:
       "Whoever made it. A task added is deleted, a deleted one restored, and an edit or status change put back, unless what it changed has changed since (409). The undo is a change too: undo it to redo.",
     security: BEARER,
-    request: { params: RefSchema, ...jsonBody(UndoTaskRequestSchema) },
+    request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(UndoTaskRequestSchema) },
     responses: { 200: json(TaskSchema, "The task as it is now"), ...PROBLEMS }
   }),
   activity: createRoute({
@@ -162,50 +153,66 @@ const routes = {
   })
 }
 
+/** What a change's headers say: the version it expects, and the key that makes retrying it safe. */
+const askingOf = (headers: z.infer<typeof ChangeHeadersSchema>): Asking => ({
+  ifMatch: ifMatchVersion(headers["if-match"]),
+  key: headers["idempotency-key"]
+})
+
+const etagOf = (task: Task): { etag: string } => ({ etag: `"${task.version}"` })
+
 export const taskRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock): void => {
+  const core = { db, log }
   app.openapi(routes.list, async (context) =>
     context.json({ items: await listTasks(db, context.var.caller, context.req.valid("query"), clock.now()) }, 200)
   )
   app.openapi(routes.create, async (context) => {
-    const { caller } = context.var
-    const now = clock.now()
-    const task = await onceFor(db, context, caller, now, () =>
-      createTask(db, log, caller, context.req.valid("json"), now)
-    )
-    return context.json(task, 201, { etag: `"${task.version}"` })
+    const asking = askingOf(context.req.valid("header"))
+    const task = await createTask(core, context.var.caller, context.req.valid("json"), clock.now(), asking)
+    return context.json(task, 201, etagOf(task))
   })
   app.openapi(routes.get, async (context) => {
     const task = await getTask(db, context.var.caller, context.req.valid("param").ref)
-    return context.json(task, 200, { etag: `"${task.version}"` })
+    return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.update, async (context) => {
-    const ifMatch = ifMatchVersion(context.req.valid("header")["if-match"])
     const { ref } = context.req.valid("param")
-    const task = await updateTask(db, log, context.var.caller, ref, context.req.valid("json"), ifMatch, clock.now())
-    return context.json(task, 200, { etag: `"${task.version}"` })
-  })
-  app.openapi(routes.status, async (context) => {
-    const ifMatch = ifMatchVersion(context.req.valid("header")["if-match"])
-    const { ref } = context.req.valid("param")
-    const task = await changeTaskStatus(
-      db,
-      log,
+    const asking = askingOf(context.req.valid("header"))
+    const task = await taskOp(
+      core,
       context.var.caller,
+      TaskOp.UPDATE,
       ref,
       context.req.valid("json"),
-      ifMatch,
-      clock.now()
+      clock.now(),
+      asking
     )
-    return context.json(task, 200, { etag: `"${task.version}"` })
+    return context.json(task, 200, etagOf(task))
+  })
+  app.openapi(routes.status, async (context) => {
+    const { ref } = context.req.valid("param")
+    const asking = askingOf(context.req.valid("header"))
+    const task = await taskOp(
+      core,
+      context.var.caller,
+      TaskOp.STATUS,
+      ref,
+      context.req.valid("json"),
+      clock.now(),
+      asking
+    )
+    return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.delete, async (context) => {
-    const ifMatch = ifMatchVersion(context.req.valid("header")["if-match"])
-    const task = await deleteTask(db, log, context.var.caller, context.req.valid("param").ref, ifMatch, clock.now())
-    return context.json(task, 200)
+    const { ref } = context.req.valid("param")
+    const asking = askingOf(context.req.valid("header"))
+    return context.json(await taskOp(core, context.var.caller, CoreOp.DELETE, ref, {}, clock.now(), asking), 200)
   })
-  app.openapi(routes.restore, async (context) =>
-    context.json(await restoreTask(db, log, context.var.caller, context.req.valid("param").ref, clock.now()), 200)
-  )
+  app.openapi(routes.restore, async (context) => {
+    const { ref } = context.req.valid("param")
+    const asking = askingOf(context.req.valid("header"))
+    return context.json(await taskOp(core, context.var.caller, CoreOp.RESTORE, ref, {}, clock.now(), asking), 200)
+  })
   app.openapi(routes.purge, async (context) => {
     await purgeTask(db, log, context.var.caller, context.req.valid("param").ref, clock.now())
     return context.json({ purged: 1 }, 200)
@@ -215,22 +222,34 @@ export const taskRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock
   )
   app.openapi(routes.recordOccurrence, async (context) => {
     const { ref } = context.req.valid("param")
-    const { outcome, date } = context.req.valid("json")
-    const task = await recordOccurrence(db, log, context.var.caller, ref, { outcome, date }, clock.now())
-    return context.json(task, 200, { etag: `"${task.version}"` })
+    const asking = askingOf(context.req.valid("header"))
+    const request = context.req.valid("json")
+    const task = await taskOp(core, context.var.caller, TaskOp.OCCURRENCE, ref, request, clock.now(), asking)
+    return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.checklist, async (context) => {
     const { ref } = context.req.valid("param")
-    const task = await changeChecklist(db, log, context.var.caller, ref, context.req.valid("json"), clock.now())
-    return context.json(task, 200, { etag: `"${task.version}"` })
+    const asking = askingOf(context.req.valid("header"))
+    const request = context.req.valid("json")
+    const task = await taskOp(core, context.var.caller, TaskOp.CHECKLIST, ref, request, clock.now(), asking)
+    return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.occurrences, async (context) =>
     context.json({ items: await listOccurrences(db, context.var.caller, context.req.valid("param").ref) }, 200)
   )
   app.openapi(routes.undo, async (context) => {
     const { ref } = context.req.valid("param")
-    const task = await undoTask(db, log, context.var.caller, ref, context.req.valid("json").version, clock.now())
-    return context.json(task, 200, { etag: `"${task.version}"` })
+    const asking = askingOf(context.req.valid("header"))
+    const task = await taskOp(
+      core,
+      context.var.caller,
+      CoreOp.UNDO,
+      ref,
+      context.req.valid("json"),
+      clock.now(),
+      asking
+    )
+    return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.activity, async (context) =>
     context.json({ items: await taskActivity(db, context.var.caller, context.req.valid("param").ref) }, 200)

@@ -1,6 +1,6 @@
 import type { Comment } from "@taxa/shared/comments/comment"
 import type { Actor } from "@taxa/shared/identity/actor"
-import type { ActorIds } from "../activity/actor-names.ts"
+import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import type { comments } from "../database/schema.ts"
 
 export type CommentRow = typeof comments.$inferSelect

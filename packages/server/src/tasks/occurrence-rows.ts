@@ -1,7 +1,7 @@
 import type { Actor } from "@taxa/shared/identity/actor"
 import type { Occurrence } from "@taxa/shared/tasks/occurrence"
 import type { Version } from "@taxa/shared/units"
-import type { ActorIds } from "../activity/actor-names.ts"
+import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import type { Caller } from "../auth/caller.ts"
 import type { occurrences } from "../database/schema.ts"
 

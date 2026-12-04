@@ -1,14 +1,13 @@
-import { ActivityType } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
-import { hasTag, withTagRenamed, type TagSummary } from "@taxa/shared/tasks/tags"
+import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
+import { hasTag, type TagSummary } from "@taxa/shared/tasks/tags"
 import { ACTIVE_STATUSES, TaskStatus } from "@taxa/shared/tasks/task"
 import type { Instant } from "@taxa/shared/units"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { ProblemError } from "../http/problem-error.ts"
-import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
-import { changeTask } from "../tasks/task-service.ts"
-import { editTask } from "../tasks/task-state.ts"
+import type { ServerLogger } from "../telemetry/log.ts"
+import { taskOp } from "../tasks/task-ops.ts"
 import { findTasks, type FoundTask } from "../tasks/task-store.ts"
 
 const EVERY_STATUS: readonly TaskStatus[] = Object.values(TaskStatus)
@@ -51,11 +50,6 @@ export const renameTag = async (
   const tagged = (await everyTask(db, caller)).filter(({ row }) => hasTag(row.tags, from))
   if (tagged.length === 0)
     throw new ProblemError(ProblemType.NOT_FOUND, `No task you can see is tagged ${JSON.stringify(from)}.`)
-  for (const { row } of tagged)
-    await changeTask(db, log, caller, row.id, undefined, now, {
-      type: ActivityType.TASK_UPDATED,
-      code: LOG_CODES.task.updated,
-      apply: async (state) => editTask(state, { set: { tags: withTagRenamed(state.tags, from, to) }, clear: [] })
-    })
+  for (const { row } of tagged) await taskOp({ db, log }, caller, TaskOp.RENAME_TAG, row.id, { from, to }, now)
   return { renamed: tagged.length }
 }

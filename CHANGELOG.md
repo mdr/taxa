@@ -8,6 +8,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### Changed
 
+- **Every change to a task can be retried safely.** Agents and scripts can send an `Idempotency-Key` header with any request that changes a task (update, status, checklist, occurrence, delete, restore, undo), not only when adding one: sent again with the same key, the change is made once and the first answer comes back. Use a new key for each change; one reused for a different change is refused.
+- **`If-Match` works on every change to a task.** Checklist changes, doing or skipping an occurrence, restoring and undoing now answer 409 when the task isn't at the version given, as updates, status changes and deletes already did.
 - **Comments are formatted as you write them.** The comment box, and editing a comment, now work as notes do: a toolbar for bold, lists, quotes and the rest, the same shortcuts (**⌘B**, **⌘I**, **⌘K** for a link, Markdown as you type), and **Markdown** to write the source instead, a choice shared with notes. Enter still sends and Shift+Enter starts a new line; in a list, Enter adds the next item, Enter on an empty item leaves the list, and **⌘Enter** sends from anywhere.
 
 ### Fixed
