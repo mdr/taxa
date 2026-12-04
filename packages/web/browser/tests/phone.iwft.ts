@@ -26,7 +26,7 @@ test("on a phone, the lists fold away behind a button, and a list fits the scree
   const personal = await inbox.sidebar.openDomain("Personal")
   await personal.sidebar.expectFolded()
   await personal.expectFitsWidth()
-  await personal.expectRefBesideTitle(title)
+  await personal.expectRefUnderTitle(title)
   await personal.search("passwords")
   await personal.expectTasks([`P-2 ${title}`])
   await personal.expectAccessible()

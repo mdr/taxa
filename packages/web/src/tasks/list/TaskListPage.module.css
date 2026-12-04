@@ -1,6 +1,6 @@
 .page {
-  /* Wide enough on a desktop for a row's details to sit beside its title. */
-  max-width: 72rem;
+  /* Narrow enough for a row's details to stay near its title. */
+  max-width: 60rem;
 }
 
 .header {

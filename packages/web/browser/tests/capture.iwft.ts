@@ -153,7 +153,7 @@ test("finished tasks, done or cancelled, can be found again, and unticked", asyn
   await list.expectTasks(["H-3 Book the plumber"])
   await list.showFinished()
   await list.expectFinished(["✓ H-1 Fix the tap", "H-2 Renew passport"])
-  await list.expectHighlights("Renew passport", "Cancelled")
+  await list.expectStatus("Renew passport", "Cancelled")
   await list.reopen("Fix the tap")
   await list.expectTasks(["H-1 Fix the tap", "H-3 Book the plumber"])
   await taxa.expectTask("H-1", { status: TaskStatus.OPEN })

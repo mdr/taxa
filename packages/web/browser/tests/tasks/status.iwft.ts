@@ -35,7 +35,8 @@ test("a task waiting on someone says who, on its page and in its list", async ({
   const detail = await (await taxa.openTab("Matt")).openTask("H-1")
   await detail.waiting.expect("the engineer", "Mon 12 Jan")
   const list = await detail.sidebar.openDomain("Home")
-  await list.expectHighlights("Fix the boiler", "Waiting on the engineer")
+  await list.expectHighlights("Fix the boiler", "the engineer")
+  await list.expectStatus("Fix the boiler", "Waiting")
 })
 
 test("made to wait from its page, it asks on what and when to follow up, then can stop", async ({ taxa }) => {
@@ -54,7 +55,7 @@ test("made to wait from its page, it asks on what and when to follow up, then ca
     followUp: "2026-04-05"
   })
   const list = await detail.sidebar.openDomain("Home")
-  await list.expectHighlights("Sell or dispose of the floppy drive", "Waiting on moving house, and imaging any disks")
+  await list.expectHighlights("Sell or dispose of the floppy drive", "moving house, and imaging any disks")
 
   const again = await list.openTask("Sell or dispose of the floppy drive")
   // Said nothing, it's still waiting, and still following up then.

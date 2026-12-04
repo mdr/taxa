@@ -1,6 +1,8 @@
 import { formatDay } from "@taxa/shared/dates/date-format"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import type { Task } from "@taxa/shared/tasks/task"
+import { repeatText } from "@taxa/shared/tasks/repeat"
+import { Repeat } from "lucide-react"
 import { carriedOverText, isCarriedOver, weeksInSoon, When, whenOf } from "@taxa/shared/tasks/when"
 import { WHEN_ICONS } from "./when-choices.tsx"
 
@@ -24,30 +26,43 @@ const whenText = (task: Task, when: When, today: IsoDate): string | undefined =>
 
 /**
  * When a task's meant for, on its row, with the time if it has one; nothing
- * for any time, nor what the list it's in already says, beyond the time.
+ * for any time, nor what the list it's in already says, beyond the time. A
+ * repeating task has the repeat icon after it, naming its rule.
  */
 export const WhenTag = ({
   task,
   today,
   listedBy,
-  className
+  className,
+  repeatTestId
 }: {
   task: Task
   today: IsoDate
   listedBy: When | undefined
   className: string | undefined
+  repeatTestId: string
 }) => {
   const when = whenOf(task, today)
   // A list says what it's made of, but not that a task's been carried over into it, nor sat in it for weeks.
   const sayable = when !== listedBy || isCarriedOver(task, today) || weeksInSoon(task, today) !== undefined
   const text = sayable ? whenText(task, when, today) : undefined
   const shown = [text, task.scheduled && task.scheduledTime].filter(Boolean).join(" ")
-  if (shown === "") return undefined
+  if (shown === "" && !task.repeat) return undefined
   const Icon = WHEN_ICONS[when]
+  const rule = task.repeat && repeatText(task.repeat)
   return (
     <span className={className}>
-      <Icon size={14} aria-hidden />
-      {shown}
+      {shown !== "" && (
+        <>
+          <Icon size={14} aria-hidden />
+          {shown}
+        </>
+      )}
+      {rule && (
+        <span title={rule} role="img" aria-label={`Repeats: ${rule}`} data-testid={repeatTestId}>
+          <Repeat size={14} aria-hidden />
+        </span>
+      )}
     </span>
   )
 }

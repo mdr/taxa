@@ -1,20 +1,18 @@
 import { formatDay } from "@taxa/shared/dates/date-format"
-import { TagChip } from "../../../tags/TagChip.tsx"
+import { RowTags } from "./RowTags.tsx"
 import { sameTag } from "@taxa/shared/tasks/tags"
 import type { Domain } from "@taxa/shared/domains/domain"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
-import { PRIORITY_TEXT, STATUS_TEXT } from "@taxa/shared/tasks/task-text"
-import { CalendarClock, ListChecks, Repeat } from "lucide-react"
+import { PRIORITY_TEXT } from "@taxa/shared/tasks/task-text"
+import { CalendarClock, ListChecks } from "lucide-react"
 import { checklistProgress, progressText } from "@taxa/shared/tasks/checklist"
-import { repeatText } from "@taxa/shared/tasks/repeat"
 import { useEffect, useRef } from "react"
 import { Link } from "wouter"
 import styles from "./TaskRow.module.css"
 import { taskRowTestIds } from "./TaskRowTestIds.ts"
 import { TickBox } from "./TickBox.tsx"
 import { PriorityIcon } from "../../PriorityIcon.tsx"
-import { StatusIcon } from "../../StatusIcon.tsx"
 import { capitalised } from "../../../ui/capitalised.ts"
 import { useCelebrated, useHighlighted, useListSession, useRenaming, useShownDone } from "../list-session-service.ts"
 import { TaskChangeType, useTaskChanges, useTaskProblem } from "../../changes/task-changes-service.ts"
@@ -27,12 +25,12 @@ import { countdown } from "../../../deadlines/deadlines.ts"
 import { SelectBox } from "../../select/SelectBox.tsx"
 import { useSelected, useSelecting, useSelection } from "../../select/selection-service.ts"
 
-/** Statuses a row says, beyond open and the tick of done. */
-const SHOWN_STATUSES: ReadonlySet<TaskStatus> = new Set([
-  TaskStatus.IN_PROGRESS,
-  TaskStatus.WAITING,
-  TaskStatus.CANCELLED
-])
+/** The quiet line under the title: why a task is waiting, in full, or that it was cancelled. */
+const noteOf = (task: Task): string | undefined => {
+  if (task.status === TaskStatus.WAITING) return task.waitingOn
+  if (task.status === TaskStatus.CANCELLED) return "Cancelled"
+  return undefined
+}
 
 const dueClass = (due: IsoDate, today: IsoDate): string | undefined =>
   due < today ? styles.overdue : due === today ? styles.dueToday : styles.meta
@@ -100,6 +98,8 @@ export const TaskRow = ({
   const problem = useTaskProblem(task.id)
   const done = useShownDone(task)
   const celebrate = useCelebrated(task.id)
+  const shownTags = task.tags.filter((name) => listedTag === undefined || !sameTag(name, listedTag))
+  const note = noteOf(task)
   return (
     <li
       ref={row}
@@ -124,87 +124,91 @@ export const TaskRow = ({
           checked={done}
           celebrate={celebrate}
           priority={task.priority}
+          status={task.status}
           label={`Done: ${task.title}`}
           onChange={() => void toggle(task)}
           testId={taskRowTestIds.done}
         />
       )}
-      {renaming ? (
-        <RowTitleField
-          title={task.title}
-          onRename={(title) => void change(task, { type: TaskChangeType.UPDATE, request: { set: { title } } })}
-          onDone={() => rename(undefined)}
-        />
-      ) : (
-        <Link
-          href={`/tasks/${task.ref}`}
-          className={styles.title}
-          // Before the link's own click, which ignores shift: selecting, a click chooses it; shift-click starts selecting.
-          // ⌘-click still opens it in a new tab.
-          onClickCapture={(event) => {
-            if (!(selecting || event.shiftKey) || event.metaKey || event.ctrlKey) return
-            event.preventDefault()
-            event.stopPropagation()
-            choose(event.shiftKey && selecting)
-          }}
-          onClick={() => rememberOpened(task)}
-          data-testid={taskRowTestIds.title}
-        >
-          {task.title}
-        </Link>
-      )}
-      <span className={styles.details} data-testid={taskRowTestIds.highlights}>
-        {SHOWN_STATUSES.has(task.status) && (
-          <span className={styles.meta} title={task.waitingOn && `Waiting on ${task.waitingOn}`}>
-            <StatusIcon status={task.status} size={14} />
-            <span className={styles.clipped}>
-              {task.waitingOn ? `Waiting on ${task.waitingOn}` : capitalised(STATUS_TEXT[task.status])}
-            </span>
+      <span className={styles.ref} data-testid={taskRowTestIds.ref}>
+        {task.ref}
+      </span>
+      <div className={styles.main}>
+        {renaming ? (
+          <RowTitleField
+            title={task.title}
+            onRename={(title) => void change(task, { type: TaskChangeType.UPDATE, request: { set: { title } } })}
+            onDone={() => rename(undefined)}
+          />
+        ) : (
+          <Link
+            href={`/tasks/${task.ref}`}
+            className={styles.title}
+            // Before the link's own click, which ignores shift: selecting, a click chooses it; shift-click starts selecting.
+            // ⌘-click still opens it in a new tab.
+            onClickCapture={(event) => {
+              if (!(selecting || event.shiftKey) || event.metaKey || event.ctrlKey) return
+              event.preventDefault()
+              event.stopPropagation()
+              choose(event.shiftKey && selecting)
+            }}
+            onClick={() => rememberOpened(task)}
+            data-testid={taskRowTestIds.title}
+          >
+            {task.title}
+          </Link>
+        )}
+        <RowTags names={shownTags} className={styles.tags} testId={taskRowTestIds.tags} />
+        {task.priority !== Priority.NORMAL && (
+          <span className={styles.priority} data-testid={taskRowTestIds.priority}>
+            <PriorityIcon priority={task.priority} size={13} />
+            {capitalised(PRIORITY_TEXT[task.priority])}
           </span>
         )}
+        {note && (
+          <span className={styles.note} data-testid={taskRowTestIds.note}>
+            {note}
+          </span>
+        )}
+      </div>
+      <span className={styles.aside} data-testid={taskRowTestIds.highlights}>
+        <span className={styles.refInline} data-testid={taskRowTestIds.refInline}>
+          {task.ref}
+        </span>
         {task.checklist.length > 0 && (
-          <span className={styles.meta} title="Checklist" data-testid={taskRowTestIds.checklist}>
+          <span className={styles.checklist} title="Checklist" data-testid={taskRowTestIds.checklist}>
             <ListChecks size={14} aria-hidden />
             {progressText(checklistProgress(task.checklist))}
           </span>
         )}
-        {task.priority !== Priority.NORMAL && (
-          <span className={styles.meta}>
-            <PriorityIcon priority={task.priority} size={14} />
-            {capitalised(PRIORITY_TEXT[task.priority])}
-          </span>
-        )}
-        <WhenTag task={task} today={today} listedBy={listedBy} className={styles.meta} />
-        {task.repeat && (
-          <span className={styles.meta} data-testid={taskRowTestIds.repeat}>
-            <Repeat size={14} aria-label="Repeats" role="img" />
-            {repeatText(task.repeat)}
-          </span>
-        )}
-        {task.due && (
-          <span className={dueClass(task.due, today)}>
-            <CalendarClock size={14} aria-hidden />
-            Due {formatDay(task.due, today)}
-            {withCountdown && ` · ${countdown(task.due, today)}`}
-          </span>
-        )}
-        {task.tags
-          .filter((name) => listedTag === undefined || !sameTag(name, listedTag))
-          .map((name) => (
-            <TagChip key={name} name={name} />
-          ))}
-      </span>
-      {onFile && task.inbox && !selecting && (
-        <FileButton task={task} testId={taskRowTestIds.file} track="TaskRow.file" onFile={() => onFile(task)} />
-      )}
-      <span className={styles.ref} data-testid={taskRowTestIds.ref}>
-        {task.ref}
-      </span>
-      {!selecting && (
-        <span className={styles.menu}>
-          <TaskRowMenu task={task} today={today} domains={domains} onDelete={() => onDelete(task)} />
+        <span className={styles.when} data-testid={taskRowTestIds.when}>
+          <WhenTag
+            task={task}
+            today={today}
+            listedBy={listedBy}
+            className={styles.meta}
+            repeatTestId={taskRowTestIds.repeat}
+          />
+          {task.due && (
+            <span className={dueClass(task.due, today)} data-testid={taskRowTestIds.due}>
+              <CalendarClock size={14} aria-hidden />
+              Due {formatDay(task.due, today)}
+              {withCountdown && <span className={styles.countdown}> · {countdown(task.due, today)}</span>}
+            </span>
+          )}
         </span>
-      )}
+        <RowTags names={shownTags} className={styles.tagsInline} testId={taskRowTestIds.tagsInline} />
+      </span>
+      <span className={styles.actions}>
+        {onFile && task.inbox && !selecting && (
+          <FileButton task={task} testId={taskRowTestIds.file} track="TaskRow.file" onFile={() => onFile(task)} />
+        )}
+        {!selecting && (
+          <span className={styles.menu}>
+            <TaskRowMenu task={task} today={today} domains={domains} onDelete={() => onDelete(task)} />
+          </span>
+        )}
+      </span>
       {problem && (
         <span className={styles.problem} role="alert" data-testid={taskRowTestIds.problem}>
           {problem}

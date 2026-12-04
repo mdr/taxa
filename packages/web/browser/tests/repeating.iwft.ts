@@ -11,7 +11,7 @@ test("ticking off a repeating task does it today and moves it on; unticking take
   await taxa.matt.addTask("Revise Anki cards", { domain: "H", repeat: DAILY })
   await taxa.matt.addTask("Fix the tap", { domain: "H", scheduled: "2026-01-05" })
   const today = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Today"))
-  await today.expectHighlights("Revise Anki cards", "Every day")
+  await today.expectRepeats("Revise Anki cards", "Every day")
 
   await today.complete("Revise Anki cards")
   await today.expectUndoOffered("Revise Anki cards · next tomorrow")
@@ -80,8 +80,10 @@ test("days missed show on Today and in the history, and are recorded with its ne
   taxa.server.advance(3 * DAY)
   const tab = await taxa.openTab("Matt")
   const today = await tab.openInbox().then((inbox) => inbox.sidebar.openList("Today"))
-  await today.expectHighlights("Revise Anki cards", "Missed 3 daysEvery day")
-  await today.expectHighlights("Put the bins out", "Carried over from Mon 5 JanEvery Monday")
+  await today.expectHighlights("Revise Anki cards", "Missed 3 days")
+  await today.expectRepeats("Revise Anki cards", "Every day")
+  await today.expectHighlights("Put the bins out", "Carried over from Mon 5 Jan")
+  await today.expectRepeats("Put the bins out", "Every Monday")
 
   const detail = await tab.openTask("H-1")
   await detail.expectHistory(

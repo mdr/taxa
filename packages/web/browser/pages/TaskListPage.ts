@@ -135,29 +135,57 @@ export class TaskListPage extends PageObject {
       )
   }
 
+  /**
+   * What the row says beside and under its title, as it reads: priority, checklist, when and due, tags, then the
+   * waiting reason, with a space between. The ref and the tags the phone folds away are counted once, as shown.
+   */
   async expectHighlights(title: string, highlights: string): Promise<void> {
-    await expect(this.#row(title).getByTestId(taskRowTestIds.highlights)).toHaveText(highlights)
+    const row = this.#row(title)
+    await expect
+      .poll(() =>
+        row.evaluate((element, ids) => {
+          const shown = (id: string): Element | undefined =>
+            [...element.querySelectorAll(`[data-testid="${id}"]`)].find((found) => found.checkVisibility())
+          const text = (id: string): string => shown(id)?.textContent.trim() ?? ""
+          const tags = [...((shown(ids.tags) ?? shown(ids.tagsInline))?.querySelectorAll("a") ?? [])]
+          return [
+            text(ids.priority),
+            text(ids.checklist),
+            [...(shown(ids.when)?.children ?? [])]
+              .map((part) => part.textContent.trim())
+              .filter(Boolean)
+              .join(" "),
+            tags.map((tag) => tag.textContent).join(" "),
+            text(ids.note)
+          ]
+            .filter(Boolean)
+            .join(" ")
+        }, taskRowTestIds)
+      )
+      .toBe(highlights)
   }
 
-  /** The row's details and ref sit beside its title, which takes no more than two lines: nothing pushed onto a line of its own. */
+  /** What the circle says of its task's status, in words, for assistive technology: nothing for open. */
+  async expectStatus(title: string, status: string): Promise<void> {
+    await expect(this.#row(title).getByTestId(taskRowTestIds.status)).toHaveText(status)
+  }
+
+  /** The row repeats, its icon naming the rule. */
+  async expectRepeats(title: string, rule: string): Promise<void> {
+    await expect(this.#row(title).getByTestId(taskRowTestIds.repeat)).toHaveAccessibleName(`Repeats: ${rule}`)
+  }
+
+  /** On a desktop, the ref, the checklist and the when are level with the title's first line, and the title takes no more than two. */
   async expectBesideTitle(title: string): Promise<void> {
     const row = this.#row(title)
-    const box = async (id: string): Promise<{ x: number; y: number; width: number; height: number }> => {
-      const found = await row.getByTestId(id).boundingBox()
-      expect(found, id).toBeDefined()
-      return found ?? { x: 0, y: 0, width: 0, height: 0 }
+    const top = async (id: string): Promise<number> => {
+      const found = await row.getByTestId(id).first().boundingBox()
+      expect(found, id).toBeTruthy()
+      return found?.y ?? 0
     }
-    const [name, details, ref] = await Promise.all([
-      box(taskRowTestIds.title),
-      box(taskRowTestIds.highlights),
-      box(taskRowTestIds.ref)
-    ])
-    const middle = name.y + name.height / 2
-    for (const [part, { y, height }] of [
-      ["details", details],
-      ["ref", ref]
-    ] as const) {
-      expect(Math.abs(y + height / 2 - middle), `${part} level with the title`).toBeLessThan(4)
+    const name = await top(taskRowTestIds.title)
+    for (const id of [taskRowTestIds.ref, taskRowTestIds.checklist]) {
+      expect(Math.abs((await top(id)) - name), `${id} level with the title`).toBeLessThan(8)
     }
     const lines = await row.getByTestId(taskRowTestIds.title).evaluate((element) => {
       const range = document.createRange()
@@ -167,16 +195,43 @@ export class TaskListPage extends PageObject {
     expect(lines, "lines of title").toBeLessThanOrEqual(2)
   }
 
-  /** The row's ref sits beside its title, not on a line of its own. */
-  async expectRefBesideTitle(title: string): Promise<void> {
+  /** On a desktop, each kind of thing sits in its own column: these rows' refs, checklists and whens line up. */
+  async expectColumns(titles: string[]): Promise<void> {
+    for (const id of [taskRowTestIds.ref, taskRowTestIds.title, taskRowTestIds.checklist, taskRowTestIds.when]) {
+      const lefts: number[] = []
+      for (const title of titles) {
+        const part = this.#row(title).getByTestId(id).first()
+        if ((await part.count()) > 0) lefts.push(Math.round((await part.boundingBox())?.x ?? 0))
+      }
+      expect(new Set(lefts).size, `${id} in one column`).toBe(1)
+    }
+  }
+
+  /** The list is no wider than the page's cap, however wide the window. */
+  async expectCappedWidth(maxWidth: number): Promise<void> {
+    const box = await this.#page.getByTestId(taskListPageTestIds.tasks).boundingBox()
+    expect(box?.width ?? 0).toBeLessThanOrEqual(maxWidth)
+  }
+
+  /** On a phone, the ref sits in the line under the title, with its other details, not in a column. */
+  async expectRefUnderTitle(title: string): Promise<void> {
     const row = this.#row(title)
     const [name, ref] = await Promise.all([
       row.getByTestId(taskRowTestIds.title).boundingBox(),
-      row.getByTestId(taskRowTestIds.ref).boundingBox()
+      row.getByTestId(taskRowTestIds.refInline).boundingBox()
     ])
-    expect(name && ref && ref.y >= name.y && ref.y + ref.height <= name.y + name.height, "ref beside the title").toBe(
-      true
-    )
+    expect(name && ref && ref.y >= name.y + name.height - 1, "ref under the title").toBe(true)
+    await expect(row.getByTestId(taskRowTestIds.ref)).toBeHidden()
+  }
+
+  /** The tick circle, and the row's menu, are at least 44px square for a finger. */
+  async expectTouchTargets(title: string): Promise<void> {
+    const row = this.#row(title)
+    for (const id of [taskRowTestIds.done, taskRowTestIds.title]) {
+      const box = await row.getByTestId(id).boundingBox()
+      expect(box?.height ?? 0, `${id} height`).toBeGreaterThanOrEqual(44)
+      if (id === taskRowTestIds.done) expect(box?.width ?? 0, `${id} width`).toBeGreaterThanOrEqual(44)
+    }
   }
 
   /** Nothing on the page is wider than the window, to scroll it sideways. */

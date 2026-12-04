@@ -49,7 +49,7 @@ test("tagging a task from its menu in a list", async ({ taxa }) => {
   let menu = await home.openMenu("Bleed the radiators")
   await menu.expectShows("Tags", "None")
   await menu.addTag("diy")
-  await home.expectHighlights("Bleed the radiators", "DIY")
+  await home.expectHighlights("Bleed the radiators", "#DIY")
   menu = await home.openMenu("Bleed the radiators")
   await menu.expectShows("Tags", "DIY")
   await menu.addTag("Winter jobs")
@@ -75,7 +75,7 @@ test("tagging a task as you capture it, with #", async ({ taxa }) => {
   await inbox.expectCapture("Pay the council tax ", ["Life Admin"])
   await inbox.expectAccessible()
   await inbox.pressInCapture("Enter")
-  await inbox.expectHighlights("Pay the council tax", "Life Admin")
+  await inbox.expectHighlights("Pay the council tax", "#Life Admin")
   await taxa.expectTask("H-2", { title: "Pay the council tax", tags: ["Life Admin"] })
 
   // With no tag like it, Enter makes a new one of what was typed.

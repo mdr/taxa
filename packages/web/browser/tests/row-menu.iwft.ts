@@ -33,7 +33,7 @@ test("changing a task from its menu in a list, without opening it", async ({ tax
 
   menu = await home.openMenu("Bleed the radiators")
   await menu.setStatus(TaskStatus.IN_PROGRESS)
-  await home.expectHighlights("Bleed the radiators", "In progress")
+  await home.expectStatus("Bleed the radiators", "In progress")
   await taxa.expectTask("H-2", { status: TaskStatus.IN_PROGRESS })
 
   // Moved or deleted, a task leaves the list.
