@@ -5,7 +5,7 @@ import { linked, oneArgument, print, stringOption, UsageError, type Command, typ
 import { checklistText } from "../format/checklist-format.ts"
 import { STDIN } from "../input/stdin-json.ts"
 
-const ITEM_HELP = "ITEM is an item's number, as taxa checklist shows it, or its text (or enough of it to tell)."
+const ITEM_HELP = "ITEM is an item's number, as taxa checklist show shows it, or its text (or enough of it to tell)."
 
 /** An item by its number, or its text: all of it, or a part only it has, in any case. */
 const itemFrom = (task: Task, word: string): ChecklistItem => {
@@ -17,8 +17,8 @@ const itemFrom = (task: Task, word: string): ChecklistItem => {
   if (found.length === 1) return found[0]!
   throw new UsageError(
     found.length === 0
-      ? `${task.ref}'s checklist has no item ${JSON.stringify(word)}: taxa checklist ${task.ref} lists them.`
-      : `${found.length} of ${task.ref}'s items match ${JSON.stringify(word)}: give its number from taxa checklist ${task.ref}.`
+      ? `${task.ref}'s checklist has no item ${JSON.stringify(word)}: taxa checklist show ${task.ref} lists them.`
+      : `${found.length} of ${task.ref}'s items match ${JSON.stringify(word)}: give its number from taxa checklist show ${task.ref}.`
   )
 }
 
@@ -26,7 +26,7 @@ const printChecklist = (context: CommandContext, task: Task): void =>
   print(context, task.checklist, () => checklistText(task.ref, task.checklist))
 
 const checklist: Command = {
-  name: "checklist",
+  name: "show",
   summary: "A task's checklist: its steps, numbered, and which are ticked",
   usage: "<ref>",
   options: {},
@@ -55,9 +55,9 @@ ${ITEM_HELP} Give several to ${done ? "tick" : "untick"} them all.`,
 })
 
 const addItem: Command = {
-  name: "add-item",
+  name: "add",
   summary: "Add items to a task's checklist",
-  usage: `<ref> <text>...   or   taxa add-item <ref> - < items.txt
+  usage: `<ref> <text>...   or   taxa checklist add <ref> - < items.txt
   --after ITEM          After this item, not at the end
 Each argument is an item; with -, each line on stdin is (list markers like "- " or "- [ ] " are left off).
 ${ITEM_HELP}`,
@@ -82,7 +82,7 @@ ${ITEM_HELP}`,
 }
 
 const editItem: Command = {
-  name: "edit-item",
+  name: "edit",
   summary: "Change what an item on a task's checklist says",
   usage: `<ref> <ITEM> <text>
 ${ITEM_HELP}`,
@@ -106,7 +106,7 @@ ${ITEM_HELP}`,
 }
 
 const removeItem: Command = {
-  name: "remove-item",
+  name: "remove",
   summary: "Take an item off a task's checklist",
   usage: `<ref> <ITEM>
 ${ITEM_HELP}`,
@@ -126,7 +126,7 @@ ${ITEM_HELP}`,
 }
 
 const moveItem: Command = {
-  name: "move-item",
+  name: "move",
   summary: "Move an item to another place on a task's checklist",
   usage: `<ref> <ITEM> (--after ITEM | --first)
   --after ITEM          Just after this item
@@ -155,7 +155,7 @@ ${ITEM_HELP}`,
 }
 
 const itemToTask: Command = {
-  name: "item-to-task",
+  name: "to-task",
   summary: "Make a checklist item a task of its own, which ticks the item when it's done",
   usage: `<ref> <ITEM>
 The new task follows on from this one, in the same domain. The item stays on the checklist, linked to it.

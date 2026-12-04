@@ -13,7 +13,7 @@ const eventLine = (event: Event, day: IsoDate): string => {
   const { first, last } = daysOf(event.when)
   const span = first === last ? "" : ` (day ${daysBetween(first, day) + 1} of ${daysBetween(first, last) + 1})`
   const loose = event.firmness === Firmness.LOOSE ? ` · ${FIRMNESS_TEXT[Firmness.LOOSE]}` : ""
-  return `  ${timeOfDayText(event.when).padEnd(TIME_WIDTH)}  ${event.title}${span}${loose}  ${event.id}`
+  return `  ${timeOfDayText(event.when).padEnd(TIME_WIDTH)}  ${event.title}${span}${loose}  ${event.ref}`
 }
 
 /** Each day from `from` to `to` that has anything on, with what's on it; an event of several days on each. */
@@ -31,15 +31,15 @@ export const eventDays = (events: readonly Event[], from: IsoDate, to: IsoDate, 
     : blocks.join("\n\n")
 }
 
-/** Everything about an event, as `taxa event` shows it. */
+/** Everything about an event, as `taxa event show` shows it. */
 export const eventCard = (event: Event, domainName: string | undefined, today: IsoDate, timeZone: TimeZone): string =>
   [
-    event.title,
+    `${event.ref}  ${event.title}`,
     [whenText(event.when, today), FIRMNESS_TEXT[event.firmness], domainName].filter(Boolean).join(" · "),
     ...(event.place === undefined ? [] : [`Where: ${event.place}`]),
     ...(event.source === undefined ? [] : [`From: ${event.source}`]),
     `Added by ${actorText(event.addedBy)}, ${localTime(event.createdAt, timeZone)}`,
-    ...(event.deletedAt === undefined ? [] : ["Deleted: taxa restore-event brings it back"]),
+    ...(event.deletedAt === undefined ? [] : [`Deleted: taxa restore ${event.ref} brings it back`]),
     `Id: ${event.id}  version ${event.version}`,
     ...(event.notes === "" ? [] : ["", event.notes])
   ].join("\n")

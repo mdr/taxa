@@ -30,6 +30,16 @@ export interface Command {
   run: (context: CommandContext, values: OptionValues, positionals: string[]) => Promise<ExitCode>
 }
 
+/** The commands on one kind of thing, written `taxa <name> <command>`. */
+export interface CommandGroup {
+  name: string
+  /** One line, for the list of groups. */
+  summary: string
+  commands: Command[]
+  /** The command that `taxa <name> <arguments>` meant before the group existed, so it can be told what to type now. */
+  formerly?: string
+}
+
 /** Thrown for a mistake in how the command was called; the CLI prints it with the command's usage. */
 export class UsageError extends Error {}
 

@@ -107,7 +107,7 @@ const progressBar = (checklist: readonly ChecklistItem[], style: Style): string 
   return `${style.green("━".repeat(filled))}${style.dim("─".repeat(BAR - filled))} ${style.dim(progressText(progress))}`
 }
 
-/** Its checklist: a bar, then each item numbered as `taxa check` takes them, ticked ones dimmed. */
+/** Its checklist: a bar, then each item numbered as `taxa checklist check` takes them, ticked ones dimmed. */
 const checklistLines = (checklist: readonly ChecklistItem[], card: CardContext): string[] => {
   const { style } = card
   if (checklist.length === 0) return []
@@ -136,7 +136,7 @@ const commentLines = (comments: readonly Comment[], ref: string, card: CardConte
   const { style } = card
   const latest = comments.at(-1)
   if (!latest) return []
-  const more = comments.length > 1 ? style.dim(` of ${comments.length} · taxa comments ${ref} for all`) : ""
+  const more = comments.length > 1 ? style.dim(` of ${comments.length} · taxa comment list ${ref} for all`) : ""
   return [
     "",
     `${style.bold("Latest comment")}${more}`,

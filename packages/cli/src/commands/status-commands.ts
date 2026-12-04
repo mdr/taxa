@@ -18,7 +18,7 @@ import {
 } from "../command.ts"
 import { STATUS_TEXT } from "@taxa/shared/tasks/task-text"
 import { COMMENT_HELP, COMMENT_OPTION, commentOption } from "../input/comment-option.ts"
-import { ifVersion, VERSION_HELP, VERSION_OPTION } from "../input/version-option.ts"
+import { ifVersion, undoVersion, VERSION_HELP, VERSION_OPTION } from "../input/version-option.ts"
 import { eachTask, MANY_HELP, REFS } from "./each-task.ts"
 
 const changed = (context: CommandContext, task: Task, verb: string): ExitCode => {
@@ -136,7 +136,7 @@ const skip: Command = {
   run: async (context, values, positionals) =>
     eachTask(context, positionals, values, async (each, ref) => {
       const task = await each.client.task(ref)
-      if (!task.repeat) throw new UsageError(`${task.ref} doesn't repeat: taxa cancel, to cancel it.`)
+      if (!task.repeat) throw new UsageError(`${task.ref} doesn't repeat: taxa task cancel, to cancel it.`)
       return recorded(each, task, OccurrenceOutcome.SKIPPED)
     })
 }
@@ -152,11 +152,7 @@ Undoing an undo redoes it. Exit 3 if what the change did has been changed since.
   options: { version: { type: "string" } },
   run: async (context, values, positionals) => {
     const ref = oneArgument(positionals, "task")
-    const typed = stringOption(values, "version")
-    if (typed === undefined) throw new UsageError("Say which change to undo with --version N, its number in taxa log.")
-    const version = Number(typed)
-    if (!Number.isInteger(version) || version < 1)
-      throw new UsageError(`--version must be a change's number, not ${typed}.`)
+    const version = undoVersion(values, "taxa log")
     const task = await context.client.undoTask(ref, version)
     print(context, linked(context, task), () => `Undid change ${version} to ${task.ref}  ${task.title}`)
     return ExitCode.OK

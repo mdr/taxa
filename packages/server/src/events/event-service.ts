@@ -3,7 +3,6 @@ import type { z } from "zod"
 import type { Activity } from "@taxa/shared/activity/activity"
 import { addDays, dateIn } from "@taxa/shared/dates/plain-date"
 import type { Event, ListEventsQuerySchema } from "@taxa/shared/events/event"
-import type { EventId } from "@taxa/shared/ids"
 import type { Instant } from "@taxa/shared/units"
 import { activityOf } from "../activity/activity-store.ts"
 import type { Caller } from "../auth/caller.ts"
@@ -48,11 +47,11 @@ export const listEvents = async (
 }
 
 /** An event, deleted or not, so one deleted can be looked at and restored. */
-export const getEvent = async (db: Db, caller: Caller, id: EventId): Promise<Event> =>
-  eventFrom(db, await findEvent(db, caller, id))
+export const getEvent = async (db: Db, caller: Caller, record: string): Promise<Event> =>
+  eventFrom(db, await findEvent(db, caller, record))
 
 /** Every change to an event, oldest first, deleted or not. */
-export const eventActivity = async (db: Db, caller: Caller, id: EventId): Promise<Activity[]> => {
-  await findEvent(db, caller, id)
+export const eventActivity = async (db: Db, caller: Caller, record: string): Promise<Activity[]> => {
+  const { id } = await findEvent(db, caller, record)
   return activityOf(db, id)
 }

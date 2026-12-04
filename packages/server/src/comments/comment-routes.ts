@@ -9,7 +9,6 @@ import {
   type Comment
 } from "@taxa/shared/comments/comment"
 import { CommentOp } from "@taxa/shared/comments/kind/comment-operations"
-import { CommentIdSchema } from "@taxa/shared/ids"
 import { CoreOp } from "@taxa/shared/kinds/kind"
 import { TASKS_PATH } from "@taxa/shared/tasks/task"
 import type { Db } from "../database/database.ts"
@@ -19,12 +18,14 @@ import { ProblemSchema } from "@taxa/shared/api/problem"
 import type { TaxaApp } from "../http/taxa-hono.ts"
 import type { ServerLogger } from "../telemetry/log.ts"
 import { addComment, commentOp } from "./comment-ops.ts"
-import { listComments } from "./comment-service.ts"
+import { getComment, listComments } from "./comment-service.ts"
 
 const TaskRefSchema = z.object({
   ref: z.string().openapi({ description: "The task: H-142, 142 (the prefix is optional) or its id", example: "H-142" })
 })
-const IdSchema = z.object({ id: CommentIdSchema })
+const IdSchema = z.object({
+  id: z.string().openapi({ description: "The comment: H-142/3 (the third on H-142) or its id", example: "H-142/3" })
+})
 const COMMENT_PATH = `${COMMENTS_PATH}/{id}`
 const CHANGE_PROBLEMS = { ...PROBLEMS, 403: json(ProblemSchema, "Someone else wrote it") }
 
@@ -46,6 +47,15 @@ const routes = {
     security: BEARER,
     request: { params: TaskRefSchema, headers: ChangeHeadersSchema, ...jsonBody(AddCommentRequestSchema) },
     responses: { 201: json(CommentSchema, "The new comment"), ...PROBLEMS }
+  }),
+  get: createRoute({
+    method: "get",
+    path: COMMENT_PATH,
+    summary: "A comment, deleted or not",
+    description: "A deleted one has `deletedAt`, and can be restored.",
+    security: BEARER,
+    request: { params: IdSchema },
+    responses: { 200: json(CommentSchema, "The comment"), ...PROBLEMS }
   }),
   edit: createRoute({
     method: "patch",
@@ -96,6 +106,10 @@ export const commentRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Cl
     const request = context.req.valid("json")
     const comment = await addComment(core, context.var.caller, ref, request, clock.now(), asking)
     return context.json(comment, 201, etagOf(comment))
+  })
+  app.openapi(routes.get, async (context) => {
+    const comment = await getComment(db, context.var.caller, context.req.valid("param").id)
+    return context.json(comment, 200, etagOf(comment))
   })
   app.openapi(routes.edit, async (context) => {
     const { id } = context.req.valid("param")

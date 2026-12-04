@@ -65,7 +65,7 @@ describe("taskCard", () => {
       [comment("Rang them", "2026-11-25T10:00:00Z"), comment("Booked", "2026-11-26T12:15:00Z")],
       card()
     )
-    expect(shown).toContain("Latest comment of 2 · taxa comments H-1 for all\n  Matt · today 12:15\n  Booked")
+    expect(shown).toContain("Latest comment of 2 · taxa comment list H-1 for all\n  Matt · today 12:15\n  Booked")
     expect(shown).not.toContain("Rang them")
   })
 

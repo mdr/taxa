@@ -15,7 +15,7 @@ const whoami: Command = {
 }
 
 const domains: Command = {
-  name: "domains",
+  name: "list",
   summary: "List your domains",
   usage: "",
   options: {},
@@ -23,7 +23,7 @@ const domains: Command = {
     const all = await context.client.domains()
     print(context, all, () =>
       all.length === 0
-        ? "No domains yet: add one with taxa add-domain <name> --prefix <letters>."
+        ? "No domains yet: add one with taxa domain add <name> --prefix <letters>."
         : all.map(({ prefix, name }) => `${prefix.padEnd(5)}  ${name}`).join("\n")
     )
     return ExitCode.OK
@@ -31,7 +31,7 @@ const domains: Command = {
 }
 
 const addDomain: Command = {
-  name: "add-domain",
+  name: "add",
   summary: "Add a domain, such as Home or Work",
   usage: `<name> --prefix LETTERS
   --prefix LETTERS      1 to 5 letters that start its tasks' references (H for H-142)`,
@@ -48,10 +48,10 @@ const addDomain: Command = {
 }
 
 const deleteDomain: Command = {
-  name: "delete-domain",
+  name: "delete",
   summary: "Delete a domain, once it has no tasks",
   usage: `<prefix>
-  Move its tasks to another domain first (taxa edit H-142 --domain P), and empty
+  Move its tasks to another domain first (taxa task edit H-142 --domain P), and empty
   them from the Bin. Its prefix stays taken, so its tasks' old refs still work.`,
   options: {},
   run: async (context, _values, positionals) => {
@@ -62,7 +62,7 @@ const deleteDomain: Command = {
 }
 
 const agents: Command = {
-  name: "agents",
+  name: "list",
   summary: "List your agents",
   usage: "",
   options: {},
@@ -76,7 +76,7 @@ const agents: Command = {
 }
 
 const addAgent: Command = {
-  name: "add-agent",
+  name: "add",
   summary: "Add an agent, such as Claude Code, to act for you with keys of its own",
   usage: "<name>",
   options: {},
@@ -87,14 +87,14 @@ const addAgent: Command = {
     print(
       context,
       agent,
-      () => `Added agent ${agent.name} (${agent.id}). Give it a key with taxa add-key --agent ${agent.id}`
+      () => `Added agent ${agent.name} (${agent.id}). Give it a key with taxa key add --agent ${agent.id}`
     )
     return ExitCode.OK
   }
 }
 
 const keys: Command = {
-  name: "keys",
+  name: "list",
   summary: "List your API keys and your agents'",
   usage: "",
   options: {},
@@ -116,7 +116,7 @@ const keys: Command = {
 }
 
 const addKey: Command = {
-  name: "add-key",
+  name: "add",
   summary: "Make an API key and print its secret, which is never shown again",
   usage: `<name> [--agent ID]
   --agent ID            Make it for this agent, so it acts as the agent`,
@@ -136,7 +136,7 @@ const addKey: Command = {
 }
 
 const revokeKey: Command = {
-  name: "revoke-key",
+  name: "revoke",
   summary: "Revoke an API key",
   usage: "<id>",
   options: {},
@@ -147,14 +147,7 @@ const revokeKey: Command = {
   }
 }
 
-export const ACCOUNT_COMMANDS: Command[] = [
-  whoami,
-  domains,
-  addDomain,
-  deleteDomain,
-  agents,
-  addAgent,
-  keys,
-  addKey,
-  revokeKey
-]
+export const WHOAMI_COMMAND = whoami
+export const DOMAIN_COMMANDS: Command[] = [domains, addDomain, deleteDomain]
+export const AGENT_COMMANDS: Command[] = [agents, addAgent]
+export const KEY_COMMANDS: Command[] = [keys, addKey, revokeKey]

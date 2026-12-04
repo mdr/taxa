@@ -1,6 +1,6 @@
 # Events: requirements
 
-Status: agreed requirements; being built. Done: events in the API and CLI (`taxa events`, `taxa add-event`…); Today's events and the strip of days ahead; adding events in the web app; the event page (without comments or linked tasks yet). Next: the Week page. Mockups: https://claude.ai/artifact/RgwRLFL89un6N4XV8JQurL. Background and the wider
+Status: agreed requirements; being built. Done: events in the API and CLI (`taxa event list`, `taxa event add`…); Today's events and the strip of days ahead; adding events in the web app; the event page (without comments or linked tasks yet). Next: the Week page. Mockups: https://claude.ai/artifact/RgwRLFL89un6N4XV8JQurL. Background and the wider
 options considered are in the research report _Calendar and events for
 Taxa_ (December 2026). [design.md](design.md) gets the settled parts once
 they're built.
@@ -18,9 +18,11 @@ the tasks they affect.
 - **The rule:** if there's something to tick off, it's a task; if you just
   turn up or it just happens, it's an event. Taking the bins out is a
   (repeating) task; bin collection day or a weekly class is an event.
-- Events are a separate type. They have no status, no ticking off and no
-  human ref like P-47: you'll talk about "the botany talk", and agents use
-  its id, as they do for comments.
+- Events are a separate type. They have no status and no ticking off. Each
+  has a short ref in a series of its own, per installation like task numbers:
+  the domain's prefix, `E` and the number, `P-E7`, so `P-47` and `P-E47` are
+  different things. Like a task's, only the number counts: the event keeps
+  its ref if it moves domain. Agents use it wherever they'd use an id.
 - They share Taxa's plumbing with tasks: a **domain** (who can see it),
   **comments**, the **timeline with undo**, and **provenance** (who added
   or changed it, including agents acting for someone).

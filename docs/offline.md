@@ -952,7 +952,7 @@ with A's addition kept, and a timeline line offering A's paragraph back.
 
 ```
 P  Mon  tick                  queued: OCCURRENCE { DONE, date: 30 Nov }; shown at 7 Dec (predicted)
-A  Tue  taxa done H-9         S: records 30 Nov done, moves it to 7 Dec
+A  Tue  taxa task done H-9         S: records 30 Nov done, moves it to 7 Dec
 P  Wed  online                S: 409, "moved on to 7 Dec"
 P       moot: dropped; "Bins was already done for Mon 30 Nov"
 ```

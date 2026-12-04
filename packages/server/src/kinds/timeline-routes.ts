@@ -31,12 +31,12 @@ const route = createRoute({
   path: `${TIMELINE_PATH}/{kind}/{record}`,
   summary: "Every change to a task, an event or a comment, oldest first, with who made it",
   description:
-    "The same as a task's or an event's own activity, for any kind that keeps a history. The record is its id (or, for a task, its ref).",
+    "The same as a task's or an event's own activity, for any kind that keeps a history. The record is its id, or its ref: H-142, H-E7 or H-142/3.",
   security: BEARER,
   request: {
     params: z.object({
       kind: z.enum(KindName),
-      record: z.string().openapi({ description: "Its id, or for a task its ref: H-142", example: "H-142" })
+      record: z.string().openapi({ description: "Its id, or its ref: H-142, H-E7 or H-142/3", example: "H-142" })
     })
   },
   responses: { 200: json(listOf(ActivitySchema), "Its changes"), ...PROBLEMS }

@@ -1,21 +1,38 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { Event } from "@taxa/shared/events/event"
+import { parseEventLookup, type EventLookup } from "@taxa/shared/events/event-ref"
 import type { EventId } from "@taxa/shared/ids"
 import { actorsNamed } from "../activity/actor-names.ts"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
-import { domainMembers, events } from "../database/schema.ts"
+import { domainMembers, domains, events } from "../database/schema.ts"
 import { domainsOf, findDomain } from "../domains/domain-store.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { adderIdsOf, eventOf, type EventRow } from "./event-rows.ts"
 
 export const eventsOf = async (db: Db, rows: readonly EventRow[]): Promise<Event[]> => {
   const actorOf = await actorsNamed(db, rows.map(adderIdsOf))
-  return rows.map((row) => eventOf(row, actorOf))
+  const found =
+    rows.length === 0
+      ? []
+      : await db
+          .select({ id: domains.id, prefix: domains.prefix })
+          .from(domains)
+          .where(inArray(domains.id, [...new Set(rows.map(({ domainId }) => domainId))]))
+  const prefixOf = new Map(found.map(({ id, prefix }) => [id, prefix]))
+  return rows.map((row) => eventOf(row, prefixOf.get(row.domainId)!, actorOf))
 }
 
 export const eventFrom = async (db: Db, row: EventRow): Promise<Event> => (await eventsOf(db, [row]))[0]!
+
+/** An event as someone named it: by ref, by number, or by id. */
+const eventLookupOf = (text: string): EventLookup => {
+  const lookup = parseEventLookup(text)
+  if (!lookup)
+    throw new ProblemError(ProblemType.INVALID_REQUEST, `${JSON.stringify(text)} isn't an event: try H-E7 or an id.`)
+  return lookup
+}
 
 const NOT_FOUND = (id: string): ProblemError =>
   new ProblemError(ProblemType.NOT_FOUND, `There's no event ${id} that you can see.`)
@@ -24,9 +41,17 @@ const NOT_FOUND = (id: string): ProblemError =>
  * An event, deleted or not, in one of the viewer's domains, or any if there's
  * no viewer; locked for changing when `lock` is set.
  */
-export const findEvent = async (db: Db, viewer: Caller | undefined, id: EventId, lock = false): Promise<EventRow> => {
-  const query = db.select().from(events).where(eq(events.id, id))
+export const findEvent = async (
+  db: Db,
+  viewer: Caller | undefined,
+  record: string | EventId,
+  lock = false
+): Promise<EventRow> => {
+  const lookup = eventLookupOf(record)
+  const named = lookup.type === "ID" ? eq(events.id, lookup.id) : eq(events.number, lookup.number)
+  const query = db.select().from(events).where(named)
   const [row] = lock ? await query.for("update") : await query
+  const id = record
   if (!row) throw NOT_FOUND(id)
   if (!viewer) return row
   const [member] = await db

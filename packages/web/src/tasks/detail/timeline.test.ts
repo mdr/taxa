@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import { ActivityType, type Activity } from "@taxa/shared/activity/activity"
 import type { Comment } from "@taxa/shared/comments/comment"
+import { CommentRefSchema } from "@taxa/shared/comments/comment-ref"
 import { commentId, taskId, userId } from "@taxa/shared/ids"
 import { hiddenCount, timeline, TimelineEntryType, type TimelineEntry } from "./timeline.ts"
 
@@ -15,6 +16,7 @@ const makeChange = (
 
 const makeComment = (createdAt: string, body: string): Comment => ({
   id: commentId("0190a000-0000-7000-8000-000000000002"),
+  ref: CommentRefSchema.parse("H-1/1"),
   taskId: taskId("0190a000-0000-7000-8000-000000000003"),
   author: MATT,
   body,

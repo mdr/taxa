@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
+import { EventRefSchema } from "@taxa/shared/events/event-ref"
 import { Firmness, WhenKind, type Event, type EventWhen } from "@taxa/shared/events/event"
 import { agentId, domainId, eventId, userId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
@@ -10,6 +11,7 @@ const EVENT_ID = eventId("01900000-0000-7000-8000-000000000001")
 
 const event = (title: string, when: EventWhen, fields: Partial<Event> = {}): Event => ({
   id: EVENT_ID,
+  ref: EventRefSchema.parse("H-E1"),
   domainId: domainId("01900000-0000-7000-8000-000000000002"),
   title,
   notes: "",

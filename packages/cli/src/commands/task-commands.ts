@@ -82,7 +82,7 @@ const printAdded = (context: CommandContext, tasks: Task[]): void => {
 const add: Command = {
   name: "add",
   summary: "Add a task",
-  usage: `<title> [options]   or   taxa add - < task.json
+  usage: `<title> [options]   or   taxa task add - < task.json
 ${TASK_FIELD_HELP}
   --item TEXT           A checklist item; again for more, e.g. --item Oxfam --item Shelter
   --idempotency-key KEY  Retrying with the same key never adds it twice
@@ -195,11 +195,11 @@ const show: Command = {
 const edit: Command = {
   name: "edit",
   summary: "Change a task's fields",
-  usage: `<ref>... [options]   or   taxa edit <ref>... - < changes.json
+  usage: `<ref>... [options]   or   taxa task edit <ref>... - < changes.json
   --title TEXT          A new title
 ${TASK_FIELD_HELP}
   --untag NAME          Take a tag off; again for more
-  --append-notes TEXT   Add to the end of the notes, keeping what's there (for progress, taxa comment)
+  --append-notes TEXT   Add to the end of the notes, keeping what's there (for progress, taxa comment add)
   --clear FIELDS        Empty these fields, e.g. due,estimate (due, scheduled, at, start, estimate, horizon, follows-on, repeat)
 ${COMMENT_HELP}
 ${VERSION_HELP}
@@ -278,7 +278,7 @@ const file: Command = {
   usage: `${REFS} [--domain PREFIX]
   --domain PREFIX       Move it to this domain as it's filed
 ${VERSION_HELP}
-To put it back in your Inbox, taxa edit <ref> --inbox.
+To put it back in your Inbox, taxa task edit <ref> --inbox.
 ${MANY_HELP}`,
   options: { domain: { type: "string" }, ...VERSION_OPTION },
   run: async (context, values, positionals) => {

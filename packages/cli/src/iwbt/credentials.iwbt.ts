@@ -25,7 +25,7 @@ describe("the credentials file", () => {
 
   it("says so, and does nothing, for an identity it doesn't have", async ({ server }) => {
     const matt = await server.user("Matt")
-    const run = await runTaxaAs({ httpUrl: server.httpUrl }, ["add", "Fix the tap", "--as", "claude"], {
+    const run = await runTaxaAs({ httpUrl: server.httpUrl }, ["task", "add", "Fix the tap", "--as", "claude"], {
       credentials: { path: PATH, text: `[default]\nkey = ${matt.secret}\n`, mode: 0o600 }
     })
     expect(run.exitCode).toBe(ExitCode.FAILED)

@@ -22,13 +22,13 @@ describe("taxa on several tasks at once", () => {
 
   it("changes each in turn, a line for each", async ({ server }) => {
     const matt = await withThree(server)
-    expect(await taxa(server, matt, "done", "H-1", "H-3")).toEqual({
+    expect(await taxa(server, matt, "task", "done", "H-1", "H-3")).toEqual({
       exitCode: ExitCode.OK,
       stdout: "Done: H-1  Fix the tap\nDone: H-3  Clear the gutters\n",
       stderr: ""
     })
     expect((await matt.client.task("H-2")).status).toBe(TaskStatus.OPEN)
-    expect((await taxa(server, matt, "edit", "H-1", "H-2", "--tag", "Garden")).stdout).toBe(
+    expect((await taxa(server, matt, "task", "edit", "H-1", "H-2", "--tag", "Garden")).stdout).toBe(
       "Edited H-1  Fix the tap\nEdited H-2  Paint the fence\n"
     )
     expect((await matt.client.task("H-2")).tags).toEqual(["Garden"])
@@ -36,20 +36,20 @@ describe("taxa on several tasks at once", () => {
 
   it("carries on past one that fails, and exits as the first failure did", async ({ server }) => {
     const matt = await withThree(server)
-    const run = await taxa(server, matt, "start", "H-1", "H-9", "H-2")
+    const run = await taxa(server, matt, "task", "start", "H-1", "H-9", "H-2")
     expect(run.exitCode).toBe(ExitCode.NOT_FOUND)
     expect(run.stdout).toBe("Started H-1  Fix the tap\nStarted H-2  Paint the fence\n")
     expect(run.stderr).toContain("task 9")
-    const skipping = await taxa(server, matt, "skip", "H-3")
+    const skipping = await taxa(server, matt, "task", "skip", "H-3")
     expect(skipping.exitCode).toBe(ExitCode.USAGE)
   })
 
   it("gives one array with --json, problems and all, and one task as ever", async ({ server }) => {
     const matt = await withThree(server)
-    const many = await taxa(server, matt, "cancel", "H-1", "H-9", "--json")
+    const many = await taxa(server, matt, "task", "cancel", "H-1", "H-9", "--json")
     const results = JSON.parse(many.stdout) as { ref?: string; type?: string }[]
     expect(results.map(({ ref, type }) => ref ?? type)).toEqual(["H-1", "NOT_FOUND"])
-    const one = JSON.parse((await taxa(server, matt, "reopen", "H-1", "--json")).stdout) as { ref: string }
+    const one = JSON.parse((await taxa(server, matt, "task", "reopen", "H-1", "--json")).stdout) as { ref: string }
     expect(one.ref).toBe("H-1")
   })
 

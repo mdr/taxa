@@ -83,13 +83,13 @@ an agent working on a project can default to that project's domain.
 A view across domains (today in all of them, or a summary) may come later,
 as the exception. Built only once there's a second domain to switch to.
 Until then, with only one domain the sidebar has no Domains section, nor
-"New domain" (`taxa add-domain` adds one): just **All tasks**, its list.
+"New domain" (`taxa domain add` adds one): just **All tasks**, its list.
 
 What you're in is a preference about attention. What an API key can see is
 a hard security boundary, and the two are kept separate.
 
 A domain is deleted only once it's empty, the Bin included
-(`taxa delete-domain`). Its prefix stays taken, so its tasks' old refs, which
+(`taxa domain delete`). Its prefix stays taken, so its tasks' old refs, which
 go by number, still find them wherever they moved.
 
 ## Tasks
@@ -130,8 +130,8 @@ and the Inbox is for a person's own passing thoughts. `inbox` on creating says
 otherwise, as when someone asks their agent to put something there. Until it's
 filed, it's seen only by the person whose Inbox it's in, even in a shared
 domain, and its domain's list leaves it out. Filing is explicit, and can be
-undone: the File button on its row or page, `V`, or `taxa file`; `V` again,
-the row's menu or `taxa edit --inbox` put it back. Marking a task done or
+undone: the File button on its row or page, `V`, or `taxa task file`; `V` again,
+the row's menu or `taxa task edit --inbox` put it back. Marking a task done or
 cancelled files it too, as there's nothing left to sort out; undoing that puts
 it back. Each is in its activity. Moving a task to another domain leaves it in
 the Inbox or out as it was. Tasks from the old `IN-7` days moved into their
@@ -232,10 +232,11 @@ your notes.
   the field again is clearer. The exception is notes, which an edit can
   lose: a notes change shows the notes before it, and can restore them, as a
   new change.
-- In the CLI, `taxa comment H-142 "…"` adds one, `taxa comments H-142` lists
-  them with their ids, and `taxa show` shows the latest three. Their authors
-  change them with `taxa edit-comment`, `delete-comment` and
-  `restore-comment`, by id.
+- Each is numbered within its task and named `H-142/3` (the third comment on
+  H-142); deleted ones keep their numbers. In the CLI, `taxa comment add
+  H-142 "…"` adds one, `taxa comment list H-142` lists them with their refs,
+  and `taxa show` shows the latest three. Their authors change them with
+  `taxa comment edit`, and `taxa delete` and `taxa restore`, by ref or id.
 - Searching finds a task by its comments, as by its notes, and by its
   checklist's items.
 - Updates already appended to notes stay there; they aren't split into
@@ -285,8 +286,8 @@ Each time it comes round is an **occurrence**, kept as its history.
   records an occurrence, done or skipped, for the date it's for, and is
   refused if the task has moved on from that date, so a retry, a second tab
   or an offline replay can't do it twice. `/status` with DONE does the same
-  for the date it's at. `taxa done H-142` reads the task first and sends its
-  date; `taxa skip H-142` skips one.
+  for the date it's at. `taxa task done H-142` reads the task first and sends its
+  date; `taxa task skip H-142` skips one.
 - **Undo** works as for any change. Recording an occurrence is its own kind
   of entry in the log, and undoing it is another, as with deleting and
   restoring: undo puts the dates back and voids the occurrence, rather than
@@ -295,7 +296,7 @@ Each time it comes round is an **occurrence**, kept as its history.
 - **On its page:** Repeat beside When, saying how it repeats and what
   happens to a missed day; a strip of recent occurrences (done, skipped,
   missed, next); each occurrence in the timeline; Done and Skip this one.
-- **In the CLI:** `taxa add "Revise Anki cards" --repeat daily`, `taxa edit
+- **In the CLI:** `taxa task add "Revise Anki cards" --repeat daily`, `taxa task edit
   H-142 --repeat none`, with a strict set of phrases ("every weekday",
   "every 2 weeks on monday", "monthly on the 1st", "3 days after done").
 - The day it comes round is worked out in the time zone of whoever acts on
@@ -351,7 +352,7 @@ Each time it comes round is an **occurrence**, kept as its history.
   first, under Overdue, Today, This week, Next week and then each month, each
   saying how long it has (`in 4 days`, `3 days late`). The sidebar counts
   those overdue or due within the week, in red when any are overdue; `G D`
-  goes there, and `taxa list --due` lists the same. For deadlines set from
+  goes there, and `taxa task list --due` lists the same. For deadlines set from
   outside (bills, renewals, forms) more than for planning: a warning time per
   task, to bring a long job up earlier, may come later.
 - Other built-in views: **Inbox** (not yet organised), **Upcoming**,
@@ -464,8 +465,8 @@ the Zod schemas in `shared`.
 - **The CLI (`taxa`)** wraps the API. It prints readable output by default,
   `--json` for machines, takes JSON on stdin, has meaningful exit codes, and
   never prompts unless asked to. It gives each task's link in the web app
-  (`taxa add`, `taxa show` and `--json`), so agents can hand people one. In v1, tasks are created with explicit
-  flags (`taxa add "Pay council tax" --domain H --due friday`). A Claude
+  (`taxa task add`, `taxa show` and `--json`), so agents can hand people one. In v1, tasks are created with explicit
+  flags (`taxa task add "Pay council tax" --domain H --due friday`). A Claude
   Code skill teaches agents to use it.
 - **The attention list** (`taxa attention`) is what needs a person's
   attention: follow-ups that have come round, tasks due or overdue,

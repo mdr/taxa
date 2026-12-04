@@ -31,7 +31,7 @@ describe("taxa for a person at a terminal", () => {
 
   it("lists tasks under headings, with marks and colour, and links to them", async ({ server }) => {
     const matt = await withTasks(server)
-    const { stdout } = await taxa(server, matt, ["list"], AT_A_TERMINAL)
+    const { stdout } = await taxa(server, matt, ["task", "list"], AT_A_TERMINAL)
     expect(read(stdout)).toBe("In progress 1\n  ◐ H-2  Renew passport\n\nToday 1\n  ◯ H-1  Fix the tap\n")
     expect(stdout).toContain("\u001B[33m◐\u001B[39m")
     expect(stdout).toContain("\u001B]8;;http://localhost:5173/tasks/H-2\u001B\\")
@@ -39,34 +39,36 @@ describe("taxa for a person at a terminal", () => {
 
   it("prints for agents and pipes exactly as before, and as asked with --color or NO_COLOR", async ({ server }) => {
     const matt = await withTasks(server)
-    const piped = await taxa(server, matt, ["list"])
+    const piped = await taxa(server, matt, ["task", "list"])
     expect(piped.stdout).toBe("H-2  Renew passport  (in progress)\nH-1  Fix the tap  (scheduled Mon 5 Jan)\n")
-    expect((await taxa(server, matt, ["list"], { ...AT_A_TERMINAL, env: { NO_COLOR: "1" } })).stdout).toBe(piped.stdout)
-    expect((await taxa(server, matt, ["list", "--color", "never"], AT_A_TERMINAL)).stdout).toBe(piped.stdout)
-    expect(read((await taxa(server, matt, ["list", "--color", "always"])).stdout)).toContain("In progress 1")
-    expect((await taxa(server, matt, ["list", "--json"], AT_A_TERMINAL)).stdout).not.toMatch(STYLING)
+    expect((await taxa(server, matt, ["task", "list"], { ...AT_A_TERMINAL, env: { NO_COLOR: "1" } })).stdout).toBe(
+      piped.stdout
+    )
+    expect((await taxa(server, matt, ["task", "list", "--color", "never"], AT_A_TERMINAL)).stdout).toBe(piped.stdout)
+    expect(read((await taxa(server, matt, ["task", "list", "--color", "always"])).stdout)).toContain("In progress 1")
+    expect((await taxa(server, matt, ["task", "list", "--json"], AT_A_TERMINAL)).stdout).not.toMatch(STYLING)
   })
 
   it("says what a change did with its mark and colour", async ({ server }) => {
     const matt = await withTasks(server)
-    const { stdout } = await taxa(server, matt, ["done", "H-1"], AT_A_TERMINAL)
+    const { stdout } = await taxa(server, matt, ["task", "done", "H-1"], AT_A_TERMINAL)
     expect(read(stdout)).toBe("✓ Done H-1  Fix the tap\n")
     expect(stdout).toContain("\u001B[32mDone\u001B[39m")
-    expect((await taxa(server, matt, ["reopen", "H-1"])).stdout).toBe("Reopened H-1  Fix the tap\n")
+    expect((await taxa(server, matt, ["task", "reopen", "H-1"])).stdout).toBe("Reopened H-1  Fix the tap\n")
   })
 
   it("says what went wrong in red, and what to try", async ({ server }) => {
     const matt = await withTasks(server)
     const styled = await taxa(server, matt, ["show", "H-99"], AT_A_TERMINAL)
     expect(styled.exitCode).toBe(ExitCode.NOT_FOUND)
-    expect(read(styled.stderr)).toMatch(/^✗ There.s no task 99.*\n {2}taxa list finds tasks/)
+    expect(read(styled.stderr)).toMatch(/^✗ There.s no task 99.*\n {2}taxa task list finds tasks/)
     const piped = await taxa(server, matt, ["show", "H-99"])
-    expect(piped.stderr).not.toContain("taxa list finds tasks")
+    expect(piped.stderr).not.toContain("taxa task list finds tasks")
   })
 
   it("won't take a --color it doesn't know", async ({ server }) => {
     const matt = await withTasks(server)
-    const { exitCode, stderr } = await taxa(server, matt, ["list", "--color", "rainbow"])
+    const { exitCode, stderr } = await taxa(server, matt, ["task", "list", "--color", "rainbow"])
     expect(exitCode).toBe(ExitCode.USAGE)
     expect(stderr).toContain("--color is auto, always or never")
   })
@@ -79,7 +81,7 @@ describe("taxa show for a person at a terminal", () => {
     const matt = await server.user("Matt")
     await matt.addDomain("Home", "H")
     await matt.addTask("Give to charity", { domain: "H", inbox: false, checklist: ["Oxfam", "Shelter"] })
-    await taxa(server, matt, ["check", "H-1", "1"])
+    await taxa(server, matt, ["checklist", "check", "H-1", "1"])
 
     const { stdout } = await taxa(server, matt, ["show", "H-1"], AT_A_TERMINAL)
     expect(read(stdout)).toBe(

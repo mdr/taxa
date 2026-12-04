@@ -38,7 +38,7 @@ import type {
 } from "@taxa/shared/ids"
 import type { OccurrenceOutcome, Repeat } from "@taxa/shared/tasks/repeat"
 import type { Energy, Horizon, Priority, TaskStatus } from "@taxa/shared/tasks/task"
-import type { ActivitySequence, Minutes, TaskNumber, Version } from "@taxa/shared/units"
+import type { ActivitySequence, CommentNumber, EventNumber, Minutes, TaskNumber, Version } from "@taxa/shared/units"
 
 // Drizzle's column builder types are too intricate to write out.
 // oxlint-disable-next-line typescript/explicit-function-return-type
@@ -129,6 +129,9 @@ export const domainMembers = pgTable(
 
 /** Task numbers, global so that a number alone names a task wherever it moves. */
 export const taskNumbers = pgSequence("task_numbers")
+
+/** Event numbers, global as task numbers are. */
+export const eventNumbers = pgSequence("event_numbers")
 
 export const tasks = pgTable(
   "tasks",
@@ -231,6 +234,8 @@ export const comments = pgTable(
   "comments",
   {
     id: uuid("id").$type<CommentId>().primaryKey(),
+    /** Among its task's comments, in the order made: deleted ones keep theirs. */
+    number: integer("number").$type<CommentNumber>().notNull(),
     taskId: uuid("task_id")
       .$type<TaskId>()
       .notNull()
@@ -248,7 +253,10 @@ export const comments = pgTable(
     withVersion: integer("with_version").$type<Version>(),
     version: version()
   },
-  (table) => [index("comments_task").on(table.taskId, table.createdAt)]
+  (table) => [
+    index("comments_task").on(table.taskId, table.createdAt),
+    uniqueIndex("comments_task_number").on(table.taskId, table.number)
+  ]
 )
 
 /** Each time a repeating task came round and was done or skipped: its history. */
@@ -348,6 +356,11 @@ export const events = pgTable(
   "events",
   {
     id: uuid("id").$type<EventId>().primaryKey(),
+    number: integer("number")
+      .$type<EventNumber>()
+      .notNull()
+      .unique()
+      .default(sql`nextval('event_numbers')`),
     domainId: domainId("domain_id")
       .notNull()
       .references(() => domains.id),

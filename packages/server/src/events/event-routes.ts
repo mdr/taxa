@@ -11,7 +11,6 @@ import {
   type Event
 } from "@taxa/shared/events/event"
 import { EventOp } from "@taxa/shared/events/kind/event-operations"
-import { EventIdSchema } from "@taxa/shared/ids"
 import { CoreOp } from "@taxa/shared/kinds/kind"
 import type { Db } from "../database/database.ts"
 import { askingOf } from "../kinds/op-door.ts"
@@ -21,7 +20,9 @@ import type { ServerLogger } from "../telemetry/log.ts"
 import { addEvent, eventOp } from "./event-ops.ts"
 import { eventActivity, getEvent, listEvents } from "./event-service.ts"
 
-const IdSchema = z.object({ id: EventIdSchema })
+const IdSchema = z.object({
+  id: z.string().openapi({ description: "The event: H-E7, E7 (the prefix is optional) or its id", example: "H-E7" })
+})
 const EVENT_PATH = `${EVENTS_PATH}/{id}`
 
 const routes = {

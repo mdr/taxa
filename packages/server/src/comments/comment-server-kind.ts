@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
+import type { CommentNumber } from "@taxa/shared/units"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { Comment } from "@taxa/shared/comments/comment"
 import type { CommentState } from "@taxa/shared/comments/kind/comment-fields"
@@ -39,8 +40,8 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
   entityOf: (id) => id,
   domainOf: async (tx, { taskId }) => (await findAnyTask(tx, { type: "ID", id: taskId })).row.domainId,
   find: async (tx, viewer, record) => {
-    const id = commentId(record)
-    return { id, held: heldOf(await findComment(tx, viewer, id, true)) }
+    const row = await findComment(tx, viewer, record, true)
+    return { id: row.id, held: heldOf(row) }
   },
   // A person's comments are theirs, and so are their agents'; an agent can change only its own.
   mayChange: async (tx, caller, id) => {
@@ -55,6 +56,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
   insert: async (tx, id, { taskId, body }, { caller, now }) => {
     await tx.insert(comments).values({
       id,
+      number: sql<CommentNumber>`(select coalesce(max(${comments.number}), 0) + 1 from ${comments} where ${comments.taskId} = ${taskId})`,
       taskId,
       userId: caller.user.id,
       agentId: caller.agent?.id,

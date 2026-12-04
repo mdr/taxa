@@ -28,8 +28,8 @@ http://localhost:8787/api/openapi.json.
 yourself, make one and give it a key:
 
 ```sh
-taxa add-agent "Claude Code"              # prints its id
-taxa add-key "Claude Code" --agent <id>   # prints the key's secret, once
+taxa agent add "Claude Code"              # prints its id
+taxa key add "Claude Code" --agent <id>   # prints the key's secret, once
 ```
 
 `taxa` finds keys in `~/.config/taxa/credentials`, which holds an
@@ -56,7 +56,7 @@ straight into the file, without it showing on screen:
 
 ```sh
 mkdir -p ~/.config/taxa
-(umask 077; { printf '\n[claude-code]\nkey = '; taxa add-key "Claude Code" --agent <id>; } >> ~/.config/taxa/credentials)
+(umask 077; { printf '\n[claude-code]\nkey = '; taxa key add "Claude Code" --agent <id>; } >> ~/.config/taxa/credentials)
 ```
 
 Agents can say what they're working on with `TAXA_AGENT_CONTEXT`. The Claude Code skill in

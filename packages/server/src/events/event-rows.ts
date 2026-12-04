@@ -1,3 +1,5 @@
+import type { DomainPrefix } from "@taxa/shared/domains/domain"
+import { formatEventRef } from "@taxa/shared/events/event-ref"
 import { daysOf, WhenKind, type Event, type EventWhen } from "@taxa/shared/events/event"
 import { normalWhen, type EventState } from "@taxa/shared/events/kind/event-fields"
 import type { Actor } from "@taxa/shared/identity/actor"
@@ -30,8 +32,9 @@ export const adderIdsOf = (row: EventRow): ActorIds => ({
   agentContext: row.agentContext ?? undefined
 })
 
-export const eventOf = (row: EventRow, actorOf: (ids: ActorIds) => Actor): Event => ({
+export const eventOf = (row: EventRow, prefix: DomainPrefix, actorOf: (ids: ActorIds) => Actor): Event => ({
   id: row.id,
+  ref: formatEventRef(prefix, row.number),
   domainId: row.domainId,
   title: row.title,
   notes: row.notes,

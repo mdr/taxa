@@ -45,6 +45,11 @@
   gap: 0.4rem;
 }
 
+.ref {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.8rem;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

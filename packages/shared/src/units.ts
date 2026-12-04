@@ -31,3 +31,9 @@ export type TaskNumber = Flavour<number, "TaskNumber">
 
 /** An activity's place in the log of every change. */
 export type ActivitySequence = Flavour<number, "ActivitySequence">
+
+/** An event's number, unique across the installation: the `7` of `H-E7`. */
+export type EventNumber = Flavour<number, "EventNumber">
+
+/** A comment's number among its task's comments: the `3` of `H-142/3`. */
+export type CommentNumber = Flavour<number, "CommentNumber">

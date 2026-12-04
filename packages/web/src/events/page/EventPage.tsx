@@ -67,6 +67,10 @@ export const EventPage = ({ id }: { id: EventId }) => {
           <span className={styles.here}>
             <CalendarDays size={14} aria-hidden /> Event
           </span>
+          <ChevronRight size={14} className={styles.separator} aria-hidden />
+          <span className={styles.ref} data-testid={eventPageTestIds.ref}>
+            {event.ref}
+          </span>
         </nav>
         <EventMenu event={event} change={change} />
       </div>

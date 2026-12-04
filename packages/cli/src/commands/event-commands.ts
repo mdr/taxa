@@ -1,10 +1,9 @@
 import { activityLines } from "../format/activity-format.ts"
 import { addDays } from "@taxa/shared/dates/plain-date"
-import { EventIdSchema } from "@taxa/shared/ids"
+import { parseEventLookup } from "@taxa/shared/events/event-ref"
 import { ClearableEventField, Firmness, type Event, type UpdateEventRequest } from "@taxa/shared/events/event"
 import { ExitCode } from "../cli-io.ts"
 import {
-  idFrom,
   oneArgument,
   print,
   stringOption,
@@ -15,15 +14,19 @@ import {
 } from "../command.ts"
 import { eventCard, eventDays } from "../format/event-format.ts"
 import { dateOption, movedWhen, newWhenFrom, WHEN_HELP, WHEN_OPTIONS } from "../input/event-input.ts"
-import { ifVersion, VERSION_OPTION } from "../input/version-option.ts"
+import { ifVersion, undoVersion, VERSION_OPTION } from "../input/version-option.ts"
 
-/** How many days `taxa events` shows when not told: today and the six after. */
+/** How many days `taxa event list` shows when not told: today and the six after. */
 const DEFAULT_DAYS = 7
 
 const VERSION_HELP_EVENT = "  --if-version N        Only if the event is still at version N (exit 3 if not)"
 
-const eventIdFrom = (positionals: string[]): Event["id"] =>
-  idFrom(EventIdSchema, oneArgument(positionals, "event, by its id from taxa events"), "an event")
+/** The event named, by its ref (H-E7) or its id, checked. */
+const eventRefFrom = (positionals: string[]): string => {
+  const text = oneArgument(positionals, "event, by its ref from taxa event list")
+  if (!parseEventLookup(text)) throw new UsageError(`${JSON.stringify(text)} isn't an event: try H-E7 or an id.`)
+  return text.trim()
+}
 
 const domainNamer = async (context: CommandContext): Promise<(id: string) => string | undefined> => {
   const domains = await context.client.domains()
@@ -74,10 +77,10 @@ const fieldsFrom = (values: OptionValues): NonNullable<UpdateEventRequest["set"]
 }
 
 const events: Command = {
-  name: "events",
+  name: "list",
   summary: "What's happening on some days: today and the next six, if not told",
   usage: `[--from DATE] [--to DATE] [--domain PREFIX]
-Each day with anything on, and what: whole days first, then by time. Each event's id is at the end of its line.`,
+Each day with anything on, and what: whole days first, then by time. Each event's ref is at the end of its line.`,
   options: { from: { type: "string" }, to: { type: "string" }, domain: { type: "string" } },
   run: async (context, values) => {
     const today = context.today()
@@ -91,12 +94,12 @@ Each day with anything on, and what: whole days first, then by time. Each event'
 }
 
 const addEvent: Command = {
-  name: "add-event",
+  name: "add",
   summary: "Add an event: something happening at a time or on some days, not a task to do",
   usage: `<title> --on DATE [options]
 ${FIELD_HELP}
   --idempotency-key KEY Retrying with the same key never adds it twice
-For example: taxa add-event "Parcel from Lakeland" --on thu --at 10:00-14:00 --loose`,
+For example: taxa event add "Parcel from Lakeland" --on thu --at 10:00-14:00 --loose`,
   options: { ...FIELD_OPTIONS, "idempotency-key": { type: "string" } },
   run: async (context, values, positionals) => {
     const title = positionals.join(" ")
@@ -111,12 +114,12 @@ For example: taxa add-event "Parcel from Lakeland" --on thu --at 10:00-14:00 --l
 }
 
 const event: Command = {
-  name: "event",
+  name: "show",
   summary: "Show everything about an event",
-  usage: "<id>",
+  usage: "<ref>",
   options: {},
   run: async (context, _values, positionals) => {
-    await showEvent(context, await context.client.event(eventIdFrom(positionals)))
+    await showEvent(context, await context.client.event(eventRefFrom(positionals)))
     return ExitCode.OK
   }
 }
@@ -127,9 +130,9 @@ const CLEARABLE: Record<string, ClearableEventField> = {
 }
 
 const editEvent: Command = {
-  name: "edit-event",
+  name: "edit",
   summary: "Change an event: move it, rename it, make it firm or loose",
-  usage: `<id> [options]
+  usage: `<ref> [options]
   --title TEXT          What it is
 ${FIELD_HELP}
   --firm                Committed, not just might happen
@@ -138,7 +141,7 @@ ${VERSION_HELP_EVENT}
 Moving whole days keeps how many there are, unless --until says.`,
   options: { ...FIELD_OPTIONS, title: { type: "string" }, clear: { type: "string" }, ...VERSION_OPTION },
   run: async (context, values, positionals) => {
-    const id = eventIdFrom(positionals)
+    const id = eventRefFrom(positionals)
     const current = await context.client.event(id)
     const when = movedWhen(values, context.today(), current.when)
     const title = stringOption(values, "title")
@@ -159,36 +162,36 @@ Moving whole days keeps how many there are, unless --until says.`,
 }
 
 const deleteEvent: Command = {
-  name: "delete-event",
-  summary: "Delete an event (taxa restore-event brings it back)",
-  usage: `<id>\n${VERSION_HELP_EVENT}`,
+  name: "delete",
+  summary: "Delete an event (taxa restore brings it back)",
+  usage: `<ref>\n${VERSION_HELP_EVENT}`,
   options: { ...VERSION_OPTION },
   run: async (context, values, positionals) => {
-    const deleted = await context.client.deleteEvent(eventIdFrom(positionals), ifVersion(values))
-    print(context, deleted, () => `Deleted ${deleted.title}  ${deleted.id}`)
+    const deleted = await context.client.deleteEvent(eventRefFrom(positionals), ifVersion(values))
+    print(context, deleted, () => `Deleted ${deleted.ref}  ${deleted.title}`)
     return ExitCode.OK
   }
 }
 
 const restoreEvent: Command = {
-  name: "restore-event",
+  name: "restore",
   summary: "Bring back a deleted event",
-  usage: "<id>",
+  usage: "<ref>",
   options: {},
   run: async (context, _values, positionals) => {
-    await showEvent(context, await context.client.restoreEvent(eventIdFrom(positionals)), "Restored")
+    await showEvent(context, await context.client.restoreEvent(eventRefFrom(positionals)), "Restored")
     return ExitCode.OK
   }
 }
 
 const eventLog: Command = {
-  name: "event-log",
+  name: "log",
   summary: "Every change to an event, with who made it",
-  usage: "<id>",
+  usage: "<ref>",
   options: {},
   run: async (context, _values, positionals) => {
     const [activity, domainName] = await Promise.all([
-      context.client.eventActivity(eventIdFrom(positionals)),
+      context.client.eventActivity(eventRefFrom(positionals)),
       domainNamer(context)
     ])
     print(context, activity, () => activityLines(activity, context.io.timeZone, { today: context.today(), domainName }))
@@ -197,22 +200,17 @@ const eventLog: Command = {
 }
 
 const undoEvent: Command = {
-  name: "undo-event",
-  summary: "Undo a change to an event, by its number in taxa event-log",
-  usage: `<id> --version N
+  name: "undo",
+  summary: "Undo a change to an event, by its number in taxa log",
+  usage: `<ref> --version N
 Undoing adding it deletes it; undoing deleting it restores it. Undoing an undo redoes it.
 Exit 3 if what the change did has been changed since.`,
   options: { version: { type: "string" } },
   run: async (context, values, positionals) => {
-    const id = eventIdFrom(positionals)
-    const typed = stringOption(values, "version")
-    if (typed === undefined)
-      throw new UsageError("Say which change to undo with --version N, its number in taxa event-log.")
-    const version = Number(typed)
-    if (!Number.isInteger(version) || version < 1)
-      throw new UsageError(`--version must be a change's number, not ${typed}.`)
+    const id = eventRefFrom(positionals)
+    const version = undoVersion(values, "taxa log")
     const undone = await context.client.undoEvent(id, version)
-    print(context, undone, () => `Undid change ${version} to ${undone.title}  ${undone.id}`)
+    print(context, undone, () => `Undid change ${version} to ${undone.ref}  ${undone.title}`)
     return ExitCode.OK
   }
 }
@@ -224,6 +222,6 @@ export const EVENT_COMMANDS: Command[] = [
   editEvent,
   deleteEvent,
   restoreEvent,
-  eventLog,
-  undoEvent
+  undoEvent,
+  eventLog
 ]

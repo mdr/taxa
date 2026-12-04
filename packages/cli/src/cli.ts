@@ -2,28 +2,18 @@ import { parseArgs, type ParseArgsOptionsConfig } from "node:util"
 import { TaxaApiError, TaxaClient } from "@taxa/shared/api/taxa-client"
 import { dateIn } from "@taxa/shared/dates/plain-date"
 import { DEFAULT_SERVER, DEFAULT_WEB, ExitCode, type CliIo } from "./cli-io.ts"
-import { ACCOUNT_COMMANDS } from "./commands/account-commands.ts"
-import { STATUS_COMMANDS } from "./commands/status-commands.ts"
-import { TASK_COMMANDS } from "./commands/task-commands.ts"
-import { TAG_COMMANDS } from "./commands/tag-commands.ts"
-import { COMMENT_COMMANDS } from "./commands/comment-commands.ts"
-import { EVENT_COMMANDS } from "./commands/event-commands.ts"
-import { CHECKLIST_COMMANDS } from "./commands/checklist-commands.ts"
-import { UsageError, type Command } from "./command.ts"
+import { WHOAMI_COMMAND } from "./commands/account-commands.ts"
+import { GENERIC_COMMANDS } from "./commands/generic-commands.ts"
+import { GROUPS } from "./commands/groups.ts"
+import { UsageError, type Command, type CommandGroup } from "./command.ts"
+import { FORMER_NAMES } from "./former-names.ts"
 import { healthCommand } from "./health-command.ts"
 import { reportApiError } from "./report-error.ts"
 import { colorChoiceOf, PLAIN, styleFor, type Style } from "./format/style.ts"
 import { connectionFrom, CredentialsError, parseCredentials, type Connection } from "./credentials/credentials.ts"
 
-const COMMANDS: Command[] = [
-  ...TASK_COMMANDS,
-  ...CHECKLIST_COMMANDS,
-  ...COMMENT_COMMANDS,
-  ...EVENT_COMMANDS,
-  ...TAG_COMMANDS,
-  ...STATUS_COMMANDS,
-  ...ACCOUNT_COMMANDS
-]
+/** The commands that stand alone, not in a group. */
+const COMMANDS: Command[] = [...GENERIC_COMMANDS, WHOAMI_COMMAND]
 
 const GLOBAL_OPTIONS = {
   json: { type: "boolean", default: false },
@@ -33,16 +23,29 @@ const GLOBAL_OPTIONS = {
   help: { type: "boolean", short: "h", default: false }
 } satisfies ParseArgsOptionsConfig
 
-const width = Math.max(...COMMANDS.map(({ name }) => name.length), "health".length)
+const width = Math.max(
+  ...GROUPS.map(({ name }) => name.length),
+  ...COMMANDS.map(({ name }) => name.length),
+  "health".length
+)
+
+const listed = (entries: { name: string; summary: string }[]): string =>
+  entries.map(({ name, summary }) => `  ${name.padEnd(width)}  ${summary}`).join("\n")
 
 const USAGE = `Usage: taxa <command> [arguments] [--json] [--server URL] [--as NAME] [--color WHEN]
+       taxa <group> <command> [arguments]
+
+Groups (taxa <group> lists their commands):
+${listed(GROUPS)}
 
 Commands:
-${COMMANDS.map(({ name, summary }) => `  ${name.padEnd(width)}  ${summary}`).join("\n")}
+${listed(COMMANDS)}
   ${"health".padEnd(width)}  Whether the server and its database are up
 
-A task is named by its reference (H-142), its number (142) or its id.
-taxa <command> --help says more about a command.
+show, delete, restore, undo and log work on a task, event or comment, whichever the reference names.
+A task is named by its reference (H-142), its number (142) or its id; an event by its
+reference (H-E7) or id; a comment by its reference (H-142/3) or id.
+taxa <command> --help, or taxa <group> <command> --help, says more about a command.
 
 In a terminal, taxa marks and colours what it prints, and cuts lines to fit;
 piped or redirected, it prints plain text. --color auto|always|never says
@@ -70,12 +73,27 @@ you (chmod 600). Without --as, TAXA_API_KEY or TAXA_AS, taxa acts as [default]:
   key = taxa_…
 `
 
-const commandUsage = ({ name, summary, usage }: Command): string => `${summary}.\n\nUsage: taxa ${name} ${usage}\n`
+const commandUsage = ({ name, summary, usage }: Command, group?: CommandGroup): string =>
+  `${summary}.\n\nUsage: taxa ${group ? `${group.name} ` : ""}${name} ${usage}\n`
+
+const groupUsage = ({ name, summary, commands }: CommandGroup): string => {
+  const verbWidth = Math.max(...commands.map((command) => command.name.length))
+  return `${summary}.
+
+Usage: taxa ${name} <command> [arguments]
+
+Commands:
+${commands.map((command) => `  ${command.name.padEnd(verbWidth)}  ${command.summary}`).join("\n")}
+
+taxa ${name} <command> --help says more about a command.
+`
+}
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 const runCommand = async (
   command: Command,
+  group: CommandGroup | undefined,
   args: string[],
   connect: () => Promise<Connection>,
   io: CliIo
@@ -84,11 +102,11 @@ const runCommand = async (
   try {
     parsed = parseArgs({ args, allowPositionals: true, options: { ...GLOBAL_OPTIONS, ...command.options } })
   } catch (error) {
-    io.stderr(`${messageOf(error)}\n\n${commandUsage(command)}`)
+    io.stderr(`${messageOf(error)}\n\n${commandUsage(command, group)}`)
     return ExitCode.USAGE
   }
   if (parsed.values.help) {
-    io.stdout(commandUsage(command))
+    io.stdout(commandUsage(command, group))
     return ExitCode.OK
   }
   const json = parsed.values.json
@@ -96,7 +114,7 @@ const runCommand = async (
   try {
     style = json ? PLAIN : styleFor(colorChoiceOf(parsed.values.color), io.env, io.terminal)
   } catch (error) {
-    io.stderr(`${messageOf(error)}\n\n${commandUsage(command)}`)
+    io.stderr(`${messageOf(error)}\n\n${commandUsage(command, group)}`)
     return ExitCode.USAGE
   }
   const { server, apiKey, web } = await connect()
@@ -114,7 +132,7 @@ const runCommand = async (
     )
   } catch (error) {
     if (error instanceof UsageError) {
-      io.stderr(`${error.message}\n\n${commandUsage(command)}`)
+      io.stderr(`${error.message}\n\n${commandUsage(command, group)}`)
       return ExitCode.USAGE
     }
     if (error instanceof TaxaApiError) return reportApiError(error, json, io, style)
@@ -135,6 +153,35 @@ const withCredentials = async (io: CliIo, run: () => Promise<ExitCode>): Promise
     io.stderr(`${error.message}\n`)
     return ExitCode.FAILED
   }
+}
+
+/** `argv` without the first `word`, which may sit among options. */
+const withoutFirst = (argv: string[], word: string): string[] =>
+  argv.filter((_arg, index) => index !== argv.indexOf(word))
+
+/** `taxa <group> <verb> …`: runs the group's command, or says what the group has. */
+const runGrouped = async (
+  group: CommandGroup,
+  verb: string | undefined,
+  rest: string[],
+  connect: () => Promise<Connection>,
+  io: CliIo
+): Promise<ExitCode> => {
+  if (verb === undefined) {
+    const help = rest.includes("--help") || rest.includes("-h")
+    ;(help ? io.stdout : io.stderr)(groupUsage(group))
+    return help ? ExitCode.OK : ExitCode.USAGE
+  }
+  const command = group.commands.find((candidate) => candidate.name === verb)
+  if (!command) {
+    const hint =
+      group.formerly === undefined
+        ? ""
+        : `\nIf ${JSON.stringify(verb)} is a reference: taxa ${group.name} ${group.formerly} ${[verb, ...withoutFirst(rest, verb)].join(" ")}`
+    io.stderr(`Unknown ${group.name} command: ${verb}${hint}\n\n${groupUsage(group)}`)
+    return ExitCode.USAGE
+  }
+  return withCredentials(io, () => runCommand(command, group, withoutFirst(rest, verb), connect, io))
 }
 
 /** Run one CLI invocation, returning its exit code. */
@@ -166,7 +213,7 @@ export const runCli = async (argv: string[], io: CliIo): Promise<ExitCode> => {
     io.stderr(USAGE)
     return ExitCode.USAGE
   }
-  const rest = argv.filter((_arg, index) => index !== argv.indexOf(name))
+  const rest = withoutFirst(argv, name)
   if (name === "health") {
     const strict = parseArgs({ args: rest, allowPositionals: false, strict: false, options: GLOBAL_OPTIONS })
     const unknown = Object.keys(strict.values).find((key) => !(key in GLOBAL_OPTIONS))
@@ -176,10 +223,17 @@ export const runCli = async (argv: string[], io: CliIo): Promise<ExitCode> => {
     }
     return withCredentials(io, async () => healthCommand((await connect()).server, strict.values.json === true, io))
   }
+  const former = FORMER_NAMES[name]
+  if (former !== undefined) {
+    io.stderr(`taxa ${name} is now: taxa ${former}\n`)
+    return ExitCode.USAGE
+  }
+  const group = GROUPS.find((candidate) => candidate.name === name)
+  if (group) return runGrouped(group, parsed.positionals[1], rest, connect, io)
   const command = COMMANDS.find((candidate) => candidate.name === name)
   if (!command) {
     io.stderr(`Unknown command: ${name}\n\n${USAGE}`)
     return ExitCode.USAGE
   }
-  return withCredentials(io, () => runCommand(command, rest, connect, io))
+  return withCredentials(io, () => runCommand(command, undefined, rest, connect, io))
 }

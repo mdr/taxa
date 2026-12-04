@@ -18,20 +18,20 @@ describe("repeating tasks in the CLI", () => {
   }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
-    await taxaAs(server, matt.secret, ["add", "Revise Anki cards", "--repeat", "every day"])
+    await taxaAs(server, matt.secret, ["task", "add", "Revise Anki cards", "--repeat", "every day"])
     expect(await matt.client.task("M-1")).toMatchObject({ scheduled: "2026-01-05", repeat: { every: 1 } })
 
-    expect((await taxaAs(server, matt.secret, ["done", "M-1"])).stdout).toBe(
+    expect((await taxaAs(server, matt.secret, ["task", "done", "M-1"])).stdout).toBe(
       "Done M-1 for Mon 5 Jan; next Tue 6 Jan  Revise Anki cards\n"
     )
-    expect((await taxaAs(server, matt.secret, ["skip", "M-1"])).stdout).toMatch(
+    expect((await taxaAs(server, matt.secret, ["task", "skip", "M-1"])).stdout).toMatch(
       /^Skipped M-1 for Tue 6 Jan; next Wed 7 Jan /
     )
     const shown = (await taxaAs(server, matt.secret, ["show", "M-1"])).stdout
     expect(shown).toContain("Repeats   Every day")
     expect(shown).toContain("Lately\n  Tue 6 Jan  skipped (on Mon 5 Jan)\n  Mon 5 Jan  done")
 
-    const cancelled = await taxaAs(server, matt.secret, ["cancel", "M-1"])
+    const cancelled = await taxaAs(server, matt.secret, ["task", "cancel", "M-1"])
     expect(cancelled.exitCode).not.toBe(ExitCode.OK)
     expect(cancelled.stderr).toContain("taxa skip M-1")
   })
@@ -39,20 +39,20 @@ describe("repeating tasks in the CLI", () => {
   it("skip missed days, or carry them over, as --missed says", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
-    await taxaAs(server, matt.secret, ["add", "Revise Anki cards", "--repeat", "daily"])
-    await taxaAs(server, matt.secret, ["add", "Put the bins out", "--repeat", "weekly", "--missed", "skip"])
+    await taxaAs(server, matt.secret, ["task", "add", "Revise Anki cards", "--repeat", "daily"])
+    await taxaAs(server, matt.secret, ["task", "add", "Put the bins out", "--repeat", "weekly", "--missed", "skip"])
     expect((await matt.client.task("M-2")).repeat?.missed).toBe(MissedDays.SKIP)
-    await taxaAs(server, matt.secret, ["edit", "M-1", "--missed", "carry-over"])
+    await taxaAs(server, matt.secret, ["task", "edit", "M-1", "--missed", "carry-over"])
     expect((await taxaAs(server, matt.secret, ["show", "M-1"])).stdout).toContain(
       "Repeats   Every day; missed days carried over"
     )
-    await taxaAs(server, matt.secret, ["edit", "M-1", "--missed", "skip"])
+    await taxaAs(server, matt.secret, ["task", "edit", "M-1", "--missed", "skip"])
 
     server.clock.advance(3 * 86_400_000)
-    expect((await taxaAs(server, matt.secret, ["done", "M-1"])).stdout).toBe(
+    expect((await taxaAs(server, matt.secret, ["task", "done", "M-1"])).stdout).toBe(
       "Done M-1 for Thu 8 Jan, after missing 3; next Fri 9 Jan  Revise Anki cards\n"
     )
-    const wrong = await taxaAs(server, matt.secret, ["add", "Floss", "--missed", "skip"])
+    const wrong = await taxaAs(server, matt.secret, ["task", "add", "Floss", "--missed", "skip"])
     expect(wrong.exitCode).toBe(ExitCode.USAGE)
   })
 
@@ -60,19 +60,19 @@ describe("repeating tasks in the CLI", () => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
     const gym = await matt.addTask("Go to the gym")
-    await taxaAs(server, matt.secret, ["edit", gym.ref, "--repeat", "every monday and thursday"])
+    await taxaAs(server, matt.secret, ["task", "edit", gym.ref, "--repeat", "every monday and thursday"])
     expect((await matt.client.task(gym.ref)).repeat?.weekdays).toEqual(["MONDAY", "THURSDAY"])
-    await taxaAs(server, matt.secret, ["edit", gym.ref, "--repeat", "none"])
+    await taxaAs(server, matt.secret, ["task", "edit", gym.ref, "--repeat", "none"])
     expect((await matt.client.task(gym.ref)).repeat).toBeUndefined()
 
     const anki = await matt.addTask("Revise Anki cards", {
       repeat: { every: 1, unit: RepeatUnit.DAY, from: RepeatFrom.SCHEDULE }
     })
-    await taxaAs(server, matt.secret, ["done", anki.ref, "--stop-repeating"])
+    await taxaAs(server, matt.secret, ["task", "done", anki.ref, "--stop-repeating"])
     expect(await matt.client.task(anki.ref)).toMatchObject({ status: TaskStatus.DONE })
-    expect((await taxaAs(server, matt.secret, ["skip", gym.ref])).exitCode).toBe(ExitCode.USAGE)
+    expect((await taxaAs(server, matt.secret, ["task", "skip", gym.ref])).exitCode).toBe(ExitCode.USAGE)
 
-    const wrong = await taxaAs(server, matt.secret, ["edit", gym.ref, "--repeat", "now and then"])
+    const wrong = await taxaAs(server, matt.secret, ["task", "edit", gym.ref, "--repeat", "now and then"])
     expect(wrong.exitCode).toBe(ExitCode.USAGE)
     expect(wrong.stderr).toContain("every weekday")
   })

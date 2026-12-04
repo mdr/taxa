@@ -2,6 +2,7 @@ import { z } from "zod"
 import { VersionSchema } from "../domains/domain.ts"
 import { ActorSchema } from "../identity/actor.ts"
 import { CommentIdSchema, TaskIdSchema } from "../ids.ts"
+import { CommentRefSchema } from "./comment-ref.ts"
 
 export const COMMENTS_PATH = "/api/comments"
 
@@ -13,6 +14,8 @@ const BodySchema = z.string().trim().min(1).max(MAX_COMMENT_LENGTH)
 /** A dated entry in a task's history, from a person or an agent: what happened, not what the task is. */
 export const CommentSchema = z.object({
   id: CommentIdSchema,
+  /** How it's named to people: `H-142/3`, the third comment on H-142. */
+  ref: CommentRefSchema,
   taskId: TaskIdSchema,
   author: ActorSchema,
   /** Markdown. */

@@ -1,7 +1,9 @@
 import type { Comment } from "@taxa/shared/comments/comment"
+import { formatCommentRef } from "@taxa/shared/comments/comment-ref"
 import type { CommentState } from "@taxa/shared/comments/kind/comment-fields"
 import type { Actor } from "@taxa/shared/identity/actor"
 import type { ActorIds } from "@taxa/shared/identity/actor-ids"
+import type { TaskRef } from "@taxa/shared/tasks/task-ref"
 import { Deletion, type Held } from "@taxa/shared/kinds/operation"
 import type { comments } from "../database/schema.ts"
 
@@ -13,8 +15,9 @@ export const authorIdsOf = (row: CommentRow): ActorIds => ({
   agentContext: row.agentContext ?? undefined
 })
 
-export const commentOf = (row: CommentRow, actorOf: (ids: ActorIds) => Actor): Comment => ({
+export const commentOf = (row: CommentRow, task: TaskRef, actorOf: (ids: ActorIds) => Actor): Comment => ({
   id: row.id,
+  ref: formatCommentRef(task, row.number),
   taskId: row.taskId,
   author: actorOf(authorIdsOf(row)),
   body: row.body,

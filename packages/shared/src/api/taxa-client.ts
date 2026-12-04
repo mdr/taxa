@@ -8,7 +8,7 @@ import {
 } from "../days/day-plan.ts"
 import { BIN_PATH, PurgedSchema } from "../tasks/bin.ts"
 import type { IsoDate } from "../dates/plain-date.ts"
-import type { AgentId, ApiKeyId, CommentId, EventId, SessionId } from "../ids.ts"
+import type { AgentId, ApiKeyId, SessionId } from "../ids.ts"
 import {
   EVENTS_PATH,
   EventSchema,
@@ -217,21 +217,26 @@ export class TaxaClient {
     return this.#request(CommentSchema, `${taskPath(ref)}/comments`, { method: "POST", body: request, idempotencyKey })
   }
 
-  editComment(id: CommentId, request: EditCommentRequest, ifMatch?: Version): Promise<Comment> {
-    return this.#request(CommentSchema, commentPath(id), { method: "PATCH", body: request, ifMatch })
+  /** A comment, deleted or not: by its ref (H-142/3) or its id. */
+  comment(ref: string): Promise<Comment> {
+    return this.#request(CommentSchema, commentPath(ref))
   }
 
-  deleteComment(id: CommentId, ifMatch?: Version): Promise<Comment> {
-    return this.#request(CommentSchema, commentPath(id), { method: "DELETE", ifMatch })
+  editComment(ref: string, request: EditCommentRequest, ifMatch?: Version): Promise<Comment> {
+    return this.#request(CommentSchema, commentPath(ref), { method: "PATCH", body: request, ifMatch })
+  }
+
+  deleteComment(ref: string, ifMatch?: Version): Promise<Comment> {
+    return this.#request(CommentSchema, commentPath(ref), { method: "DELETE", ifMatch })
   }
 
   /** Takes back the change that brought a comment to `version`; undoing an undo redoes it. */
-  undoComment(id: CommentId, version: Version): Promise<Comment> {
-    return this.#request(CommentSchema, `${commentPath(id)}/undo`, { method: "POST", body: { version } })
+  undoComment(ref: string, version: Version): Promise<Comment> {
+    return this.#request(CommentSchema, `${commentPath(ref)}/undo`, { method: "POST", body: { version } })
   }
 
-  restoreComment(id: CommentId): Promise<Comment> {
-    return this.#request(CommentSchema, `${commentPath(id)}/restore`, { method: "POST" })
+  restoreComment(ref: string): Promise<Comment> {
+    return this.#request(CommentSchema, `${commentPath(ref)}/restore`, { method: "POST" })
   }
 
   /** Events touching any day from `from` to `to`; the next seven days from today if not given. */
@@ -241,33 +246,40 @@ export class TaxaClient {
     return (await this.#request(ListSchema(EventSchema), `${EVENTS_PATH}${suffix}`)).items
   }
 
-  event(id: EventId): Promise<Event> {
-    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`)
+  event(ref: string): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${encodeURIComponent(ref)}`)
   }
 
   addEvent(request: CreateEventRequest, idempotencyKey?: string): Promise<Event> {
     return this.#request(EventSchema, EVENTS_PATH, { method: "POST", body: request, idempotencyKey })
   }
 
-  updateEvent(id: EventId, request: UpdateEventRequest, ifMatch?: Version): Promise<Event> {
-    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`, { method: "PATCH", body: request, ifMatch })
+  updateEvent(ref: string, request: UpdateEventRequest, ifMatch?: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${encodeURIComponent(ref)}`, {
+      method: "PATCH",
+      body: request,
+      ifMatch
+    })
   }
 
-  deleteEvent(id: EventId, ifMatch?: Version): Promise<Event> {
-    return this.#request(EventSchema, `${EVENTS_PATH}/${id}`, { method: "DELETE", ifMatch })
+  deleteEvent(ref: string, ifMatch?: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${encodeURIComponent(ref)}`, { method: "DELETE", ifMatch })
   }
 
-  restoreEvent(id: EventId): Promise<Event> {
-    return this.#request(EventSchema, `${EVENTS_PATH}/${id}/restore`, { method: "POST" })
+  restoreEvent(ref: string): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${encodeURIComponent(ref)}/restore`, { method: "POST" })
   }
 
   /** Takes back the change that brought an event to `version`; undoing an undo redoes it. */
-  undoEvent(id: EventId, version: Version): Promise<Event> {
-    return this.#request(EventSchema, `${EVENTS_PATH}/${id}/undo`, { method: "POST", body: { version } })
+  undoEvent(ref: string, version: Version): Promise<Event> {
+    return this.#request(EventSchema, `${EVENTS_PATH}/${encodeURIComponent(ref)}/undo`, {
+      method: "POST",
+      body: { version }
+    })
   }
 
-  async eventActivity(id: EventId): Promise<Activity[]> {
-    return (await this.#request(ListSchema(ActivitySchema), `${EVENTS_PATH}/${id}/activity`)).items
+  async eventActivity(ref: string): Promise<Activity[]> {
+    return (await this.#request(ListSchema(ActivitySchema), `${EVENTS_PATH}/${encodeURIComponent(ref)}/activity`)).items
   }
 
   /** The tags on tasks you can see, by name. */
@@ -367,7 +379,7 @@ export class TaxaClient {
 }
 
 const taskPath = (ref: string): string => `${TASKS_PATH}/${encodeURIComponent(ref)}`
-const commentPath = (id: CommentId): string => `${COMMENTS_PATH}/${encodeURIComponent(id)}`
+const commentPath = (ref: string): string => `${COMMENTS_PATH}/${encodeURIComponent(ref)}`
 const dayPlanPath = (date: IsoDate): string => `${DAY_PLANS_PATH}/${date}`
 
 const sessionPath = (id: SessionId): string => `${SESSIONS_PATH}/${encodeURIComponent(id)}`

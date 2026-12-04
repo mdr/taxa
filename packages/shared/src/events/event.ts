@@ -3,6 +3,7 @@ import { IsoDateSchema, IsoTimeSchema, type IsoDate } from "../dates/plain-date.
 import { VersionSchema } from "../domains/domain.ts"
 import { ActorSchema } from "../identity/actor.ts"
 import { DomainIdSchema, EventIdSchema } from "../ids.ts"
+import { EventRefSchema } from "./event-ref.ts"
 
 export const EVENTS_PATH = "/api/events"
 
@@ -59,10 +60,12 @@ const SourceSchema = z.string().trim().min(1).max(2000)
 
 /**
  * Something happening at a time or on some days: not something to do, so
- * it has no status, and no ref; it's found by its date or name.
+ * it has no status; it's found by its date, or by its ref.
  */
 export const EventSchema = z.object({
   id: EventIdSchema,
+  /** How it's named to people: `H-E7`, from its domain's prefix and its number. */
+  ref: EventRefSchema,
   domainId: DomainIdSchema,
   title: z.string(),
   /** Markdown. */
