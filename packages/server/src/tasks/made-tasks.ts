@@ -3,13 +3,13 @@ import { z } from "zod"
 import { ActivityType, type FieldChange } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { TaskId } from "@taxa/shared/ids"
-import { StoredChecklistItemSchema } from "@taxa/shared/tasks/checklist"
+import { LoggedChecklistItemSchema } from "@taxa/shared/tasks/checklist"
 import type { Db } from "../database/database.ts"
 import { activity, domains, tasks } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 
-const itemsOf = (value: unknown): z.infer<typeof StoredChecklistItemSchema>[] => {
-  const parsed = z.array(StoredChecklistItemSchema).safeParse(value)
+const itemsOf = (value: unknown): z.infer<typeof LoggedChecklistItemSchema>[] => {
+  const parsed = z.array(LoggedChecklistItemSchema).safeParse(value)
   return parsed.success ? parsed.data : []
 }
 

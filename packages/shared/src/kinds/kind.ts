@@ -5,7 +5,9 @@ import type { Operation } from "./operation.ts"
 export enum KindName {
   TASK = "TASK",
   EVENT = "EVENT",
-  COMMENT = "COMMENT"
+  COMMENT = "COMMENT",
+  DAY_PLAN = "DAY_PLAN",
+  SESSION = "SESSION"
 }
 
 /** How two changes to one field at once come out. */
@@ -38,7 +40,9 @@ export enum ScopeType {
   /** Seen by a domain's members. */
   DOMAIN = "DOMAIN",
   /** Seen by whoever can see its parent. */
-  PARENT = "PARENT"
+  PARENT = "PARENT",
+  /** Seen by one person. */
+  PERSON = "PERSON"
 }
 
 /** Who can see a record: a domain's members. */
@@ -58,9 +62,18 @@ interface ParentScope<State> {
   field: keyof State & string
 }
 
+/** Who can see a record: the one person it's for. */
+interface PersonScope<State> {
+  type: ScopeType.PERSON
+  /** The field holding the person. */
+  person: keyof State & string
+}
+
 export enum KeyRule {
   /** An id made by whoever creates the record: a UUIDv7. */
-  ID = "ID"
+  ID = "ID",
+  /** A key the record has by nature, within its scope: a day plan's date, for its person. */
+  NATURAL = "NATURAL"
 }
 
 /** What the activity log calls the changes the core makes itself. */
@@ -86,12 +99,12 @@ export interface Kind<State> {
   /** Raised when stored records of the kind would be misread. */
   format: number
   key: KeyRule
-  /** Deleted softly, by `deletedAt`, and then: */
-  deletion: {
+  /** Deleted softly, by `deletedAt`, and then; or never deleted. */
+  deletion?: {
     /** Listed in a bin until restored or purged: undoing what made one takes it out of the bin too. */
     bin: boolean
   }
-  scope: DomainScope<State> | ParentScope<State>
+  scope: DomainScope<State> | ParentScope<State> | PersonScope<State>
   fields: Record<keyof State & string, FieldRule>
   operations: Record<string, Operation<State, unknown, unknown>>
   /** Kept in the activity log, so its changes can be undone. Anything a person wrote must be. */

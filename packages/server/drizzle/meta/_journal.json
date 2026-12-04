@@ -134,6 +134,13 @@
       "when": 1796421898508,
       "tag": "0018_comment_with_version",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796423401997,
+      "tag": "0019_day_plan_positions",
+      "breakpoints": true
     }
   ]
 }

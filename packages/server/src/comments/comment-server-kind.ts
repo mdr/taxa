@@ -36,6 +36,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
     undone: LOG_CODES.comment.undone
   },
   idOf: commentId,
+  entityOf: (id) => id,
   domainOf: async (tx, { taskId }) => (await findAnyTask(tx, { type: "ID", id: taskId })).row.domainId,
   find: async (tx, viewer, record) => {
     const id = commentId(record)

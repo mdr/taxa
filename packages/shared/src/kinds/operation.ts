@@ -55,8 +55,8 @@ export class Refusal extends Error {
 
 interface OperationRules<Request> {
   request: z.ZodType<Request>
-  /** What the activity log calls it. */
-  activity: ActivityType
+  /** What the activity log calls it, for a kind that keeps one. */
+  activity?: ActivityType
   /** The server does more than `apply` says, to other records. */
   effects: boolean
   /** May be queued offline; if not, it needs a connection. */

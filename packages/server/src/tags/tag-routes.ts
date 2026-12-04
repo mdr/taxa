@@ -32,6 +32,6 @@ const routes = {
 export const tagRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock): void => {
   app.openapi(routes.list, async (context) => context.json({ items: await listTags(db, context.var.caller) }, 200))
   app.openapi(routes.rename, async (context) =>
-    context.json(await renameTag(db, log, context.var.caller, context.req.valid("json"), clock.now()), 200)
+    context.json(await renameTag({ db, log }, context.var.caller, context.req.valid("json"), clock.now()), 200)
   )
 }

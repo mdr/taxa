@@ -1,21 +1,23 @@
-import { ProblemType } from "@taxa/shared/api/problem"
-import { taskId } from "@taxa/shared/ids"
-import { SessionOutcome } from "@taxa/shared/sessions/session"
-import { TaskStatus } from "@taxa/shared/tasks/task"
 import { describe, expect, it } from "vite-plus/test"
-import { ProblemError } from "../http/problem-error.ts"
+import { ProblemType } from "../../api/problem.ts"
+import { taskId, userId } from "../../ids.ts"
+import { Refusal } from "../../kinds/operation.ts"
+import { TaskStatus } from "../../tasks/task.ts"
+import { SessionOutcome } from "../session.ts"
 import { newSession, statusMoves, stopTask, updateSession, type SessionState } from "./session-state.ts"
 
 const MINUTE = 60_000
 const START = Date.UTC(2026, 0, 5, 14, 0)
 const at = (minutes: number): number => START + minutes * MINUTE
 
+const MATT = userId("0190a1b2-0000-7000-8000-0000000000a1")
 const tap = taskId("0190a1b2-0000-7000-8000-000000000001")
 const radiators = taskId("0190a1b2-0000-7000-8000-000000000002")
 const boilers = taskId("0190a1b2-0000-7000-8000-000000000003")
 
 const planned = (): SessionState =>
   newSession(
+    MATT,
     at(120),
     [
       { taskId: radiators, minutes: 30 },
@@ -30,8 +32,7 @@ const refusal = (run: () => unknown): string | undefined => {
     run()
     return undefined
   } catch (error) {
-    if (error instanceof ProblemError && error.problem.type === ProblemType.INVALID_REQUEST)
-      return error.problem.message
+    if (error instanceof Refusal && error.type === ProblemType.INVALID_REQUEST) return error.message
     throw error
   }
 }
@@ -39,6 +40,7 @@ const refusal = (run: () => unknown): string | undefined => {
 describe("sessions", () => {
   it("start now, on the task asked for", () => {
     expect(planned()).toEqual({
+      userId: MATT,
       startedAt: START,
       endsAt: at(120),
       items: [
@@ -49,8 +51,10 @@ describe("sessions", () => {
       note: "",
       endedAt: undefined
     })
-    expect(refusal(() => newSession(START, [], undefined, START))).toBe("A session has to end after it starts.")
-    expect(refusal(() => newSession(at(60), [], tap, START))).toBe("Only a task in the session's plan can be started.")
+    expect(refusal(() => newSession(MATT, START, [], undefined, START))).toBe("A session has to end after it starts.")
+    expect(refusal(() => newSession(MATT, at(60), [], tap, START))).toBe(
+      "Only a task in the session's plan can be started."
+    )
   })
 
   it("finish a task, keeping the time it took, and go on to the next", () => {

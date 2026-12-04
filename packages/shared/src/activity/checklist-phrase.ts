@@ -1,16 +1,16 @@
 import { z } from "zod"
-import { StoredChecklistItemSchema, type StoredChecklistItem } from "../tasks/checklist.ts"
+import { LoggedChecklistItemSchema, type LoggedChecklistItem } from "../tasks/checklist.ts"
 import type { FieldChange } from "./activity.ts"
 
-const itemsOf = (value: unknown): StoredChecklistItem[] => {
-  const parsed = z.array(StoredChecklistItemSchema).safeParse(value)
+const itemsOf = (value: unknown): LoggedChecklistItem[] => {
+  const parsed = z.array(LoggedChecklistItemSchema).safeParse(value)
   return parsed.success ? parsed.data : []
 }
 
 const quoted = (text: string): string => `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”`
 
 /** `“Oxfam”`, or `3 items`. */
-const named = (items: readonly StoredChecklistItem[]): string =>
+const named = (items: readonly LoggedChecklistItem[]): string =>
   items.length === 1 ? quoted(items[0]!.text) : `${items.length} items`
 
 const sameOrder = (a: readonly string[], b: readonly string[]): boolean =>
@@ -18,10 +18,10 @@ const sameOrder = (a: readonly string[], b: readonly string[]): boolean =>
 
 /** The items moved, if any: one that, left out, leaves the rest in the order they were; or, failing that, all of them. */
 const movedItems = (
-  before: readonly StoredChecklistItem[],
-  kept: readonly StoredChecklistItem[]
-): StoredChecklistItem[] => {
-  const ids = (items: readonly StoredChecklistItem[], without?: string): string[] =>
+  before: readonly LoggedChecklistItem[],
+  kept: readonly LoggedChecklistItem[]
+): LoggedChecklistItem[] => {
+  const ids = (items: readonly LoggedChecklistItem[], without?: string): string[] =>
     items.map(({ id }) => id).filter((id) => id !== without && kept.some((item) => item.id === id))
   if (sameOrder(ids(before), ids(kept))) return []
   const one = kept.find(({ id }) => sameOrder(ids(before, id), ids(kept, id)))
@@ -34,7 +34,7 @@ export const checklistPhrase = ({ from, to }: FieldChange): string => {
   const after = itemsOf(to)
   const was = new Map(before.map((item) => [item.id, item]))
   const kept = after.filter(({ id }) => was.has(id))
-  const changed = (test: (old: StoredChecklistItem, now: StoredChecklistItem) => boolean): StoredChecklistItem[] =>
+  const changed = (test: (old: LoggedChecklistItem, now: LoggedChecklistItem) => boolean): LoggedChecklistItem[] =>
     kept.filter((item) => test(was.get(item.id)!, item))
   const added = after.filter(({ id }) => !was.has(id))
   const removed = before.filter(({ id }) => !after.some((item) => item.id === id))

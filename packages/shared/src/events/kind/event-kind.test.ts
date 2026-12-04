@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
+import { ActivityType } from "../../activity/activity.ts"
 import { domainId, userId } from "../../ids.ts"
 import type { Held, OpContext } from "../../kinds/operation.ts"
 import { reverted, RevertType } from "../../kinds/revert.ts"
@@ -54,14 +55,14 @@ const moved = update.apply(
 
 describe("an event's changes", () => {
   it("are taken back field by field, a cleared place put back", () => {
-    const change = logged({ type: update.activity, changes: moved.changes })
+    const change = logged({ type: ActivityType.EVENT_CHANGED, changes: moved.changes })
     const undone = reverted(EVENT_KIND, held(moved.state), change, CONTEXT)
     expect(undone).toMatchObject({ type: RevertType.REVERTED, outcome: { state: TALK } })
   })
 
   it("aren't taken back over something changed since, whatever order its when's keys come back in", () => {
     const later = { ...moved.state, title: "Twigs, again" }
-    const change = logged({ type: update.activity, changes: moved.changes })
+    const change = logged({ type: ActivityType.EVENT_CHANGED, changes: moved.changes })
     expect(reverted(EVENT_KIND, held(later), change, CONTEXT)).toEqual({
       type: RevertType.CHANGED_SINCE,
       fields: ["title"]

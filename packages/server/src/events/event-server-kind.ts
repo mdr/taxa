@@ -36,6 +36,7 @@ export const EVENT_SERVER_KIND: EventServerKind = {
   },
   codes: { deleted: LOG_CODES.event.deleted, restored: LOG_CODES.event.restored, undone: LOG_CODES.event.undone },
   idOf: eventId,
+  entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
   find: async (tx, viewer, record) => {
     const id = eventId(record)

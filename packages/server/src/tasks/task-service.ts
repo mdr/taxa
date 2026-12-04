@@ -4,7 +4,7 @@ import { DEFAULT_WHENS, When, whenOf } from "@taxa/shared/tasks/when"
 import type { Activity } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { dateIn } from "@taxa/shared/dates/plain-date"
-import type { DomainId, TaskId } from "@taxa/shared/ids"
+import type { DomainId } from "@taxa/shared/ids"
 import { compareDeadlines, compareTasks } from "@taxa/shared/tasks/task-order"
 import { hasTag } from "@taxa/shared/tasks/tags"
 import { matchesSearch, searchResults } from "@taxa/shared/tasks/task-search"
@@ -17,7 +17,7 @@ import type { Db } from "../database/database.ts"
 import { findDomain } from "../domains/domain-store.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { lookupOf } from "./task-lookup.ts"
-import { findTask, findTasks, findTasksWithIds } from "./task-store.ts"
+import { findTask, findTasks } from "./task-store.ts"
 import { taskFrom, tasksOf } from "./tasks-shown.ts"
 import { commentBodiesOf } from "../comments/comment-store.ts"
 
@@ -96,10 +96,6 @@ export const listTasks = async (db: Db, caller: Caller, query: ListTasksQuery, n
   const matching = started.filter(({ row }) => matchesSearch({ ...row, comments: comments.get(row.id) }, search))
   return searchResults((await tasksOf(db, matching)).sort(order), search, (task) => comments.get(task.id) ?? [])
 }
-
-/** The live tasks among these that the caller can see, by id. */
-export const tasksWithIds = async (db: Db, caller: Caller, ids: readonly TaskId[]): Promise<Map<TaskId, Task>> =>
-  new Map((await tasksOf(db, await findTasksWithIds(db, caller.user.id, ids))).map((task) => [task.id, task]))
 
 export const getTask = async (db: Db, caller: Caller, ref: string): Promise<Task> =>
   taskFrom(db, await findTask(db, caller.user.id, lookupOf(ref)))

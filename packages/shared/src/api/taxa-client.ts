@@ -1,5 +1,11 @@
 import type { ChecklistRequest } from "../tasks/checklist.ts"
-import { DAY_PLANS_PATH, DayPlanSchema, type DayPlan, type SetDayPlanRequest } from "../days/day-plan.ts"
+import {
+  DAY_PLANS_PATH,
+  DayPlanSchema,
+  type DayPlan,
+  type MoveInDayPlanRequest,
+  type SetDayPlanRequest
+} from "../days/day-plan.ts"
 import { BIN_PATH, PurgedSchema } from "../tasks/bin.ts"
 import type { IsoDate } from "../dates/plain-date.ts"
 import type { AgentId, ApiKeyId, CommentId, EventId, SessionId } from "../ids.ts"
@@ -298,6 +304,11 @@ export class TaxaClient {
 
   setDayPlan(date: IsoDate, request: SetDayPlanRequest): Promise<DayPlan> {
     return this.#request(DayPlanSchema, dayPlanPath(date), { method: "PUT", body: request })
+  }
+
+  /** Moves one task in a day's order, the rest staying where they are. */
+  moveInDayPlan(date: IsoDate, request: MoveInDayPlanRequest, ifMatch?: Version): Promise<DayPlan> {
+    return this.#request(DayPlanSchema, `${dayPlanPath(date)}/move`, { method: "POST", body: request, ifMatch })
   }
 
   async agents(): Promise<Agent[]> {

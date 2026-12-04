@@ -77,7 +77,7 @@ export const reverted = <State extends object>(
     outcome: { ...outcome, activity }
   })
   if (type === history.created)
-    return done(kind.deletion.bin ? uncreated(held, context) : deleted(held, context), history.deleted)
+    return done(kind.deletion?.bin ? uncreated(held, context) : deleted(held, context), history.deleted)
   // Redoing what an undo uncreated, undone again, uncreates it again.
   if (type === history.restored)
     return done(changes["uncreated"] ? uncreated(held, context) : deleted(held, context), history.deleted)

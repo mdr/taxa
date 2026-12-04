@@ -99,7 +99,7 @@ export const createApp = async ({
   commentRoutes(app, db, logger, clock)
   tagRoutes(app, db, logger, clock)
   sessionRoutes(app, db, logger, clock)
-  dayPlanRoutes(app, db, clock)
+  dayPlanRoutes(app, db, logger, clock)
   eventRoutes(app, db, logger, clock)
   timelineRoutes(app, db)
   if (webRoot) webAppRoutes(app, webRoot)

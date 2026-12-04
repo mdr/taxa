@@ -8,7 +8,6 @@ import type { Held, OpAnswer, OpContext, OpRequest, Outcome } from "@taxa/shared
 import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import type { Instant, Version } from "@taxa/shared/units"
 import { recordActivity } from "../activity/activity-store.ts"
-import type { EntityId } from "../activity/entity-id.ts"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { ProblemError } from "../http/problem-error.ts"
@@ -45,7 +44,7 @@ const contextOf = ({ caller, now }: OpRun): OpContext => ({
 })
 
 /** One of the core's own operations on a record: delete, restore, uncreate or undo. */
-const corePlanned = async <State extends object, Shown, Id extends EntityId>(
+const corePlanned = async <State extends object, Shown, Id extends string>(
   run: OpRun,
   serverKind: ServerKind<State, Shown, Id>,
   op: OpRequest,
@@ -54,6 +53,11 @@ const corePlanned = async <State extends object, Shown, Id extends EntityId>(
   const coreOp = coreOpOf(op.type)
   if (coreOp === undefined) return undefined
   const { kind, codes } = serverKind
+  const entity = serverKind.entityOf?.(id)
+  const cannot = (what: string): ProblemError =>
+    new ProblemError(ProblemType.INVALID_REQUEST, `A ${kind.noun} can't be ${what}.`)
+  if (!codes) throw cannot("deleted, restored or undone")
+  if (coreOp !== CoreOp.UNDO && !kind.deletion) throw cannot("deleted or restored")
   const context = contextOf(run)
   const { request } = op
   switch (coreOp) {
@@ -64,8 +68,9 @@ const corePlanned = async <State extends object, Shown, Id extends EntityId>(
     case CoreOp.RESTORE:
       return { outcome: restored(held), activity: kind.history?.restored, code: codes.restored, request }
     case CoreOp.UNDO:
+      if (entity === undefined) throw cannot("undone")
       return {
-        ...(await undone(run, serverKind, id, held, request, context)),
+        ...(await undone(run, serverKind, entity, held, request, context)),
         activity: undefined,
         code: codes.undone,
         request
@@ -74,7 +79,7 @@ const corePlanned = async <State extends object, Shown, Id extends EntityId>(
 }
 
 /** What an operation would do to its record, by the kind's rules: nothing's saved yet. */
-const planned = async <State extends object, Shown, Id extends EntityId>(
+const planned = async <State extends object, Shown, Id extends string>(
   run: OpRun,
   serverKind: ServerKind<State, Shown, Id>,
   op: OpRequest,
@@ -94,11 +99,11 @@ const planned = async <State extends object, Shown, Id extends EntityId>(
     if (!held) throw new Error(`${op.type} needs a ${serverKind.kind.noun} that exists`)
     return operation.apply(held, request, context)
   })
-  return { outcome, activity: operation.activity, code, request }
+  return { outcome, activity: operation.activity, code: bound.codeFor?.(outcome) ?? code, request }
 }
 
 /** The record an operation is for: found and locked, or, for one that creates, not there yet. */
-const targetOf = async <State extends object, Shown, Id extends EntityId>(
+const targetOf = async <State extends object, Shown, Id extends string>(
   { tx, caller }: OpRun,
   serverKind: ServerKind<State, Shown, Id>,
   op: OpRequest,
@@ -132,7 +137,7 @@ export interface Applied<Shown, Id> {
  * request asks for, and for those it sets off on other records. `unseen`
  * reaches a record the caller can't see, as an effect may need to.
  */
-export const applyWithin = async <State extends object, Shown, Id extends EntityId>(
+export const applyWithin = async <State extends object, Shown, Id extends string>(
   run: OpRun,
   serverKind: ServerKind<State, Shown, Id>,
   op: OpRequest,
@@ -156,13 +161,16 @@ export const applyWithin = async <State extends object, Shown, Id extends Entity
   const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
   run.committed.push((log) => line.write(log))
   await serverKind.effects(run, { type: op.type, id, before: held, outcome, version, request, reverts }, serverKind)
+  const entity = serverKind.entityOf?.(id)
   const replaced =
-    held && op.seen !== undefined ? await replacedSince(tx, caller, id, op.seen, kind.fields, changes) : []
+    held && entity !== undefined && op.seen !== undefined
+      ? await replacedSince(tx, caller, entity, op.seen, kind.fields, changes)
+      : []
   const type = outcome.activity ?? activity
-  if (type !== undefined)
+  if (type !== undefined && entity !== undefined)
     await recordActivity(tx, caller, now, {
       type,
-      entityId: id,
+      entityId: entity,
       domainId: await serverKind.domainOf(tx, state),
       version,
       ...(undoesVersion !== undefined && { undoesVersion }),
@@ -185,23 +193,33 @@ export const applyWithin = async <State extends object, Shown, Id extends Entity
  * change sets off; and logs it in the record's activity, with whatever of
  * someone else's it replaced.
  */
-export const applyOp = async <State extends object, Shown, Id extends EntityId>(
-  { db, log }: Core,
+export const applyOp = async <State extends object, Shown, Id extends string>(
+  core: Core,
   caller: Caller,
   serverKind: ServerKind<State, Shown, Id>,
   op: OpRequest,
   now: Instant
 ): Promise<OpAnswer<Shown>> => {
-  const committed: ((log: ServerLogger) => void)[] = []
   const key = keyOf(op.id)
   const asked = key === undefined ? undefined : { key, kind: serverKind.kind.name, type: op.type }
-  const answer = await db.transaction(async (tx) => {
-    const kept = asked && (await claimed(tx, caller, asked, now))
+  return inTransaction(core, caller, now, async (run) => {
+    const kept = asked && (await claimed(run.tx, caller, asked, now))
     if (kept) return kept as OpAnswer<Shown>
-    const applied = await applyWithin({ tx, caller, now, committed }, serverKind, op)
-    if (asked) await keep(tx, caller, asked, applied)
+    const applied = await applyWithin(run, serverKind, op)
+    if (asked) await keep(run.tx, caller, asked, applied)
     return applied.answer
   })
+}
+
+/** Runs changes to several records in one transaction, writing their log lines once it's committed. */
+export const inTransaction = async <Result>(
+  { db, log }: Core,
+  caller: Caller,
+  now: Instant,
+  work: (run: OpRun) => Promise<Result>
+): Promise<Result> => {
+  const committed: ((log: ServerLogger) => void)[] = []
+  const result = await db.transaction((tx) => work({ tx, caller, now, committed }))
   for (const write of committed) write(log)
-  return answer
+  return result
 }

@@ -3,13 +3,14 @@ import type { Session } from "@taxa/shared/sessions/session"
 import type { Task } from "@taxa/shared/tasks/task"
 import type { Instant, Version } from "@taxa/shared/units"
 import type { sessions } from "../database/schema.ts"
-import type { SessionState } from "./session-state.ts"
+import type { SessionState } from "@taxa/shared/sessions/kind/session-state"
 
 export type SessionRow = typeof sessions.$inferSelect
 
 const iso = (instant: Instant): string => new Date(instant).toISOString()
 
 const stateOfSession = (row: SessionRow): SessionState => ({
+  userId: row.userId,
   startedAt: row.startedAt.getTime(),
   endsAt: row.endsAt.getTime(),
   items: row.items,

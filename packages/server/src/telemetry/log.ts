@@ -37,6 +37,10 @@ export const LOG_CODES = {
     created: "domain.created",
     deleted: "domain.deleted"
   },
+  dayPlan: {
+    set: "dayPlan.set",
+    moved: "dayPlan.moved"
+  },
   session: {
     created: "session.created",
     changed: "session.changed",

@@ -30,7 +30,7 @@ export const BEARER = [{ bearer: [] }]
 export const listOf = <T extends z.ZodType>(item: T): z.ZodObject<{ items: z.ZodArray<T> }> =>
   z.object({ items: z.array(item) })
 
-export const IfMatchHeaderSchema = z.object({
+const IfMatchHeaderSchema = z.object({
   "if-match": z.string().optional().openapi({
     description: 'The version you last saw, e.g. "3": the change is refused if the record has changed since.'
   })

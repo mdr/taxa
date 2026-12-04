@@ -1,6 +1,7 @@
 import { ProblemType } from "../../api/problem.ts"
 import { checklistItemId, type ChecklistItemId } from "../../ids.ts"
 import { Refusal } from "../../kinds/operation.ts"
+import { indexAfter, ordered, positionsAt, spacedPositions } from "../../kinds/positions.ts"
 import {
   ChecklistChangeType,
   MAX_CHECKLIST_ITEMS,
@@ -11,9 +12,16 @@ import type { z } from "zod"
 
 type Checklist = readonly StoredChecklistItem[]
 
-/** New items, none ticked. */
-export const newItems = (texts: readonly string[], newId: () => string): StoredChecklistItem[] =>
-  texts.map((text) => ({ id: checklistItemId(newId()), text, done: false }))
+/** A new task's checklist, none ticked. */
+export const newItems = (texts: readonly string[], newId: () => string): StoredChecklistItem[] => {
+  const positions = spacedPositions(texts.length)
+  return texts.map((text, index) => ({
+    id: checklistItemId(newId()),
+    text,
+    done: false,
+    position: positions[index]!
+  }))
+}
 
 /** The item asked for, refused if it's not on the checklist. */
 const itemIn = (checklist: Checklist, id: ChecklistItemId, name: string): StoredChecklistItem => {
@@ -23,20 +31,32 @@ const itemIn = (checklist: Checklist, id: ChecklistItemId, name: string): Stored
   return item
 }
 
-const added = (
-  checklist: Checklist,
-  texts: readonly string[],
-  after: ChecklistItemId | undefined,
-  newId: () => string,
-  name: string
-): Checklist => {
-  if (checklist.length + texts.length > MAX_CHECKLIST_ITEMS)
+interface Adding {
+  texts: readonly string[]
+  /** Chosen by whoever adds them, or undefined to make them here. */
+  ids?: readonly ChecklistItemId[] | undefined
+  after?: ChecklistItemId | undefined
+}
+
+/** Items added after one, or at the end; any with an id already on the checklist were added before. */
+const added = (checklist: Checklist, { texts, ids, after }: Adding, newId: () => string, name: string): Checklist => {
+  if (ids !== undefined && ids.length !== texts.length)
+    throw new Refusal(ProblemType.INVALID_REQUEST, "Give an id for each item added, or none.")
+  const there = new Set(checklist.map(({ id }) => id))
+  const adding = texts
+    .map((text, index) => ({ text, id: ids?.[index] ?? checklistItemId(newId()) }))
+    .filter(({ id }) => !there.has(id))
+  if (checklist.length + adding.length > MAX_CHECKLIST_ITEMS)
     throw new Refusal(
       ProblemType.INVALID_REQUEST,
       `A checklist holds at most ${MAX_CHECKLIST_ITEMS} items: ${name} has ${checklist.length}. Make some of them tasks of their own instead.`
     )
-  const at = after === undefined ? checklist.length : checklist.indexOf(itemIn(checklist, after, name)) + 1
-  return [...checklist.slice(0, at), ...newItems(texts, newId), ...checklist.slice(at)]
+  const at = after === undefined ? checklist.length : indexAfter(checklist, after)
+  const positions = positionsAt(checklist, at, adding.length)
+  return ordered([
+    ...checklist,
+    ...adding.map(({ text, id }, index) => ({ id, text, done: false, position: positions[index]! }))
+  ])
 }
 
 const withItem = (
@@ -49,7 +69,7 @@ const withItem = (
   return checklist.map((each) => (each === item ? change(each) : each))
 }
 
-/** A checklist with an item moved after another, or to the top. */
+/** An item moved after another, or to the top, by its position alone. */
 const moved = (
   checklist: Checklist,
   id: ChecklistItemId,
@@ -59,8 +79,11 @@ const moved = (
   const item = itemIn(checklist, id, name)
   if (after === id) return checklist
   const rest = checklist.filter((each) => each !== item)
-  const at = after === undefined ? 0 : rest.indexOf(itemIn(rest, after, name)) + 1
-  return [...rest.slice(0, at), item, ...rest.slice(at)]
+  const at = indexAfter(rest, after)
+  // Already there: moving it again changes nothing.
+  if (checklist.indexOf(item) === at) return checklist
+  const [position] = positionsAt(rest, at, 1)
+  return ordered(checklist.map((each) => (each === item ? { ...each, position: position! } : each)))
 }
 
 type ChecklistChange = z.infer<typeof ChecklistRequestSchema>
@@ -88,7 +111,7 @@ export const changedChecklist = (
 ): Checklist => {
   switch (request.type) {
     case ChecklistChangeType.ADD:
-      return added(checklist, request.texts, request.after, newId, name)
+      return added(checklist, request, newId, name)
     case ChecklistChangeType.TICK:
       return withItem(checklist, request.item, name, (item) => {
         if (item.taskId)

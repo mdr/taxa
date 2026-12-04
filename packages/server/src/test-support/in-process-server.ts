@@ -10,8 +10,8 @@ import { FakeClock } from "@taxa/shared/test-support/fake-clock"
 import type { Instant, Ms } from "@taxa/shared/units"
 import { createKey } from "../agents/agent-store.ts"
 import { createApp, type DevLogin } from "../app.ts"
-import { eq } from "drizzle-orm"
-import type { DomainId, TaskId } from "@taxa/shared/ids"
+import { eq, sql } from "drizzle-orm"
+import { taskId, type DomainId, type TaskId } from "@taxa/shared/ids"
 import { activity, comments, domainMembers, occurrences, tasks } from "../database/schema.ts"
 import { clearOldBin } from "../tasks/task-purge.ts"
 import type { Database } from "../database/database.ts"
@@ -183,7 +183,7 @@ export class InProcessServer {
   }
 
   /** Asks the core for an operation directly, as a door would for this caller. */
-  async apply<State extends object, Shown, Id extends EntityId>(
+  async apply<State extends object, Shown, Id extends string>(
     as: TestCaller,
     kind: ServerKind<State, Shown, Id>,
     op: OpRequest
@@ -194,7 +194,7 @@ export class InProcessServer {
   }
 
   /** A record as it is now, whoever can see it. */
-  shown<State, Shown, Id extends EntityId>(kind: ServerKind<State, Shown, Id>, id: Id): Promise<Shown> {
+  shown<State, Shown, Id extends string>(kind: ServerKind<State, Shown, Id>, id: Id): Promise<Shown> {
     return kind.shown(this.#database.db, id)
   }
 
@@ -237,6 +237,19 @@ export class InProcessServer {
           ({ changes }) => changes
         )
       }))
+    )
+  }
+
+  /** Makes the database fail any change to this task, as a fault partway through a request would. */
+  async breakTask(id: TaskId): Promise<void> {
+    const db = this.#database.db
+    await db.execute(
+      sql.raw(`create function broken_task() returns trigger language plpgsql as $$
+        begin raise exception 'that task is broken'; end $$`)
+    )
+    await db.execute(
+      sql.raw(`create trigger broken_task before update on tasks for each row
+        when (old.id = '${taskId(id)}') execute function broken_task()`)
     )
   }
 

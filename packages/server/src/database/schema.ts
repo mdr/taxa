@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import type { StoredChecklistItem } from "@taxa/shared/tasks/checklist"
+import type { PlannedDayTask } from "@taxa/shared/days/kind/day-plan-fields"
 import {
   bigserial,
   boolean,
@@ -17,7 +18,7 @@ import {
   uuid,
   type AnyPgColumn
 } from "drizzle-orm/pg-core"
-import type { SessionOutcome } from "@taxa/shared/sessions/session"
+import type { StoredSessionItem } from "@taxa/shared/sessions/kind/session-state"
 import type { EventWhen, Firmness } from "@taxa/shared/events/event"
 import type { ActivityType, FieldChange } from "@taxa/shared/activity/activity"
 import type { Replaced } from "@taxa/shared/kinds/operation"
@@ -37,7 +38,7 @@ import type {
 } from "@taxa/shared/ids"
 import type { OccurrenceOutcome, Repeat } from "@taxa/shared/tasks/repeat"
 import type { Energy, Horizon, Priority, TaskStatus } from "@taxa/shared/tasks/task"
-import type { ActivitySequence, Minutes, Ms, TaskNumber, Version } from "@taxa/shared/units"
+import type { ActivitySequence, Minutes, TaskNumber, Version } from "@taxa/shared/units"
 
 // Drizzle's column builder types are too intricate to write out.
 // oxlint-disable-next-line typescript/explicit-function-return-type
@@ -297,14 +298,6 @@ export const idempotencyKeys = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.key] })]
 )
 
-/** A task planned in a session, as stored: see `SessionItem`. */
-export interface StoredSessionItem {
-  taskId: TaskId
-  minutes: Minutes
-  spentMs: Ms
-  outcome?: SessionOutcome
-}
-
 /** Blocks of time people plan and work through; each has at most one not yet ended. */
 /** The order each person means to do a day's tasks in. */
 export const dayPlans = pgTable(
@@ -314,8 +307,10 @@ export const dayPlans = pgTable(
       .notNull()
       .references(() => users.id),
     date: plainDate("date").notNull(),
-    taskIds: jsonb("task_ids").$type<TaskId[]>().notNull(),
-    updatedAt: instant("updated_at").notNull()
+    /** Its tasks, in order, each with its position. */
+    items: jsonb("items").$type<readonly PlannedDayTask[]>().notNull().default([]),
+    updatedAt: instant("updated_at").notNull(),
+    version: version().default(1)
   },
   (table) => [primaryKey({ columns: [table.userId, table.date] })]
 )

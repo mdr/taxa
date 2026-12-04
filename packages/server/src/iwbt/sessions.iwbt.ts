@@ -179,6 +179,41 @@ describe("sessions", () => {
     ])
   })
 
+  it("start once however often the start is sent, moving its task on once", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const tap = await matt.addTask("Fix the tap")
+    const request = {
+      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
+      items: [{ taskId: tap.id, minutes: 15 }],
+      start: tap.id
+    }
+    const started = await matt.client.createSession(request, "start-the-tap")
+    expect(await matt.client.createSession(request, "start-the-tap")).toEqual(started)
+    expect((await matt.client.task(tap.ref)).version).toBe(tap.version + 1)
+  })
+
+  it("change together with their tasks, or not at all", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const tap = await matt.addTask("Fix the tap")
+    const radiators = await matt.addTask("Bleed the radiators")
+    const session = await matt.client.createSession({
+      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
+      items: [
+        { taskId: tap.id, minutes: 15 },
+        { taskId: radiators.id, minutes: 30 }
+      ],
+      start: tap.id
+    })
+    await server.breakTask(radiators.id)
+    await expect(
+      matt.client.updateSession(session.id, { finish: SessionOutcome.DONE, start: radiators.id })
+    ).rejects.toThrow()
+    expect(await matt.client.session(session.id)).toEqual(session)
+    expect((await matt.client.task(tap.ref)).status).toBe(TaskStatus.IN_PROGRESS)
+  })
+
   it("are logged, once per change, with what changed", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
@@ -194,10 +229,11 @@ describe("sessions", () => {
     })
     await matt.client.updateSession(session.id, { end: true })
     const logs = server.logs.slice(from).filter(({ code }) => code.startsWith("session."))
-    expect(logs.map(({ code, fields }) => [code, fields["changed"], fields["sessionId"]])).toEqual([
-      [LOG_CODES.session.created, "created", session.id],
-      [LOG_CODES.session.changed, "endsAt", session.id],
-      [LOG_CODES.session.ended, "end", session.id]
+    expect(logs.map(({ code, fields }) => [code, fields["sessionId"]])).toEqual([
+      [LOG_CODES.session.created, session.id],
+      [LOG_CODES.session.changed, session.id],
+      [LOG_CODES.session.ended, session.id]
     ])
+    expect(logs.map(({ fields }) => fields["fields"])[1]).toBe("endsAt")
   })
 })

@@ -51,4 +51,14 @@ describe("tags", () => {
     await expectProblem(matt.client.renameTag({ from: "secret", to: "mine" }), ProblemType.NOT_FOUND)
     expect((await jo.client.tags()).map(({ name }) => name)).toEqual(["secret"])
   })
+
+  it("are renamed on every task at once, or on none", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const passport = await matt.addTask("Renew passport", { tags: ["admin"] })
+    const tax = await matt.addTask("File the tax return", { tags: ["admin"] })
+    await server.breakTask(tax.id)
+    await expect(matt.client.renameTag({ from: "admin", to: "Life Admin" })).rejects.toThrow()
+    expect((await matt.client.task(passport.ref)).tags).toEqual(["admin"])
+  })
 })

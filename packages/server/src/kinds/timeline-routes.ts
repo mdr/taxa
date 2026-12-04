@@ -19,7 +19,8 @@ interface Timelined {
   find(tx: Db, viewer: Caller | undefined, record: string): Promise<{ id: EntityId }>
 }
 
-const KINDS: Record<KindName, Timelined> = {
+/** The kinds that keep a history. */
+const KINDS: Partial<Record<KindName, Timelined>> = {
   [KindName.TASK]: TASK_SERVER_KIND,
   [KindName.EVENT]: EVENT_SERVER_KIND,
   [KindName.COMMENT]: COMMENT_SERVER_KIND
@@ -45,8 +46,7 @@ export const timelineRoutes = (app: TaxaApp, db: Db): void => {
   app.openapi(route, async (context) => {
     const { kind, record } = context.req.valid("param")
     const serverKind = KINDS[kind]
-    if (!serverKind.kind.history)
-      throw new ProblemError(ProblemType.INVALID_REQUEST, `A ${serverKind.kind.noun} keeps no timeline.`)
+    if (!serverKind?.kind.history) throw new ProblemError(ProblemType.INVALID_REQUEST, `A ${kind} keeps no timeline.`)
     const { id } = await serverKind.find(db, context.var.caller, record)
     return context.json({ items: await activityOf(db, id) }, 200)
   })

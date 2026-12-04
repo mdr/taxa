@@ -21,7 +21,7 @@ class FakeDayPlanApi implements DayPlanApi {
   setDayPlan(date: IsoDate, request: SetDayPlanRequest): Promise<DayPlan> {
     if (this.failing) return Promise.reject(new Error("offline"))
     this.saved.push(request)
-    return Promise.resolve(DayPlanSchema.parse({ date, taskIds: request.taskIds }))
+    return Promise.resolve(DayPlanSchema.parse({ date, taskIds: request.taskIds, version: this.saved.length }))
   }
 }
 

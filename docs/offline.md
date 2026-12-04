@@ -1,9 +1,10 @@
 # Offline
 
 Status: **Agreed** (4 December 2026): the pattern and decisions 1–9 below,
-and Stage 0 first. Stage 0's first slice is built: the contract, `applyOp`,
-and tasks moved onto it. Notes marked _As built_ say where the code differs
-from the design. Nothing else is built yet. It fills in
+and Stage 0 first. Stage 0's first three slices are built: the contract,
+`applyOp`, and tasks, comments, events, day plans and sessions moved onto
+it. Notes marked _As built_ say where the code differs from the design.
+Nothing else is built yet. It fills in
 "Concurrency, sync and offline" in [design.md](design.md) and Stage 5 of
 [plan.md](plan.md); where it departs from either, it says so, and those
 documents change once this is agreed.
@@ -240,8 +241,9 @@ _As built:_
   resolve from its replica.
 - `apply` refuses by throwing a `Refusal`, which the core answers as a
   problem: the rules that refuse sit several calls down.
-- `OpContext` also carries `newId`, for what `apply` makes (checklist
-  items, occurrences), until items' ids come from the client.
+- `OpContext` also carries `newId`, for what `apply` makes when its maker
+  didn't say: an occurrence, or a checklist item added without an id (by
+  the CLI, or an older client).
 - `DELETE`, `RESTORE` and `UNDO` aren't declared by a kind: the core gives
   them to every kind (`CoreOp`), with `UNCREATE` for its own use.
 - `needs` isn't declared yet: nothing is queued.
@@ -338,8 +340,9 @@ Other kinds, briefly:
 - **Domain:** visible to its members. Create and delete need a connection,
   as prefixes are unique across the installation.
 - **Session:** `PERSON`. Has a version; its update is one compound request
-  whose effects on tasks run outside its transaction (`moveTasks` in
-  `session-service.ts`). Synced read-only at first (see Open questions).
+  whose effects on tasks are nested operations in its transaction
+  (`moveTasks` in `session-effects.ts`). Synced read-only at first (see Open
+  questions).
 - **Settings:** `PERSON`, a singleton, all `SCALAR`, no history. Today's
   preferences are per device, in `localStorage` (`settings/theme.ts`,
   `notes/notes-mode.ts`, `shortcuts/shortcut-settings.ts`,
@@ -466,6 +469,50 @@ And one fix: whether a field still holds what a change logged now ignores
 the order of an object's keys, as jsonb hands them back in its own. An
 event's `when` is such a value.
 
+_As built (slice 3):_ day plans and sessions are kinds, the first with
+`PERSON` scope and the first without history or deletion. What changed:
+
+- **The contract.** `ScopeType.PERSON` (the field holding the person);
+  `KeyRule.NATURAL`, for a day plan, known by its date within its person's
+  scope; `deletion` is optional, and an operation's `activity` too. The
+  core refuses `DELETE`, `RESTORE` and `UNDO` (400) for a kind that can't be
+  deleted or keeps no history. A binding says how its activity names a
+  record (`entityOf`) only if it keeps history; its `codes` and
+  `refuseUndo` are optional likewise; and an operation may file its log
+  line by what it did (`codeFor`: a session's update that ends it is
+  `session.ended`).
+- **A day plan.** Its state is its person and its tasks, each `{ id,
+  position }`, where the id is the task's: a `LIST`. The server knows it
+  by `userId/date`; callers by its date. One not yet stored is found
+  empty, at version 0, and the first change stores it. It's locked by an
+  advisory lock on that key, as there may be no row to lock. `SET` (the
+  `PUT`) replaces the order, spacing positions afresh, and changes nothing
+  if the order is the same; `MOVE` gives one task a position after its
+  anchor, or first, or last if the anchor isn't in the plan, and adds a
+  task that wasn't. Tasks the caller can't see are left out of a `SET`;
+  moving one is a 404.
+- **Positions** (`kinds/positions.ts`) are strings of base-62 digits
+  compared as text, never ending in the lowest digit, so there's always
+  room before and between ([35]'s scheme, without its integer part). Adding
+  at either end steps one digit, so keys stay short; between two, the
+  midpoint. Ties sort by id. Any key over 24 characters respaces the whole
+  list. The stored list is kept in order, so whatever reads the array is
+  unchanged, and positions aren't on the wire yet: they come with the
+  replica. Migration `0019` gave existing checklists (and the checklists in
+  their activity, so undo still matches) and day plans evenly spaced
+  positions in their order, and day plans a version of 1.
+- **A checklist.** `ADD` takes `ids`, one per text; an item already on the
+  checklist isn't added again, so sending it twice adds once. A missing
+  anchor puts an `ADD` or a `MOVE` at the end. A `MOVE` changes only the
+  moved item's position.
+- **A session.** Its rules (`session-state.ts`) moved to `shared`, with its
+  kind: `CREATE` and `UPDATE`, neither offline. Its effects move its tasks
+  on through the task kind's `STATUS` and the core's `UNDO`, in its
+  transaction, so a failure there takes back the session's change too.
+- **Several records in one transaction.** `inTransaction` runs work over
+  `applyWithin` and writes the log lines once it commits: renaming a tag
+  uses it, one `RENAME_TAG` per task.
+
 `GET /api/timeline/{kind}/{record}` gives the activity of any kind that keeps
 a history, as the task's and the event's own routes do (kept, as the CLI and
 the web app use them).
@@ -497,6 +544,12 @@ included. `onceFor` (`http/idempotency.ts`) is gone from them but stays for
 creating a domain and starting a session: a domain isn't a kind (its
 create needs a connection, and it has no operation of its own yet), and
 sessions are slice 3's. It goes when they do.
+
+_As built (slice 3):_ sessions are on the core, so `onceFor` is left only
+for creating a domain. Changing a session takes `Idempotency-Key` too, and
+both its routes `If-Match`. A day plan's `PUT` is a door (`SET`), with a
+second, `POST /api/day-plans/{date}/move` (`MOVE`); both take the two
+headers, and answer with the plan's `version`.
 
 _As built:_ every task route that changes one is a door: create, update,
 status, occurrence, checklist, delete, restore and undo all take
@@ -1373,6 +1426,17 @@ line means. All of it is Stage 0.
 | Purging and the nightly clear-out announce nothing                                                                            | `purging.ts`, `task-purge.ts`                                             | A change-log row each                                                                                    |
 | Preferences are per device                                                                                                    | Four `localStorage` modules                                               | Stay, unless wanted across devices; then the settings kind                                               |
 
+_Closed in slice 3:_ day plans are a kind, with a version and a `MOVE`;
+a session's effects on its tasks are nested operations in its transaction,
+and the session's update is on `applyOp`; renaming a tag is one
+transaction of nested operations; a checklist `ADD` takes the items' ids;
+a missing anchor means "at the end"; and checklist items and a day plan's
+tasks each have a fractional position. Still open: stopping a deleted task
+in its session is still a direct write in the task's transaction
+(`deleted-tasks.ts`), not a nested operation; and the web app still
+replaces a day's order whole (`PUT`), until it changes through
+`store.change` (Stage 4).
+
 _Closed for events and comments in slice 2:_ both are on `applyOp`
 (`changeEvent`, `event-undo.ts`, `changeComment` and the comment undo are
 gone); editing something deleted is accepted for every kind, tasks, events
@@ -1507,8 +1571,9 @@ Each ships alone. S is days, M a week or two, L several weeks.
   told from signed out.
 
 In slices: **1 (built)** the contract, `applyOp`, tasks on it, and the
-kit; 2 comments and events; 3 day plans, checklists (ids, anchors,
-positions) and sessions; 4 version handling (`X-Taxa-Client`, 426).
+kit; **2 (built)** comments and events; **3 (built)** day plans, checklists
+(ids, anchors, positions) and sessions; 4 version handling
+(`X-Taxa-Client`, 426).
 
 **Unlocks:** everything after. At once: safe retries for agents and the
 CLI on every call, and kinds that behave alike.

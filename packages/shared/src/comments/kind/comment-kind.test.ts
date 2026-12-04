@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
+import { ActivityType } from "../../activity/activity.ts"
 import { taskId, userId } from "../../ids.ts"
 import type { Held, OpContext } from "../../kinds/operation.ts"
 import { reverted, RevertType } from "../../kinds/revert.ts"
@@ -29,13 +30,18 @@ const edited = edit.apply(held(POSTED), { body: "Sold on eBay and posted." }, CO
 describe("a comment's edit", () => {
   it("changes only its body, and is taken back to the words before", () => {
     expect(edited.changes).toEqual({ body: { from: "Sold on eBay.", to: "Sold on eBay and posted." } })
-    const undone = reverted(COMMENT_KIND, held(edited.state), { type: edit.activity, changes: edited.changes }, CONTEXT)
+    const undone = reverted(
+      COMMENT_KIND,
+      held(edited.state),
+      { type: ActivityType.COMMENT_EDITED, changes: edited.changes },
+      CONTEXT
+    )
     expect(undone).toMatchObject({ type: RevertType.REVERTED, outcome: { state: POSTED } })
   })
 
   it("isn't taken back over a later edit", () => {
     const later = { ...edited.state, body: "Sold, posted, and paid." }
-    const change = { type: edit.activity, changes: edited.changes }
+    const change = { type: ActivityType.COMMENT_EDITED, changes: edited.changes }
     expect(reverted(COMMENT_KIND, held(later), change, CONTEXT)).toEqual({
       type: RevertType.CHANGED_SINCE,
       fields: ["body"]

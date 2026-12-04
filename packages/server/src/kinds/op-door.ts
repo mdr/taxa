@@ -1,6 +1,5 @@
 import type { z } from "zod"
 import type { Instant, Version } from "@taxa/shared/units"
-import type { EntityId } from "../activity/entity-id.ts"
 import type { Caller } from "../auth/caller.ts"
 import { ifMatchVersion } from "../http/if-match.ts"
 import type { ChangeHeadersSchema } from "../http/openapi.ts"
@@ -22,7 +21,7 @@ export const askingOf = (headers: z.infer<typeof ChangeHeadersSchema>): Asking =
 })
 
 /** One operation on a record, named by id or however its kind names it; the record as it is afterwards. */
-export const opDoor = async <State extends object, Shown, Id extends EntityId>(
+export const opDoor = async <State extends object, Shown, Id extends string>(
   core: Core,
   caller: Caller,
   serverKind: ServerKind<State, Shown, Id>,

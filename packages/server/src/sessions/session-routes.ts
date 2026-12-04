@@ -9,9 +9,8 @@ import {
   UpdateSessionRequestSchema
 } from "@taxa/shared/sessions/session"
 import type { Db } from "../database/database.ts"
-import { onceFor } from "../http/idempotency.ts"
-import { ifMatchVersion } from "../http/if-match.ts"
-import { BEARER, IfMatchHeaderSchema, PROBLEMS, json, jsonBody } from "../http/openapi.ts"
+import { BEARER, ChangeHeadersSchema, PROBLEMS, json, jsonBody } from "../http/openapi.ts"
+import { askingOf } from "../kinds/op-door.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
 import type { ServerLogger } from "../telemetry/log.ts"
 import { createSession, currentSession, getSession, updateSession } from "./session-service.ts"
@@ -31,10 +30,9 @@ const routes = {
     method: "post",
     path: SESSIONS_PATH,
     summary: "Start a session: a block of time, from now, with the tasks to work through in it",
-    description:
-      "Starting a task puts it in progress. You can be in one session at a time. Send an Idempotency-Key header to make retries safe.",
+    description: "Starting a task puts it in progress. You can be in one session at a time.",
     security: BEARER,
-    request: jsonBody(CreateSessionRequestSchema),
+    request: { headers: ChangeHeadersSchema, ...jsonBody(CreateSessionRequestSchema) },
     responses: { 201: json(SessionSchema, "The new session"), ...PROBLEMS }
   }),
   get: createRoute({
@@ -52,22 +50,21 @@ const routes = {
     description:
       "Finishing a task DONE ticks it off; stopping it, or starting another, puts it back to open; starting one puts it in progress.",
     security: BEARER,
-    request: { params: IdSchema, headers: IfMatchHeaderSchema, ...jsonBody(UpdateSessionRequestSchema) },
+    request: { params: IdSchema, headers: ChangeHeadersSchema, ...jsonBody(UpdateSessionRequestSchema) },
     responses: { 200: json(SessionSchema, "The session as it is now"), ...PROBLEMS }
   })
 }
 
 export const sessionRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock): void => {
+  const core = { db, log }
   app.openapi(routes.current, async (context) => {
     const session = await currentSession(db, context.var.caller)
     return context.json(session ? { session } : {}, 200)
   })
   app.openapi(routes.create, async (context) => {
-    const { caller } = context.var
-    const now = clock.now()
-    const session = await onceFor(db, context, caller, now, () =>
-      createSession(db, log, caller, context.req.valid("json"), now)
-    )
+    const { req } = context
+    const asking = askingOf(req.valid("header"))
+    const session = await createSession(core, context.var.caller, req.valid("json"), clock.now(), asking)
     return context.json(session, 201, { etag: `"${session.version}"` })
   })
   app.openapi(routes.get, async (context) => {
@@ -75,16 +72,10 @@ export const sessionRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Cl
     return context.json(session, 200, { etag: `"${session.version}"` })
   })
   app.openapi(routes.update, async (context) => {
-    const ifMatch = ifMatchVersion(context.req.valid("header")["if-match"])
-    const session = await updateSession(
-      db,
-      log,
-      context.var.caller,
-      context.req.valid("param").id,
-      context.req.valid("json"),
-      ifMatch,
-      clock.now()
-    )
+    const { req } = context
+    const asking = askingOf(req.valid("header"))
+    const id = req.valid("param").id
+    const session = await updateSession(core, context.var.caller, id, req.valid("json"), clock.now(), asking)
     return context.json(session, 200, { etag: `"${session.version}"` })
   })
 }

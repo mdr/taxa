@@ -6,8 +6,8 @@ import type { Instant } from "@taxa/shared/units"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { ProblemError } from "../http/problem-error.ts"
-import type { ServerLogger } from "../telemetry/log.ts"
-import { taskOp } from "../tasks/task-ops.ts"
+import { applyWithin, inTransaction, type Core } from "../kinds/apply-op.ts"
+import { TASK_SERVER_KIND } from "../tasks/task-server-kind.ts"
 import { findTasks, type FoundTask } from "../tasks/task-store.ts"
 
 const EVERY_STATUS: readonly TaskStatus[] = Object.values(TaskStatus)
@@ -39,17 +39,28 @@ export const listTags = async (db: Db, caller: Caller): Promise<TagSummary[]> =>
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
 }
 
-/** Renames a tag on every task this person can see that has it, each change in its task's activity. */
-export const renameTag = async (
-  db: Db,
-  log: ServerLogger,
+/**
+ * Renames a tag on every task this person can see that has it, all at once
+ * or not at all: each change in its task's activity.
+ */
+export const renameTag = (
+  core: Core,
   caller: Caller,
   { from, to }: { from: string; to: string },
   now: Instant
-): Promise<{ renamed: number }> => {
-  const tagged = (await everyTask(db, caller)).filter(({ row }) => hasTag(row.tags, from))
-  if (tagged.length === 0)
-    throw new ProblemError(ProblemType.NOT_FOUND, `No task you can see is tagged ${JSON.stringify(from)}.`)
-  for (const { row } of tagged) await taskOp({ db, log }, caller, TaskOp.RENAME_TAG, row.id, { from, to }, now)
-  return { renamed: tagged.length }
-}
+): Promise<{ renamed: number }> =>
+  inTransaction(core, caller, now, async (run) => {
+    const tagged = (await everyTask(run.tx, caller)).filter(({ row }) => hasTag(row.tags, from))
+    if (tagged.length === 0)
+      throw new ProblemError(ProblemType.NOT_FOUND, `No task you can see is tagged ${JSON.stringify(from)}.`)
+    for (const { row } of tagged)
+      await applyWithin(run, TASK_SERVER_KIND, {
+        id: undefined,
+        type: TaskOp.RENAME_TAG,
+        record: row.id,
+        request: { from, to },
+        ifMatch: undefined,
+        seen: undefined
+      })
+    return { renamed: tagged.length }
+  })

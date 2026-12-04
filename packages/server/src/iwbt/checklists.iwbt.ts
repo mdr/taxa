@@ -2,7 +2,7 @@ import { describe, expect } from "vite-plus/test"
 import { ActivityType } from "@taxa/shared/activity/activity"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { activityText } from "@taxa/shared/activity/activity-text"
-import { ChecklistChangeType } from "@taxa/shared/tasks/checklist"
+import { ChecklistChangeType, type ChecklistRequest } from "@taxa/shared/tasks/checklist"
 import { OccurrenceOutcome, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { expectProblem } from "../test-support/problems.ts"
@@ -62,7 +62,7 @@ describe("checklists", () => {
     expect(JSON.stringify(server.logs)).not.toContain("Oxfam")
   })
 
-  it("moves an item after another, or to the top", async ({ server }) => {
+  it("moves an item after another, to the top, or last if the one to go after has gone", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
     const giving = await matt.addTask("Move charitable giving", { checklist: ["Oxfam", "Shelter", "RSPB"] })
@@ -79,14 +79,29 @@ describe("checklists", () => {
     expect(shown(top)).toEqual(["  RSPB", "  Shelter", "  Oxfam"])
     const log = await matt.client.activity(giving.ref)
     expect(activityText(log.at(-1)!, CONTEXT)).toBe("Matt moved “RSPB”")
-    await expectProblem(
-      matt.client.changeChecklist(giving.ref, {
-        type: ChecklistChangeType.MOVE,
-        item: itemId(giving, "RSPB"),
-        after: "0190f7a8-0000-7000-8000-000000000999"
-      }),
-      ProblemType.NOT_FOUND
-    )
+    const last = await matt.client.changeChecklist(giving.ref, {
+      type: ChecklistChangeType.MOVE,
+      item: itemId(giving, "RSPB"),
+      after: "0190f7a8-0000-7000-8000-000000000999"
+    })
+    expect(shown(last)).toEqual(["  Shelter", "  Oxfam", "  RSPB"])
+  })
+
+  it("adds items with the ids the client made, once however often it's sent", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const giving = await matt.addTask("Move charitable giving", { checklist: ["Oxfam"] })
+    const add: ChecklistRequest = {
+      type: ChecklistChangeType.ADD,
+      texts: ["Shelter"],
+      ids: ["0190f7a8-0000-7000-8000-0000000000c1"]
+    }
+    const added = await matt.client.changeChecklist(giving.ref, add)
+    expect(added.checklist.map(({ id, text }) => [id, text])).toEqual([
+      [itemId(giving, "Oxfam"), "Oxfam"],
+      ["0190f7a8-0000-7000-8000-0000000000c1", "Shelter"]
+    ])
+    expect((await matt.client.changeChecklist(giving.ref, add)).version).toBe(added.version)
   })
 
   it("refuses items that aren't there, and more than it holds", async ({ server }) => {

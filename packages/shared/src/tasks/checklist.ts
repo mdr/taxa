@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { ChecklistItemIdSchema, TaskIdSchema } from "../ids.ts"
+import { PositionSchema } from "../kinds/positions.ts"
 import { TaskRefSchema } from "./task-ref.ts"
 
 /** The most items a checklist holds. */
@@ -8,15 +9,22 @@ export const MAX_CHECKLIST_ITEMS = 200
 export const ChecklistTextSchema = z.string().trim().min(1).max(500)
 
 /** An item as a task keeps it, and as its activity logs it. */
-export const StoredChecklistItemSchema = z.object({
+const StoredChecklistItemSchema = z.object({
   id: ChecklistItemIdSchema,
   text: z.string(),
   done: z.boolean(),
   /** Made a task of its own: that task, which ticks it when it's done. */
-  taskId: TaskIdSchema.optional()
+  taskId: TaskIdSchema.optional(),
+  /** Its place: the stored list is kept in this order. */
+  position: PositionSchema
 })
 
 export type StoredChecklistItem = z.infer<typeof StoredChecklistItemSchema>
+
+/** An item as reading the activity log needs it: what it is, not where it was. */
+export const LoggedChecklistItemSchema = StoredChecklistItemSchema.omit({ position: true })
+
+export type LoggedChecklistItem = z.infer<typeof LoggedChecklistItemSchema>
 
 /** One of a task's steps, ticked off as it's done. */
 export const ChecklistItemSchema = z.object({
@@ -66,7 +74,9 @@ export const ChecklistRequestSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal(ChecklistChangeType.ADD),
     texts: z.array(ChecklistTextSchema).min(1).max(MAX_CHECKLIST_ITEMS),
-    /** After this item; at the end otherwise. */
+    /** The new items' ids, one for each text, chosen by the client (UUIDv7s); made by the server if not given. An item already there isn't added again. */
+    ids: z.array(ChecklistItemIdSchema).max(MAX_CHECKLIST_ITEMS).optional(),
+    /** After this item; at the end otherwise, and if it's gone. */
     after: ChecklistItemIdSchema.optional()
   }),
   z.object({ type: z.literal(ChecklistChangeType.TICK), item: ChecklistItemIdSchema, done: z.boolean() }),
@@ -75,7 +85,7 @@ export const ChecklistRequestSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal(ChecklistChangeType.MOVE),
     item: ChecklistItemIdSchema,
-    /** After this item; first otherwise. */
+    /** After this item; first otherwise, and last if it's gone. */
     after: ChecklistItemIdSchema.optional()
   }),
   z.object({

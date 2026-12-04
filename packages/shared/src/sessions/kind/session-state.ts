@@ -1,12 +1,21 @@
-import { ProblemType } from "@taxa/shared/api/problem"
-import type { TaskId } from "@taxa/shared/ids"
-import { SessionOutcome, type PlannedTask } from "@taxa/shared/sessions/session"
-import { TaskStatus } from "@taxa/shared/tasks/task"
-import type { Instant } from "@taxa/shared/units"
-import type { StoredSessionItem } from "../database/schema.ts"
-import { ProblemError } from "../http/problem-error.ts"
+import { ProblemType } from "../../api/problem.ts"
+import type { TaskId, UserId } from "../../ids.ts"
+import { Refusal } from "../../kinds/operation.ts"
+import { TaskStatus } from "../../tasks/task.ts"
+import type { Instant, Minutes, Ms } from "../../units.ts"
+import { SessionOutcome, type PlannedTask } from "../session.ts"
 
+/** A task planned in a session, as stored: see `SessionItem`. */
+export interface StoredSessionItem {
+  taskId: TaskId
+  minutes: Minutes
+  spentMs: Ms
+  outcome?: SessionOutcome
+}
+
+/** A session: whose it is, its times and plan, and how it's going. */
 export interface SessionState {
+  userId: UserId
   startedAt: Instant
   endsAt: Instant
   items: StoredSessionItem[]
@@ -24,7 +33,7 @@ export interface SessionUpdate {
 }
 
 const refuse = (message: string): never => {
-  throw new ProblemError(ProblemType.INVALID_REQUEST, message)
+  throw new Refusal(ProblemType.INVALID_REQUEST, message)
 }
 
 /** Stops the clock on the task under way, adding the time to it, with how it went if that's known. */
@@ -97,12 +106,14 @@ const endsAfterStart = (state: SessionState, endsAt: Instant): void => {
 
 /** A session starting now, as planned. */
 export const newSession = (
+  userId: UserId,
   endsAt: Instant,
   items: readonly PlannedTask[],
   start: TaskId | undefined,
   now: Instant
 ): SessionState => {
   const state: SessionState = {
+    userId,
     startedAt: now,
     endsAt,
     items: items.map(({ taskId, minutes }) => ({ taskId, minutes, spentMs: 0 })),

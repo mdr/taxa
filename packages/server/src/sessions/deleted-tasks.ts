@@ -7,7 +7,7 @@ import { sessions } from "../database/schema.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
 import { recordOf, sessionValues, type SessionRecord } from "./session-rows.ts"
-import { stopTask } from "./session-state.ts"
+import { stopTask } from "@taxa/shared/sessions/kind/session-state"
 
 /**
  * Stops a task just deleted wherever it's under way, as part of deleting it:

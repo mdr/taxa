@@ -44,6 +44,8 @@ export interface BoundOperation<State, Id, Request, Resolved> {
   operation: Operation<State, Request, Resolved>
   /** What its log line is filed under. */
   code: ServerLogCode
+  /** What it's filed under instead, when that depends on what it did: a session ended. */
+  codeFor?(outcome: Outcome<State>): ServerLogCode | undefined
   /** Finds what the request names (a domain by prefix, a task by ref), refusing what the caller can't see. */
   resolve(run: OpRun, request: Request, target: Target<State, Id>): Promise<Resolved>
 }
@@ -61,11 +63,13 @@ interface Saved<State> {
 }
 
 /** A kind bound to the server's storage: where its records are kept, who can see them, and what else changing one does. */
-export interface ServerKind<State, Shown, Id extends EntityId> {
+export interface ServerKind<State, Shown, Id extends string> {
   kind: Kind<State>
   operations: Record<string, BoundOperation<State, Id, unknown, unknown>>
-  /** What the core's own operations' log lines are filed under. */
-  codes: { deleted: ServerLogCode; restored: ServerLogCode; undone: ServerLogCode }
+  /** What the core's own operations' log lines are filed under, for a kind that can be deleted or undone. */
+  codes?: { deleted: ServerLogCode; restored: ServerLogCode; undone: ServerLogCode }
+  /** How its activity names a record, for a kind that keeps history. */
+  entityOf?(id: Id): EntityId
   /** A new record's id, checked. */
   idOf(text: string): Id
   /** The domain whose members see a record, for its activity: where it's in, or where its parent is. */
@@ -88,7 +92,7 @@ export interface ServerKind<State, Shown, Id extends EntityId> {
   /** Says "that event" where a refused undo would name the fields it would put back: for a kind whose fields are none of a reader's concern. */
   refusesByRecord?: true
   /** Refuses an undo that the fields alone can't rule out. */
-  refuseUndo(tx: Db, change: LoggedChange, name: string): Promise<void>
+  refuseUndo?(tx: Db, change: LoggedChange, name: string): Promise<void>
 }
 
 /** An operation bound to the server, its request's types checked against each other and then forgotten. */

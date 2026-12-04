@@ -26,10 +26,10 @@ const listed = (names: readonly string[]): string =>
  * it, unless what it changed has changed since. An undo is a change too, so
  * undoing it again redoes what it undid.
  */
-export const undone = async <State extends object, Shown, Id extends EntityId>(
+export const undone = async <State extends object, Shown, Id extends string>(
   { tx, caller }: OpRun,
   serverKind: ServerKind<State, Shown, Id>,
-  id: Id,
+  id: EntityId,
   held: Held<State>,
   request: unknown,
   context: OpContext
@@ -42,7 +42,7 @@ export const undone = async <State extends object, Shown, Id extends EntityId>(
       ProblemType.NOT_FOUND,
       `${sentenceOf(held.name)} has no change to version ${version} to undo.`
     )
-  await serverKind.refuseUndo(tx, change, held.name)
+  await serverKind.refuseUndo?.(tx, change, held.name)
   const result = ruled(() => reverted(kind, held, change, context))
   if (result.type === RevertType.REVERTED) return { outcome: result.outcome, reverts: change, undoesVersion: version }
   const redoing = await isRedo(tx, id, change.undoesVersion)

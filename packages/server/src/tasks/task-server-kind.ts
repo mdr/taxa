@@ -71,6 +71,7 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   operations,
   codes: { deleted: LOG_CODES.task.deleted, restored: LOG_CODES.task.restored, undone: LOG_CODES.task.undone },
   idOf: taskId,
+  entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
   find: async (tx, viewer, record) => {
     const lookup = lookupOf(record)
