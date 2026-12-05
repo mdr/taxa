@@ -7,7 +7,7 @@ import type { Domain } from "@taxa/shared/domains/domain"
 import { uuidv7 } from "@taxa/shared/ids"
 import { CoreOp, isOp, type KindName } from "@taxa/shared/kinds/kind"
 import type { LoggedChange } from "@taxa/shared/kinds/revert"
-import { realClock } from "@taxa/shared/clock"
+import { realClock, type Clock } from "@taxa/shared/clock"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import type { Instant } from "@taxa/shared/units"
 import type { LocalContext, Person } from "./kinds/client-kind.ts"
@@ -91,13 +91,16 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   readonly #outbox: Outbox
   readonly #build: string
 
+  readonly #clock: Clock
+
   constructor(
     api: StoreApi,
     logger: Logger<WebLogCode>,
     storage: () => Promise<ReplicaStorage> = async () => NO_STORAGE,
     connection?: Pick<Connection, "reached" | "unreachable">,
     build = "dev",
-    timers?: ConstructorParameters<typeof Outbox>[4]
+    timers?: ConstructorParameters<typeof Outbox>[4],
+    clock: Clock = realClock
   ) {
     super({ records: undefined, caughtUpAt: undefined, queue: [], stopped: undefined, notice: undefined })
     this.#api = api
@@ -105,10 +108,14 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     this.#storage = storage
     this.#connection = connection
     this.#build = build
+    this.#clock = clock
     this.#outbox = new Outbox(api, storage, logger, this, timers)
   }
 
   /** Who's making changes here, and their domains: what applying a change on the device needs. */
+  /** Who's making changes here, once known. */
+  readonly myId = (): string | undefined => this.#people?.me.actor.user.id
+
   readonly know = (me: Person, domains: readonly Domain[]): void => {
     this.#people = { me, domains }
     this.#show()
@@ -138,7 +145,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
         queued,
         { kind, type, record, request, undoes },
         { ...people, records: this.state.records ?? NO_RECORDS },
-        { now: realClock.now(), seen: this.#replica?.[kind].get(record)?.version, build: this.#build }
+        { now: this.#clock.now(), seen: this.#replica?.[kind].get(record)?.version, build: this.#build }
       )
     } catch (error) {
       if (!isOp(type, CoreOp.UNDO) || !isConflict(error)) throw error
@@ -162,7 +169,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     request: unknown,
     queued: QueuedKind | undefined
   ): Promise<Made<K>> {
-    const id = uuidv7(realClock.now())
+    const id = uuidv7(this.#clock.now())
     const answer = await this.#api.op({ id, kind, type, record: queued?.sentRecord(record) ?? record, request })
     const recordId =
       queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : record
@@ -285,7 +292,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       if (this.#feedId === undefined) await this.#copyEverything()
       else await this.#readFeed()
       this.#connection?.reached()
-      this.setState({ caughtUpAt: realClock.now() })
+      this.setState({ caughtUpAt: this.#clock.now() })
     } catch (error) {
       // No answer at all, or not Taxa's: the server can't be reached.
       if (!(error instanceof TaxaApiError)) this.#connection?.unreachable()

@@ -1,5 +1,8 @@
 import type { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import { DayPlanOp } from "@taxa/shared/days/kind/day-plan-operations"
+import { KindName } from "@taxa/shared/kinds/kind"
+import type { StoreService } from "../store/store-service.ts"
 import type { TaskId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
 import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
@@ -14,6 +17,12 @@ import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 
 /** What planning a day asks of the API. */
 export type DayPlanApi = Pick<TaxaClient, "setDayPlan">
+
+/** Day plans through the store: each order shown at once, kept on the device, and sent when it can be. */
+export const storeDayPlans = (store: Pick<StoreService, "change" | "myId">): DayPlanApi => ({
+  setDayPlan: async (date, request) =>
+    (await store.change(KindName.DAY_PLAN, DayPlanOp.SET, `${store.myId() ?? ""}/${date}`, request)).value
+})
 
 export interface DayPlanState {
   /** Today's tasks in order, once known. */

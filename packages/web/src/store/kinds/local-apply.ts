@@ -6,13 +6,15 @@ import { Deletion, Refusal, type Held, type OpContext, type Outcome } from "@tax
 import { reverted, RevertType } from "@taxa/shared/kinds/revert"
 import type { Instant } from "@taxa/shared/units"
 import type { QueuedOp } from "../outbox/queued-op.ts"
-import type { ClientKind, LocalContext } from "./client-kind.ts"
+import type { ClientKind, Effect, LocalContext } from "./client-kind.ts"
 import { actorIdsOf } from "./local-names.ts"
 
 /** What an operation comes to on the device: the record as it'll be shown, and what it changed. */
 export interface Local<Shown> {
   value: Shown
   outcome: Outcome<unknown>
+  /** What else it changes, to apply after it. */
+  effects: Effect[]
 }
 
 /** Ids for what an operation makes that its request didn't name: the same each time it's applied, from its own id. */
@@ -127,5 +129,5 @@ export const appliedLocally = <State extends object, Shown>(
     },
     context
   )
-  return { value, outcome }
+  return { value, outcome, effects: clientKind.effects?.(held?.state, outcome.state, context) ?? [] }
 }

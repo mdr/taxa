@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query"
+import { storeSessions } from "../sessions/session-api.ts"
 import { queryClient } from "./query-client.ts"
 import { tagFromPath } from "../tags/tag-paths.ts"
 import { useCallback, useEffect, useState } from "react"
@@ -35,7 +36,6 @@ import { UpdateNotice } from "../update/UpdateNotice.tsx"
 import { SignInPage } from "../sign-in/SignInPage.tsx"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 import { problemMessage } from "../api/problem-message.ts"
-import { taxaApi } from "../api/taxa-api.ts"
 import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
 import { storeTaskCache } from "../tasks/changes/task-cache.ts"
@@ -204,7 +204,10 @@ export const App = () => {
   const [shortcuts] = useState(() => new ShortcutService(realScheduler, localShortcutSettings, appAnalytics))
   // Here, not on the planner's page, so a plan being made survives a look at one of its tasks.
   const [sessionPlan] = useState(
-    () => new SessionPlanService(taxaApi, realClock, appAnalytics, (session) => sessionChanged(queryClient, session))
+    () =>
+      new SessionPlanService(storeSessions(appStore), realClock, appAnalytics, (session) =>
+        sessionChanged(queryClient, session)
+      )
   )
   const [followOn] = useState(() => new FollowOnService(appAnalytics))
   useUiTracking(appAnalytics)

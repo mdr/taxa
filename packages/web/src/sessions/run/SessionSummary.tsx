@@ -1,4 +1,6 @@
 import { SessionOutcome, type Session, type SessionItem } from "@taxa/shared/sessions/session"
+import { appStore } from "../../store/app-store.ts"
+import { storeSessions } from "../session-api.ts"
 import { useState } from "react"
 import { Link } from "wouter"
 import styles from "../Session.module.css"
@@ -8,7 +10,6 @@ import { SESSION_PATH } from "../session-paths.ts"
 import { durationText, minutesText, timeSpan } from "../session-text.ts"
 import { SessionRunService } from "./session-run-service.ts"
 import { problemMessage } from "../../api/problem-message.ts"
-import { taxaApi } from "../../api/taxa-api.ts"
 import { useServiceState } from "../../services/service-hooks.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
 import { TaskStatus } from "@taxa/shared/tasks/task"
@@ -29,7 +30,7 @@ const nowText = (item: SessionItem, domains: readonly Domain[]): string => {
 
 const Summary = ({ session }: { session: Session }) => {
   const listener = useSessionListener()
-  const [run] = useState(() => new SessionRunService(taxaApi, appAnalytics, listener))
+  const [run] = useState(() => new SessionRunService(storeSessions(appStore), appAnalytics, listener))
   const problem = useServiceState(run, (state) => state.problem)
   const [note, setNote] = useState(session.note)
   const domains = useDomains()

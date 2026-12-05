@@ -7,7 +7,6 @@ import { PlanEditor, type PlanRow } from "../sessions/plan/PlanEditor.tsx"
 import { QuickCapture } from "../tasks/list/QuickCapture.tsx"
 import type { PlannedEntry } from "../sessions/plan/session-plan-service.ts"
 import { minutesText } from "../sessions/session-text.ts"
-import { taxaApi } from "../api/taxa-api.ts"
 import { useToday } from "../dates/use-today.ts"
 import { useServiceState } from "../services/service-hooks.ts"
 import { useTaskChanges } from "../tasks/changes/task-changes-service.ts"
@@ -15,7 +14,7 @@ import { useTasks } from "../tasks/task-queries.ts"
 import { TODAY_PATH } from "../tasks/when/when-paths.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { daySuggestions } from "./day-suggestions.ts"
-import { DayPlanService } from "./day-plan-service.ts"
+import { DayPlanService, storeDayPlans } from "./day-plan-service.ts"
 import { dayPlanPageTestIds } from "./DayPlanPageTestIds.ts"
 import pageStyles from "./DayPlanPage.module.css"
 import { appStore } from "../store/app-store.ts"
@@ -48,7 +47,9 @@ const estimatedText = (entries: readonly PlannedEntry[]): string => {
 export const DayPlanPage = () => {
   const today = useToday()
   const changes = useTaskChanges()
-  const [plan] = useState(() => new DayPlanService(taxaApi, changes, appAnalytics, today, () => appStore.pull()))
+  const [plan] = useState(
+    () => new DayPlanService(storeDayPlans(appStore), changes, appAnalytics, today, () => Promise.resolve())
+  )
   const todayTasks = useTasks({ when: "TODAY" })
   const tasks = useTasks({})
   const entries = useServiceState(plan, (state) => state.entries)

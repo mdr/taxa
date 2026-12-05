@@ -3,11 +3,12 @@ import { KindName } from "@taxa/shared/kinds/kind"
 import { Refusal } from "@taxa/shared/kinds/operation"
 import type { QueuedOp } from "../outbox/queued-op.ts"
 import type { Records } from "../store-records.ts"
-import type { ClientKind, LocalContext } from "./client-kind.ts"
+import type { ClientKind, Effect, LocalContext } from "./client-kind.ts"
 import { COMMENT_CLIENT_KIND } from "./comment-client-kind.ts"
 import { DAY_PLAN_CLIENT_KIND } from "./day-plan-client-kind.ts"
 import { EVENT_CLIENT_KIND } from "./event-client-kind.ts"
 import { appliedLocally, type Local } from "./local-apply.ts"
+import { SESSION_CLIENT_KIND } from "./session-client-kind.ts"
 import { TASK_CLIENT_KIND } from "./task-client-kind.ts"
 
 /** A kind on the device, its records and requests taken as they come. */
@@ -36,11 +37,53 @@ const QUEUED_KINDS: Partial<Record<KindName, QueuedKind>> = {
   [KindName.TASK]: queued(TASK_CLIENT_KIND),
   [KindName.EVENT]: queued(EVENT_CLIENT_KIND),
   [KindName.COMMENT]: queued(COMMENT_CLIENT_KIND),
-  [KindName.DAY_PLAN]: queued(DAY_PLAN_CLIENT_KIND)
+  [KindName.DAY_PLAN]: queued(DAY_PLAN_CLIENT_KIND),
+  [KindName.SESSION]: queued(SESSION_CLIENT_KIND)
 }
 
-/** The kind on the device; undefined for one whose changes aren't queued (sessions, for now). */
+/** The kind on the device; undefined for one whose changes aren't queued. */
 export const queuedKind = (kind: KindName): QueuedKind | undefined => QUEUED_KINDS[kind]
+
+/** What's shown, built up one operation at a time: each kind's map copied the first time it changes. */
+class Shown {
+  records: Records
+  readonly #copied = new Set<KindName>()
+
+  constructor(replica: Records) {
+    this.records = replica
+  }
+
+  put(kind: KindName, record: string, value: unknown): void {
+    const map = this.#copied.has(kind)
+      ? (this.records[kind] as Map<string, unknown>)
+      : new Map<string, unknown>(this.records[kind])
+    this.#copied.add(kind)
+    map.set(record, value)
+    this.records = { ...this.records, [kind]: map }
+  }
+}
+
+/** Applies what an operation changes besides its record, leaving alone what can't change, as the server's effects do. */
+const applyEffects = (
+  op: QueuedOp,
+  effects: readonly Effect[],
+  context: Omit<LocalContext, "records">,
+  shown: Shown
+): void => {
+  for (const effect of effects) {
+    const other = queuedKind(effect.kind)
+    try {
+      if (other)
+        shown.put(
+          effect.kind,
+          effect.record,
+          other.apply({ ...op, ...effect, undoes: undefined }, { ...context, records: shown.records }).value
+        )
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error
+    }
+  }
+}
 
 /** The copy as it's shown: what the server last said, with every queued operation not parked applied over it, in order. */
 export const shownWith = (
@@ -50,25 +93,19 @@ export const shownWith = (
   skipped: (op: QueuedOp, refusal: Refusal) => void = () => undefined
 ): Records => {
   if (queue.every(({ parked }) => parked)) return replica
-  const changed = new Map<KindName, Map<string, unknown>>()
-  let records = replica
+  const shown = new Shown(replica)
   for (const op of queue) {
     const kind = queuedKind(op.kind)
     if (op.parked || !kind) continue
     try {
-      const { value } = kind.apply(op, { ...context, records })
-      let map = changed.get(op.kind)
-      if (!map) {
-        map = new Map<string, unknown>(records[op.kind])
-        changed.set(op.kind, map)
-      }
-      map.set(op.record, value)
-      records = { ...records, [op.kind]: map }
+      const { value, effects } = kind.apply(op, { ...context, records: shown.records })
+      shown.put(op.kind, op.record, value)
+      applyEffects(op, effects, context, shown)
     } catch (error) {
       // What the server will say of it is shown when it says it.
       if (error instanceof Refusal) skipped(op, error)
       else throw error
     }
   }
-  return records
+  return shown.records
 }

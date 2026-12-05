@@ -39,7 +39,7 @@ const create: CreatingOperation<SessionState, CreateSession, ResolvedCreate> = {
   request: CreateSessionRequestSchema,
   creates: true,
   effects: true,
-  offline: false,
+  offline: true,
   apply: ({ endsAt, items, start }, { actor, now }) => {
     const state = newSession(actor.userId, endsAt, items, start, now)
     return { state, changes: changesFromNothing(SESSION_FIELDS, state) }
@@ -50,7 +50,7 @@ const update: ChangingOperation<SessionState, UpdateSession, ResolvedUpdate> = {
   request: UpdateSessionRequestSchema,
   creates: false,
   effects: true,
-  offline: false,
+  offline: true,
   apply: ({ state }, { visible, ...request }, { now }) => {
     const after = updateSession(state, request, now, visible)
     return { state: after, changes: changesBetween(SESSION_FIELDS, state, after) }

@@ -1,7 +1,7 @@
 import type { Domain } from "@taxa/shared/domains/domain"
 import type { TimeZone } from "@taxa/shared/dates/plain-date"
 import type { Actor } from "@taxa/shared/identity/actor"
-import type { Kind } from "@taxa/shared/kinds/kind"
+import type { Kind, KindName } from "@taxa/shared/kinds/kind"
 import type { Held } from "@taxa/shared/kinds/operation"
 import type { Instant, Version } from "@taxa/shared/units"
 import type { Records } from "../store-records.ts"
@@ -30,6 +30,14 @@ interface Applied<State> {
   at: Instant
 }
 
+/** Another record an operation changes too, as the server's effects will: a task a session starts. */
+export interface Effect {
+  kind: KindName
+  type: string
+  record: string
+  request: unknown
+}
+
 /**
  * What the device needs of a kind to show what an operation will do before
  * the server's heard of it (docs/offline.md, "What's shown"): the record as
@@ -54,4 +62,6 @@ export interface ClientKind<State, Shown> {
   said(type: string, request: unknown, id: string, context: LocalContext, newId: () => string): unknown
   /** The request as the operation's `apply` takes it, from what was said. */
   resolve(type: string, request: unknown, id: string, context: LocalContext): unknown
+  /** What else the operation changes, shown as the server will make it: by other kinds' own operations. */
+  effects?(before: State | undefined, after: State, context: LocalContext): Effect[]
 }
