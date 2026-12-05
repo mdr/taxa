@@ -26,6 +26,8 @@ export class FakeStoreApi implements StoreApi {
   head = 0
   /** What the feed answers after each point, in order. */
   readonly #feed = new Map<number, { records: FeedRecord[]; cursor: number; more: boolean }>()
+  /** Set to fail every call, as with no network. */
+  offline = false
   /** Every call, in order, as `changes 4` or `snapshot TASK`. */
   readonly calls: string[] = []
 
@@ -38,6 +40,7 @@ export class FakeStoreApi implements StoreApi {
 
   changes(since: number, feedId?: string): Promise<FeedPage> {
     this.calls.push(`changes ${since}`)
+    if (this.offline) return Promise.reject(new TypeError("Failed to fetch"))
     if (feedId !== this.feedId || since > this.head)
       return Promise.reject(new TaxaApiError(410, { type: ProblemType.CURSOR_TOO_OLD, message: "start again" }))
     // Everything since, up to a page that says there's more.

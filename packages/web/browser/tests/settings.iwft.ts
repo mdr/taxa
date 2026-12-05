@@ -51,3 +51,16 @@ test("single-key shortcuts can be turned off in settings too", async ({ taxa }) 
   const help = await inbox.sidebar.openShortcuts()
   await help.expectSingleKeys(false)
 })
+
+test("settings say what's kept on this device to read offline, and can fetch it all again", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  const tap = await taxa.matt.addTask("Fix the tap", { domain: "H" })
+  await taxa.matt.client.addComment(tap.id, { body: "Washer's in the drawer" })
+  const inbox = await (await taxa.openTab("Matt")).openInbox()
+  const settings = await inbox.sidebar.openSettings()
+  await settings.expectKeptOffline("1 task, 0 events, 1 comment")
+
+  await taxa.matt.addTask("Bleed the radiators", { domain: "H" })
+  await settings.fetchAllAgain()
+  await settings.expectKeptOffline("2 tasks, 0 events, 1 comment")
+})

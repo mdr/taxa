@@ -1,6 +1,70 @@
 import { taxaApi } from "../api/taxa-api.ts"
+import { appLocalDb } from "../local/app-local-db.ts"
 import { appLogger } from "../telemetry/app-telemetry.ts"
+import { LOG_CODES } from "../telemetry/codes.ts"
+import { idbStorage, NO_STORAGE, type ReplicaStorage } from "./replica-storage.ts"
+import { appConnection } from "./connection.ts"
 import { StoreService } from "./store-service.ts"
 
-/** The page's one copy of what its person can see. */
-export const appStore = new StoreService(taxaApi, appLogger)
+/** The person's database on this device, or, where it can't be opened, nowhere: each visit then starts from a snapshot. */
+let chosen: Promise<ReplicaStorage> | undefined
+const storage = (): Promise<ReplicaStorage> => (chosen ??= choose())
+
+/** Set once a copy's been kept, so a copy found missing later is known to have been cleared by the browser. */
+const KEPT_A_COPY = "taxa.keptCopy"
+
+const remembered = (): boolean => {
+  try {
+    return localStorage.getItem(KEPT_A_COPY) === "yes"
+  } catch {
+    return false
+  }
+}
+
+const remember = (): void => {
+  try {
+    localStorage.setItem(KEPT_A_COPY, "yes")
+  } catch {
+    // Not remembered: a cleared copy just goes unremarked.
+  }
+}
+
+/** Asks the browser not to clear the copy to make room; Safari clears a site's data after weeks unused unless it's granted. */
+const askToPersist = async (): Promise<void> => {
+  const persisted = await navigator.storage.persist().catch(() => false)
+  appLogger.info(
+    LOG_CODES.local.persisted,
+    persisted ? "the copy is kept until cleared" : "the browser may clear the copy",
+    {
+      persisted
+    }
+  )
+}
+
+/** The person's database, saying when a copy kept before has gone (the browser cleared it): it's fetched again either way. */
+const watched = (storage: ReplicaStorage): ReplicaStorage => ({
+  load: async () => {
+    const kept = await storage.load()
+    if (!kept && remembered()) appLogger.warn(LOG_CODES.local.cleared, "the copy kept on this device was cleared")
+    return kept
+  },
+  save: (page) => storage.save(page),
+  replace: async (saved) => {
+    await storage.replace(saved)
+    if (!remembered()) void askToPersist()
+    remember()
+  }
+})
+
+const choose = async (): Promise<ReplicaStorage> => {
+  try {
+    const db = await appLocalDb()
+    return watched(idbStorage(() => Promise.resolve(db)))
+  } catch (error) {
+    appLogger.warn(LOG_CODES.local.unavailable, "the copy is kept for this page only", { error: String(error) })
+    return NO_STORAGE
+  }
+}
+
+/** The page's one copy of what its person can see, kept on the device. */
+export const appStore = new StoreService(taxaApi, appLogger, storage, appConnection)

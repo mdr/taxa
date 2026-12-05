@@ -783,6 +783,28 @@ faster than a cursor, in Safari most of all [13][17]. Notion found disk
 slower than the network on some Android phones [36], so start-up is timed
 (`sync.loaded`).
 
+_As built (Stage 2c):_ the person's database (`taxa-<userId>`, schema 2)
+gains `records` (key `[kind, id]`, each value as the server sent it) and
+`meta` (`feedId`, `cursor`, and two kept answers). `idbStorage` in
+`store/replica-storage.ts` writes a feed page's records and its cursor in
+one transaction, and a whole new copy with `clear` in one. On start the
+store shows the kept copy at once, then reads the feed on from its
+cursor. Who's signed in and their domains are kept too (`keptAnswer`), used
+only when the server can't be reached at all, never over an answer such as
+signed out; that's what lets the app open offline. A failed request marks
+the page offline (`appConnection`), which shows a notice that changes
+won't save. The first copy kept asks for `navigator.storage.persist()`,
+and a copy found missing after one was kept is logged (`local.cleared`).
+Settings → Offline says what's kept and when it last caught up, and
+fetches it all again.
+
+**Not yet:** leadership across tabs, and `BroadcastChannel`: each tab
+pulls and writes for itself, which the version rule and the cursor written
+with its records make safe, at the cost of repeated requests. Controls that
+change things aren't disabled offline: the notice says changes won't save,
+and a change tried offline fails as it did before. No index on
+`[kind, scopeId]`: the copy is read whole at start, and filtered in memory.
+
 ### Transactions
 
 - **Never await anything but IndexedDB inside one.** It commits as soon as

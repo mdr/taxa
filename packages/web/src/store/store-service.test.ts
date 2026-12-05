@@ -7,6 +7,7 @@ import { makeTask } from "@taxa/shared/test-support/make-task"
 import type { Task } from "@taxa/shared/tasks/task"
 import { describe, expect, it } from "vite-plus/test"
 import { FakeStoreApi, put } from "../test-support/fake-store-api.ts"
+import { MemoryReplicaStorage } from "../test-support/memory-replica-storage.ts"
 import { testTelemetry } from "../test-support/test-telemetry.ts"
 import { StoreService } from "./store-service.ts"
 
@@ -25,8 +26,8 @@ const comment = (on: Task, body: string): Comment => ({
   version: 1
 })
 
-const started = async (api: FakeStoreApi): Promise<StoreService> => {
-  const store = new StoreService(api, testTelemetry().logger)
+const started = async (api: FakeStoreApi, storage = new MemoryReplicaStorage()): Promise<StoreService> => {
+  const store = new StoreService(api, testTelemetry().logger, () => Promise.resolve(storage))
   await store.pull()
   return store
 }
@@ -110,5 +111,57 @@ describe("the store", () => {
     store.put(KindName.TASK, radiators.id, radiators)
 
     expect(titles(store)).toEqual(["Fix the tap", "Bleed the radiators"])
+  })
+
+  describe("kept on the device", () => {
+    it("keeps each page with the cursor it brings the copy to, and drops what's gone", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap), put(KindName.TASK, radiators)]]
+      const storage = new MemoryReplicaStorage()
+      const store = await started(api, storage)
+
+      api.change([{ type: FeedRecordType.GONE, kind: KindName.TASK, id: radiators.id }])
+      await store.pull()
+
+      expect(storage.records.map(({ id }) => id)).toEqual([tap.id])
+      expect(storage).toMatchObject({ feedId: "feed-1", cursor: 1 })
+    })
+
+    it("starts from what was kept, then reads on from where it got to", async () => {
+      const api = new FakeStoreApi()
+      api.change([put(KindName.TASK, tap)])
+      api.change([put(KindName.TASK, radiators)])
+      const kept = new MemoryReplicaStorage({
+        records: [{ kind: KindName.TASK, id: tap.id, value: tap }],
+        feedId: "feed-1",
+        cursor: 1
+      })
+
+      const store = await started(api, kept)
+
+      expect(api.calls).toEqual(["changes 1"])
+      expect(titles(store)).toEqual(["Fix the tap", "Bleed the radiators"])
+    })
+
+    it("shows what was kept with no server to reach", async () => {
+      const api = new FakeStoreApi()
+      api.offline = true
+      const kept = new MemoryReplicaStorage({
+        records: [{ kind: KindName.TASK, id: tap.id, value: tap }],
+        feedId: "feed-1",
+        cursor: 1
+      })
+
+      expect(titles(await started(api, kept))).toEqual(["Fix the tap"])
+    })
+
+    it("still works from the server when the device's database fails", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap)]]
+      const broken = new MemoryReplicaStorage()
+      broken.broken = true
+
+      expect(titles(await started(api, broken))).toEqual(["Fix the tap"])
+    })
   })
 })

@@ -5,6 +5,7 @@ import { EventSchema, type Event } from "@taxa/shared/events/event"
 import { KindName } from "@taxa/shared/kinds/kind"
 import { SessionSchema, type Session } from "@taxa/shared/sessions/session"
 import { TaskSchema, type Task } from "@taxa/shared/tasks/task"
+import type { StoredRecord } from "./replica-storage.ts"
 
 /** What each kind's records are, as the API shows them. */
 export interface KindValues {
@@ -51,6 +52,9 @@ const versionOf = (value: unknown): number => (value as { version?: number } | u
 export class RecordsChange {
   readonly #changed = new Map<KindName, Map<string, unknown>>()
   readonly #from: Records
+  /** What to keep and drop where the copy is stored, by kind and id. */
+  readonly #written = new Map<string, StoredRecord>()
+  readonly #dropped = new Map<string, { kind: string; id: string }>()
 
   constructor(from: Records) {
     this.#from = from
@@ -70,18 +74,22 @@ export class RecordsChange {
   }
 
   /** Keeps a record unless an older version would replace a newer: answers and pages can arrive out of order. */
-  put(kind: KindName, id: string, value: unknown): void {
+  put(kind: KindName, id: string, value: unknown, received: unknown = value): void {
     const held = this.#current(kind).get(id)
     if (held !== undefined && versionOf(held) > versionOf(value)) return
     this.#kind(kind).set(id, value)
+    this.#dropped.delete(`${kind}/${id}`)
+    this.#written.set(`${kind}/${id}`, { kind, id, value: received })
   }
 
   /** Drops a record, and a task's comments with it. */
   drop(kind: KindName, id: string): void {
     if (this.#current(kind).has(id)) this.#kind(kind).delete(id)
+    this.#written.delete(`${kind}/${id}`)
+    this.#dropped.set(`${kind}/${id}`, { kind, id })
     if (kind !== KindName.TASK) return
     for (const [commentId, comment] of this.#current(KindName.COMMENT))
-      if ((comment as Comment).taskId === id) this.#kind(KindName.COMMENT).delete(commentId)
+      if ((comment as Comment).taskId === id) this.drop(KindName.COMMENT, commentId)
   }
 
   /** Drops everything seen through a domain someone's left: its tasks, their comments, and its events. */
@@ -94,6 +102,11 @@ export class RecordsChange {
 
   get records(): Records {
     return { ...this.#from, ...Object.fromEntries(this.#changed) }
+  }
+
+  /** What to keep and drop where the copy is stored. */
+  get saved(): { put: StoredRecord[]; dropped: { kind: string; id: string }[] } {
+    return { put: [...this.#written.values()], dropped: [...this.#dropped.values()] }
   }
 
   get changed(): boolean {
@@ -116,8 +129,21 @@ export const applyFeed = (
     else {
       const value = readValue(record.kind, record.value)
       if (value === undefined) unreadable(record.kind, record.id)
-      else change.put(record.kind, record.id, value)
+      else change.put(record.kind, record.id, value, record.value)
     }
   }
   return joined
+}
+
+const isKindName = (kind: string): kind is KindName => Object.values<string>(KindName).includes(kind)
+
+/** The copy as it was kept: each record read again as its kind's; one that no longer reads is left to come again. */
+export const recordsFrom = (stored: readonly StoredRecord[]): Records => {
+  const change = new RecordsChange(NO_RECORDS)
+  for (const { kind, id, value } of stored) {
+    if (!isKindName(kind)) continue
+    const read = readValue(kind, value)
+    if (read !== undefined) change.put(kind, id, read, value)
+  }
+  return change.records
 }

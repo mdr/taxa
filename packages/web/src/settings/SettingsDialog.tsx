@@ -9,6 +9,7 @@ import { useMe } from "../tasks/task-queries.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 import { trackUi, UiEvent } from "../telemetry/ui-tracking.ts"
+import { OfflineSettings } from "./OfflineSettings.tsx"
 
 const MAC = navigator.userAgent.includes("Mac")
 
@@ -133,6 +134,7 @@ export const SettingsDialog = () => {
           </span>
         </label>
       </section>
+      <OfflineSettings />
       <Account />
     </dialog>
   )

@@ -25,6 +25,16 @@ export class SettingsDialog extends PageObject {
     await expect(this.#page.getByTestId(settingsDialogTestIds.dialog)).toHaveCount(0)
   }
 
+  /** What it says is kept on this device to read offline: `1 task, 0 events, 1 comment`. */
+  async expectKeptOffline(kept: string): Promise<void> {
+    await expect(this.#page.getByTestId(settingsDialogTestIds.offlineKept)).toContainText(`offline: ${kept}.`)
+  }
+
+  /** Throws the device's copy away and fetches it all again. */
+  async fetchAllAgain(): Promise<void> {
+    await this.#page.getByTestId(settingsDialogTestIds.fetchAgain).click()
+  }
+
   /** Chooses `System`, `Light` or `Dark`. */
   async chooseTheme(label: string): Promise<void> {
     // The radio is hidden behind its label, which is what's clicked.

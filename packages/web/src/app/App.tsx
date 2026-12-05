@@ -70,6 +70,7 @@ import {
   useShortcuts
 } from "../shortcuts/shortcut-service.ts"
 import { appStore } from "../store/app-store.ts"
+import { OfflineNotice } from "./OfflineNotice.tsx"
 
 const NotFound = () => (
   <section data-testid={appTestIds.notFound}>
@@ -175,6 +176,7 @@ const Layout = () => {
       <Sidebar open={listsOpen} onClose={closeLists} />
       {listsOpen && <ListsScrim onClose={closeLists} />}
       <main className={styles.main}>
+        <OfflineNotice />
         {domains.isSuccess && <Pages />}
         {domains.isError && (
           <p role="alert" data-testid={appTestIds.problem}>

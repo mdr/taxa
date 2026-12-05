@@ -7,11 +7,15 @@ import type { DraftStore } from "./drafts.ts"
  * indexes, with a step in `upgrade` from the version before; never lowered
  * (docs/offline.md, "Migrations").
  */
-const LOCAL_SCHEMA = 1
+const LOCAL_SCHEMA = 2
 
-interface LocalDb extends DBSchema {
+export interface LocalDb extends DBSchema {
   /** Unsaved editor text, across a reload: the person's, kept until it's saved or thrown away. */
   drafts: { key: string; value: { key: string; text: string; keptAt: number } }
+  /** The copy of every record its person can see, each as the server sent it: safe to drop and fetch again. */
+  records: { key: [string, string]; value: { kind: string; id: string; value: unknown } }
+  /** Facts about the copy: the feed it follows, and where it's read to. */
+  meta: { key: string; value: { name: string; value: unknown } }
 }
 
 /** One database per person, so whoever signs in next never sees another's. */
@@ -19,6 +23,10 @@ export const openLocalDb = (userId: string): Promise<IDBPDatabase<LocalDb>> =>
   openDB<LocalDb>(`taxa-${userId}`, LOCAL_SCHEMA, {
     upgrade: (db, from) => {
       if (from < 1) db.createObjectStore("drafts", { keyPath: "key" })
+      if (from < 2) {
+        db.createObjectStore("records", { keyPath: ["kind", "id"] })
+        db.createObjectStore("meta", { keyPath: "name" })
+      }
     }
   })
 

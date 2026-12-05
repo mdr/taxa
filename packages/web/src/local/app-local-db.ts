@@ -1,0 +1,35 @@
+import type { IDBPDatabase } from "idb"
+import { taxaApi } from "../api/taxa-api.ts"
+import { openLocalDb, type LocalDb } from "./local-db.ts"
+
+const LAST_PERSON = "taxa.lastPerson"
+
+/** Whoever was last signed in on this device, if anyone. */
+const lastPerson = (): string | undefined => {
+  try {
+    return localStorage.getItem(LAST_PERSON) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Who's signed in: asked of the server, or, without one, whoever was last. */
+const personId = async (): Promise<string> => {
+  const me = await taxaApi.me().catch(() => undefined)
+  if (me === undefined) {
+    const last = lastPerson()
+    if (last === undefined) throw new Error("no one is known to be signed in")
+    return last
+  }
+  try {
+    localStorage.setItem(LAST_PERSON, me.user.id)
+  } catch {
+    // Not remembered; it's asked again next time.
+  }
+  return me.user.id
+}
+
+let opened: Promise<IDBPDatabase<LocalDb>> | undefined
+
+/** The signed-in person's database on this device, opened once; it fails where it can't be opened (some private windows). */
+export const appLocalDb = (): Promise<IDBPDatabase<LocalDb>> => (opened ??= personId().then(openLocalDb))

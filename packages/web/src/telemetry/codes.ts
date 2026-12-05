@@ -12,10 +12,14 @@ export const LOG_CODES = {
     changesLost: "api.changesLost"
   },
   local: {
-    unavailable: "local.unavailable"
+    unavailable: "local.unavailable",
+    persisted: "local.persisted",
+    cleared: "local.cleared"
   },
   sync: {
     copied: "sync.copied",
+    loaded: "sync.loaded",
+    unkept: "sync.unkept",
     pullFailed: "sync.pullFailed",
     startedAgain: "sync.startedAgain",
     unreadable: "sync.unreadable"

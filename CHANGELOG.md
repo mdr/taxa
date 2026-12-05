@@ -8,10 +8,11 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
-- **The web app opens with no network.** Once it's been opened, the app's own files are kept on the device, so it opens without a connection (it says it can't reach the server; your tasks offline come later). Nothing the API answers is kept.
+- **The web app opens with no network.** Once it's been opened, the app's own files are kept on the device, so it opens without a connection.
 - **Updates arrive by themselves, without losing what you're writing.** The app checks for a new version when it comes back into view and every hour. With nothing being written it updates at once, or as soon as it's out of sight; while you're writing it shows "A new version of Taxa is ready" and waits.
 - **A feed of what's changed.** `GET /api/changes?since=N` answers each task, event, comment, day plan and session you can see that changed since point N in the server's change log, once, as it is now, or as gone when you can no longer see it (it moved out of your sight, or was purged), and tells you when you join or leave a domain; it ends with the point to ask from next. `GET /api/changes/snapshot` gives everything you can see, a page at a time, to start from. `taxa changes --since N` reads it from the CLI, for agents keeping track over a long piece of work. The live stream's first event, `hello`, now says the server's build and where the log is.
 - **Changes made elsewhere show without fetching every list again.** The web app keeps its own copy of your tasks, comments and events, kept up from the feed of what's changed, and works out each list from it, so a change by someone else, or by an agent, updates only what it touches.
+- **Your tasks, comments and events can be read offline.** The web app keeps its copy on the device, so it opens straight to what was last kept, with or without a connection, and catches up from there. Offline, it says so, and that changes won't save until it can reach the server. Settings → Offline says what's kept and when it last caught up.
 - **What you're writing survives a reload.** A comment you haven't sent comes back after a reload or an update, and notes you were in the middle of are saved. They're kept on the device until they're sent or saved.
 
 ## 0.17.0 (2026-12-05)

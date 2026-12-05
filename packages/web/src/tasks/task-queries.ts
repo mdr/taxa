@@ -23,6 +23,7 @@ import { useServiceState } from "../services/service-hooks.ts"
 import { appStore } from "../store/app-store.ts"
 import { failed, loaded, LOADING, useRecords, type Loaded } from "../store/store-hooks.ts"
 import { storedList, taskNamed } from "./stored-tasks.ts"
+import { keptAnswer } from "../local/kept-answers.ts"
 
 /** The tasks a query finds, worked out from the page's copy; nothing while `enabled` is false. */
 export const useTasks = (query: ListTasksQuery, enabled = true): Loaded<Task[]> => {
@@ -89,7 +90,8 @@ export const useOccurrences = (task: Pick<Task, "id" | "version">): UseQueryResu
   })
 
 /** Who the page is signed in as. */
-export const useMe = (): UseQueryResult<Me> => useQuery({ queryKey: queryKeys.me, queryFn: () => taxaApi.me() })
+export const useMe = (): UseQueryResult<Me> =>
+  useQuery({ queryKey: queryKeys.me, queryFn: () => keptAnswer("me", () => taxaApi.me()) })
 
 export const useCreateTask = (): UseMutationResult<Task, Error, CreateTaskRequest> => {
   const queryClient = useQueryClient()

@@ -1,0 +1,43 @@
+import type { ReplicaStorage, Saved, StoredRecord } from "../store/replica-storage.ts"
+
+/** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
+export class MemoryReplicaStorage implements ReplicaStorage {
+  readonly #records = new Map<string, StoredRecord>()
+  feedId: string | undefined
+  cursor = 0
+  /** Set to make every read and write fail, as a full or broken database does. */
+  broken = false
+
+  constructor(kept?: Saved) {
+    if (kept) void this.replace(kept)
+  }
+
+  get records(): StoredRecord[] {
+    return [...this.#records.values()]
+  }
+
+  load(): Promise<Saved | undefined> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    return Promise.resolve(
+      this.feedId === undefined ? undefined : { records: this.records, feedId: this.feedId, cursor: this.cursor }
+    )
+  }
+
+  save({ put, dropped, feedId, cursor }: Parameters<ReplicaStorage["save"]>[0]): Promise<void> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    for (const record of put) this.#records.set(`${record.kind}/${record.id}`, record)
+    for (const { kind, id } of dropped) this.#records.delete(`${kind}/${id}`)
+    this.feedId = feedId
+    this.cursor = cursor
+    return Promise.resolve()
+  }
+
+  replace({ records, feedId, cursor }: Saved): Promise<void> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    this.#records.clear()
+    for (const record of records) this.#records.set(`${record.kind}/${record.id}`, record)
+    this.feedId = feedId
+    this.cursor = cursor
+    return Promise.resolve()
+  }
+}
