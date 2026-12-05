@@ -1,4 +1,4 @@
-import { TaxaApiError } from "@taxa/shared/api/taxa-client"
+import { SendOutcome, sendOutcomeOf } from "../store/outbox/send-outcome.ts"
 import { appConnection } from "../store/connection.ts"
 import { appLocalDb } from "./app-local-db.ts"
 
@@ -24,7 +24,8 @@ export const keptAnswer = async <T>(name: string, ask: () => Promise<T>): Promis
     keep(name, answer).catch(() => undefined)
     return answer
   } catch (error) {
-    if (error instanceof TaxaApiError) throw error
+    // Taxa's own answer stands; a proxy's error page, with Taxa behind it down, is as good as none.
+    if (sendOutcomeOf(error) !== SendOutcome.UNREACHABLE) throw error
     const last = await kept(name).catch(() => undefined)
     if (last === undefined) throw error
     appConnection.unreachable()

@@ -47,3 +47,17 @@ test("a change the server won't take is kept under Couldn't be sent, till it's d
   await tab.sync.discard()
   await tab.sync.expectParked([])
 })
+
+test("with a proxy answering for a server that's down, the app opens from what it kept", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Fix the tap", { domain: "H" })
+  const tab = await taxa.openTab("Matt")
+  const home = await (await tab.openInbox()).sidebar.openDomain("Home")
+  await home.expectTasks(["H-1 Fix the tap"])
+  await tab.expectCopyKept()
+
+  await tab.proxyDown()
+  await tab.reload()
+  await tab.sync.expectOffline()
+  await home.expectTasks(["H-1 Fix the tap"])
+})

@@ -60,8 +60,23 @@ const checkPerson = async (last: string): Promise<void> => {
   closeLocalDb()
   await leftBehind(last)
   remember(me.user.id)
+  // Not kept (storage full, say): forgotten instead, so the page starts afresh as whoever's signed in.
+  if (lastPerson() !== me.user.id) forgetLast()
+  // Neither: reloading would find the same and reload again. This page stays, its changes refused as the last person's.
+  if (lastPerson() === last) return
   location.reload()
 }
+
+const forgetLast = (): void => {
+  try {
+    localStorage.removeItem(LAST_PERSON)
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+/** Whose database this page uses, once it's opened. */
+export const localDbOwner = (): string | undefined => pagePerson
 
 /** People whose session lapsed here while someone else signed in, and when: their unsent changes are kept for them. */
 const LEFT = "taxa.leftBehind"
@@ -143,9 +158,5 @@ export const forgetLocalDb = async (): Promise<void> => {
   // A tab that can't be asked to close it (an older build's) delays the deleting, not signing out: it's done once that tab closes.
   if (last !== undefined)
     await new Promise<void>((resolve) => void deleteDB(`taxa-${last}`, { blocked: () => resolve() }).then(resolve))
-  try {
-    localStorage.removeItem(LAST_PERSON)
-  } catch {
-    // Nothing to forget.
-  }
+  forgetLast()
 }

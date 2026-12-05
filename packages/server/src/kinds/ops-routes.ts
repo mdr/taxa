@@ -15,6 +15,8 @@ import type { ServerLogger } from "../telemetry/log.ts"
 import { SESSION_SERVER_KIND } from "../sessions/session-server-kind.ts"
 import { TASK_SERVER_KIND } from "../tasks/task-server-kind.ts"
 import { applyOp, type Core } from "./apply-op.ts"
+import { ProblemType } from "@taxa/shared/api/problem"
+import { ProblemError } from "../http/problem-error.ts"
 
 const opsRoute = createRoute({
   method: "post",
@@ -56,7 +58,10 @@ const applyAnyOp = (core: Core, caller: Caller, body: OpBody, now: Instant): Pro
 export const opsRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock): void => {
   const core = { db, log }
   app.openapi(opsRoute, async (context) => {
-    const answer = await applyAnyOp(core, context.var.caller, context.req.valid("json"), clock.now())
+    const body = context.req.valid("json")
+    if (body.person !== undefined && body.person !== context.var.caller.user.id)
+      throw new ProblemError(ProblemType.UNAUTHENTICATED, "This change was made by someone else, signed in before.")
+    const answer = await applyAnyOp(core, context.var.caller, body, clock.now())
     return context.json(answer, 200)
   })
 }

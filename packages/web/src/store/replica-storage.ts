@@ -27,6 +27,8 @@ interface SavedPage {
 
 /** Where the copy is kept between visits (docs/offline.md, "The database"). */
 export interface ReplicaStorage {
+  /** Whose copy this is, if it's anyone's in particular: their changes are sent as theirs alone. */
+  readonly owner?: string
   load(): Promise<Saved | undefined>
   save(page: SavedPage): Promise<void>
   /** A whole new copy in place of the old: the first, or after the feed couldn't go on. The outbox stays. */

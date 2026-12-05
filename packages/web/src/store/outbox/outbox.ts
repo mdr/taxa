@@ -304,7 +304,8 @@ export class Outbox {
         request: op.request,
         seen: op.seen,
         madeAt: new Date(op.madeAt).toISOString(),
-        base: textBase(op)
+        base: textBase(op),
+        person: (await this.#storage()).owner
       })
       this.#host.reached()
       this.#host.stopped(undefined)

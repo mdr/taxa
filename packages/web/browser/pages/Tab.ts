@@ -9,6 +9,7 @@ import { TaskDetailPage } from "./TaskDetailPage.ts"
 import { EventPage } from "./EventPage.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { LiveChanges } from "./LiveChanges.ts"
+import { BuiltAppPage } from "./app/BuiltAppPage.ts"
 
 /** One person's browser tab: where each test starts. */
 export class Tab extends PageObject {
@@ -152,6 +153,25 @@ export class Tab extends PageObject {
         })
       }
     )
+  }
+
+  /** A proxy in front of the server answers for it, with its own error page: the server behind it's down. */
+  async proxyDown(): Promise<void> {
+    const app = new URL(this.#baseUrl).origin
+    await this.#page.route(
+      (url) => url.origin !== app && (url.hostname === "localhost" || url.hostname === "127.0.0.1"),
+      (route) => route.fulfill({ status: 502, contentType: "text/html", body: "<h1>502 Bad Gateway</h1>" })
+    )
+  }
+
+  /** Waits till the device has kept what it needs to open with no server. */
+  async expectCopyKept(): Promise<void> {
+    await new BuiltAppPage(this.#page).expectCopyKept()
+  }
+
+  /** Loads the page again. */
+  async reload(): Promise<void> {
+    await this.#page.reload()
   }
 
   /** The page asked nothing of the network beyond localhost. */

@@ -37,6 +37,30 @@ describe("the operations route, which the web app sends what it queued to", () =
     expect(comment.changed).toBe(true)
   })
 
+  it("refuses a change queued by someone else, signed in before, keeping it from being made as whoever's signed in", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    const jo = await server.user("Jo")
+    await matt.addDomain("Home", "H")
+    const joId = (await jo.client.me()).user.id
+    const mattId = (await matt.client.me()).user.id
+    const create = (person: string): Parameters<typeof matt.client.op>[0] => ({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "CREATE",
+      record: uuidv7(Date.now()),
+      request: { title: "Fix the tap", domain: "H" },
+      person
+    })
+
+    await expect(matt.client.op(create(joId))).rejects.toMatchObject({
+      problem: { type: ProblemType.UNAUTHENTICATED }
+    })
+    expect(await matt.client.tasks({ domain: "H" })).toEqual([])
+    expect((await matt.client.op(create(mattId))).changed).toBe(true)
+  })
+
   it("records when the person made it, not when it arrived, never later than now", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Home", "H")

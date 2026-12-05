@@ -22,7 +22,13 @@ export const OpBodySchema = z.object({
    * from, so changes since (by anyone, the sender's other devices too) are
    * kept where they don't overlap.
    */
-  base: z.record(z.string(), z.string()).optional()
+  base: z.record(z.string(), z.string()).optional(),
+  /**
+   * Whose change it is: the person whose device queued it. If someone else
+   * is signed in now, it's refused as not signed in, and stays queued for
+   * them, rather than being made as whoever's signed in.
+   */
+  person: z.string().optional()
 })
 
 export type OpBody = z.infer<typeof OpBodySchema>

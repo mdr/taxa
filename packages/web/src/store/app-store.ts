@@ -1,5 +1,5 @@
 import { taxaApi } from "../api/taxa-api.ts"
-import { appLocalDb, closeLocalDb } from "../local/app-local-db.ts"
+import { appLocalDb, closeLocalDb, localDbOwner } from "../local/app-local-db.ts"
 import { serverClock } from "../api/server-clock.ts"
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
@@ -61,7 +61,7 @@ const watched = (storage: ReplicaStorage): ReplicaStorage => ({
 const choose = async (): Promise<ReplicaStorage> => {
   try {
     await appLocalDb()
-    return watched(idbStorage(appLocalDb, closeLocalDb))
+    return { ...watched(idbStorage(appLocalDb, closeLocalDb)), owner: localDbOwner() }
   } catch (error) {
     // A newer build's upgraded it: this page is out of date, and reloads for the new build, once.
     if (error instanceof DOMException && error.name === "VersionError" && reloadOnce())

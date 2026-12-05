@@ -351,4 +351,13 @@ describe("changes made on the device", () => {
     expect(await waiting).toBe("refused: INVALID_REQUEST")
     await expect(store.answer(done.id)).rejects.toThrow("refused: INVALID_REQUEST")
   })
+
+  it("are sent as the person whose device copy queued them", async () => {
+    const api = new FakeStoreApi()
+    const storage = Object.assign(new MemoryReplicaStorage(), { owner: "matt-id" })
+    const store = await started(api, storage)
+    await store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000cc", { title: "Put the bins out" })
+    await store.pull()
+    expect(api.sent.map(({ person }) => person)).toEqual(["matt-id"])
+  })
 })
