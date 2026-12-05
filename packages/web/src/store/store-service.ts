@@ -21,6 +21,7 @@ import { AbstractService } from "../services/abstract-service.ts"
 import { LOG_CODES, type WebLogCode } from "../telemetry/codes.ts"
 import type { Connection } from "./connection.ts"
 import { NO_STORAGE, type ReplicaStorage } from "./replica-storage.ts"
+import { Settling } from "./settling.ts"
 import { applyFeed, NO_RECORDS, recordsFrom, RecordsChange, type KindValues, type Records } from "./store-records.ts"
 
 /** What the store asks of the API. */
@@ -89,6 +90,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   #pullAgain = false
   /** What the server last said: the copy before what's queued here. */
   #replica: Records | undefined
+  readonly #settling = new Settling()
   #people: Omit<LocalContext, "records"> | undefined
   readonly #outbox: Outbox
   readonly #build: string
@@ -202,6 +204,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   readonly changed = (): void => this.#show()
 
   readonly answered = async (op: QueuedOp, answer: OpAnswerBody): Promise<void> => {
+    this.#settling.answered(op.id, this.state.records)
     const queued = queuedKind(op.kind)
     const id = queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : op.record
     const change = this.#putAnswer(op.kind, id, answer.record)
@@ -225,12 +228,17 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     const queue = this.#outbox.queue
     const records =
       this.#replica && this.#people
-        ? shownWith(this.#replica, queue, this.#people, (op, refusal) =>
-            this.#logger.info(LOG_CODES.sync.unshown, "a queued change can't be shown here", {
-              kind: op.kind,
-              type: op.type,
-              problem: refusal.type
-            })
+        ? shownWith(
+            this.#settling.over(this.#replica),
+            queue,
+            this.#people,
+            (op, refusal) =>
+              this.#logger.info(LOG_CODES.sync.unshown, "a queued change can't be shown here", {
+                kind: op.kind,
+                type: op.type,
+                problem: refusal.type
+              }),
+            this.#settling.effected
           )
         : this.#replica
     this.setState({ records, queue })
@@ -299,6 +307,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       if (!(await this.#outbox.send())) return
       if (this.#feedId === undefined) await this.#copyEverything()
       else await this.#readFeed()
+      this.#settling.caughtUp()
       this.#connection?.reached()
       this.setState({ caughtUpAt: this.#clock.now() })
     } catch (error) {

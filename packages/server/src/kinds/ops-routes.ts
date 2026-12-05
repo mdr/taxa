@@ -36,7 +36,8 @@ const applyAnyOp = (core: Core, caller: Caller, body: OpBody, now: Instant): Pro
     request: body.request,
     ifMatch: undefined,
     seen: body.seen,
-    madeAt: body.madeAt === undefined ? undefined : Date.parse(body.madeAt)
+    madeAt: body.madeAt === undefined ? undefined : Date.parse(body.madeAt),
+    base: body.base
   }
   switch (body.kind) {
     case KindName.TASK:

@@ -173,6 +173,36 @@ describe("the operations route, which the web app sends what it queued to", () =
     expect(((await setNotes("Washer size 15mm")).record as Task).notes).toBe("Washer size 15mm")
   })
 
+  it("merges text from what the sender started with, keeping changes since from their other devices", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H", notes: "Washer size 15mm\n\nRing the plumber" })
+    // From Matt's phone, while the laptop was offline.
+    await matt.changeTask(tap.id, { notes: "Washer size 15mm\n\nRing the plumber on Monday" })
+    const setNotes = (notes: string, base: string): ReturnType<typeof matt.client.op> =>
+      matt.client.op({
+        id: uuidv7(Date.now()),
+        kind: KindName.TASK,
+        type: "UPDATE",
+        record: tap.id,
+        request: { set: { notes } },
+        seen: tap.version,
+        base: { notes: base }
+      })
+
+    // The laptop's two queued edits, the second made on the first.
+    const first = await setNotes("Washer size 22mm\n\nRing the plumber", "Washer size 15mm\n\nRing the plumber")
+    expect((first.record as Task).notes).toBe("Washer size 22mm\n\nRing the plumber on Monday")
+    const second = await setNotes(
+      "Washer size 22mm\n\nRing the plumber\n\nBudget £300",
+      "Washer size 22mm\n\nRing the plumber"
+    )
+    expect((second.record as Task).notes).toBe("Washer size 22mm\n\nRing the plumber on Monday\n\nBudget £300")
+    expect(second.replaced).toEqual([])
+  })
+
   it("refuses what its kind's rules refuse", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Home", "H")

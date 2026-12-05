@@ -16,7 +16,13 @@ export const OpBodySchema = z.object({
   /** The version the sender last saw: changes by others since, that this replaces, are reported. */
   seen: z.number().int().min(0).optional(),
   /** When the person made it. */
-  madeAt: z.iso.datetime().optional()
+  madeAt: z.iso.datetime().optional(),
+  /**
+   * Text fields it changes, as the sender had them when it was made: merged
+   * from, so changes since (by anyone, the sender's other devices too) are
+   * kept where they don't overlap.
+   */
+  base: z.record(z.string(), z.string()).optional()
 })
 
 export type OpBody = z.infer<typeof OpBodySchema>

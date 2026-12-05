@@ -90,7 +90,8 @@ export const shownWith = (
   replica: Records,
   queue: readonly QueuedOp[],
   context: Omit<LocalContext, "records">,
-  skipped: (op: QueuedOp, refusal: Refusal) => void = () => undefined
+  skipped: (op: QueuedOp, refusal: Refusal) => void = () => undefined,
+  effected: (opId: string, effects: readonly Effect[]) => void = () => undefined
 ): Records => {
   if (queue.every(({ parked }) => parked)) return replica
   const shown = new Shown(replica)
@@ -101,6 +102,7 @@ export const shownWith = (
       const { value, effects } = kind.apply(op, { ...context, records: shown.records })
       shown.put(op.kind, op.record, value)
       applyEffects(op, effects, context, shown)
+      effected(op.id, effects)
     } catch (error) {
       // What the server will say of it is shown when it says it.
       if (error instanceof Refusal) skipped(op, error)

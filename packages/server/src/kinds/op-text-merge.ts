@@ -15,49 +15,82 @@ export interface TextMerged<State> {
   clean: ReadonlySet<string>
 }
 
+/** What a text merge needs to know of the operation. */
+export interface MergeAsked {
+  entityId: EntityId
+  caller: Caller
+  /** The version its sender last saw. */
+  seen: Version | undefined
+  /** Each text field as its sender had it when they changed it, if they said. */
+  base: Readonly<Record<string, string>> | undefined
+}
+
 const isText = (value: unknown): value is string => typeof value === "string"
 
 /** Sets the whole of a text field, rather than adding to its end, which needs no merge. */
 const setsWhole = ({ from, to }: FieldChange): boolean =>
   isText(to) && !(isText(from) ? to.startsWith(from) : from === undefined)
 
-/**
- * Text fields an operation sets whole, merged three ways (docs/offline.md,
- * "Text"): the field as its asker last saw it, read from the first change
- * to it by someone else since version `seen`; as it is now; and as the
- * operation has it.
- * Their changes and ours to different blocks are both kept.
- */
-export const mergedText = async <State extends object>(
+/** Without the sender's base: the field before the first change to it by someone else since `seen`. */
+const basesFromActivity = async (
   tx: Db,
-  caller: Caller,
-  entityId: EntityId,
-  seen: Version,
-  fields: Record<string, FieldRule>,
-  outcome: Outcome<State>
-): Promise<TextMerged<State>> => {
-  const text = Object.entries(outcome.changes).filter(
-    ([field, change]) => fields[field]?.rule === MergeRule.TEXT && setsWhole(change)
-  )
-  if (text.length === 0) return { outcome, clean: new Set() }
+  { entityId, caller, seen }: MergeAsked,
+  fields: readonly string[]
+): Promise<Record<string, string>> => {
+  if (seen === undefined) return {}
   const later = await tx
     .select({ changes: activity.changes, userId: activity.userId, agentId: activity.agentId })
     .from(activity)
     .where(and(eq(activity.entityId, entityId), gt(activity.version, seen)))
     .orderBy(asc(activity.version))
-  const state: Record<string, unknown> = { ...(outcome.state as Record<string, unknown>) }
-  let changes = { ...outcome.changes }
-  const clean = new Set<string>()
-  for (const [field, ours] of text) {
+  const bases: Record<string, string> = {}
+  for (const field of fields) {
     // Only someone else's: the asker's own were made on what they'd seen.
     const first = later.find(
       (entry) =>
         entry.changes[field] !== undefined &&
         (entry.userId !== caller.user.id || (entry.agentId ?? undefined) !== caller.agent?.id)
     )?.changes[field]
-    if (!first) continue
-    const base = isText(first.from) ? first.from : ""
+    if (first) bases[field] = isText(first.from) ? first.from : ""
+  }
+  return bases
+}
+
+/**
+ * Text fields an operation changes, merged three ways (docs/offline.md,
+ * "Text"): the field as its sender had it when they changed it; as it is
+ * now; and as the operation has it. Changes on each side to different
+ * blocks are both kept. The sender says what it had (`base`), as the web app
+ * does; for those that don't, it's read from the first change by someone
+ * else since the version they last saw, and only whole sets are merged.
+ */
+export const mergedText = async <State extends object>(
+  tx: Db,
+  asked: MergeAsked,
+  fields: Record<string, FieldRule>,
+  outcome: Outcome<State>
+): Promise<TextMerged<State>> => {
+  const text = Object.entries(outcome.changes).filter(
+    ([field, change]) =>
+      fields[field]?.rule === MergeRule.TEXT &&
+      isText(change.to) &&
+      (asked.base?.[field] !== undefined || setsWhole(change))
+  )
+  if (text.length === 0) return { outcome, clean: new Set() }
+  const read = asked.base
+    ? {}
+    : await basesFromActivity(
+        tx,
+        asked,
+        text.map(([field]) => field)
+      )
+  const state: Record<string, unknown> = { ...(outcome.state as Record<string, unknown>) }
+  let changes = { ...outcome.changes }
+  const clean = new Set<string>()
+  for (const [field, ours] of text) {
+    const base = asked.base?.[field] ?? read[field]
     const now = isText(ours.from) ? ours.from : ""
+    if (base === undefined || base === now) continue
     const merged = mergeText(base, now, ours.to as string)
     if (!merged.overlapped) clean.add(field)
     state[field] = merged.text

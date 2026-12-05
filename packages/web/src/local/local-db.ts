@@ -21,9 +21,14 @@ export interface LocalDb extends DBSchema {
   outbox: { key: string; value: QueuedOp }
 }
 
-/** One database per person, so whoever signs in next never sees another's. */
-export const openLocalDb = (userId: string): Promise<IDBPDatabase<LocalDb>> =>
+/**
+ * One database per person, so whoever signs in next never sees another's.
+ * `blocking` is told when another tab needs it closed: to delete it, signing
+ * out, or to upgrade it, for a newer build.
+ */
+export const openLocalDb = (userId: string, blocking: () => void = () => undefined): Promise<IDBPDatabase<LocalDb>> =>
   openDB<LocalDb>(`taxa-${userId}`, LOCAL_SCHEMA, {
+    blocking,
     upgrade: (db, from) => {
       if (from < 1) db.createObjectStore("drafts", { keyPath: "key" })
       if (from < 2) {

@@ -1,5 +1,6 @@
 import type { OpAnswerBody, OpBody } from "@taxa/shared/api/ops"
 import { ProblemType } from "@taxa/shared/api/problem"
+import { CoreOp, isOp } from "@taxa/shared/kinds/kind"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import { problemMessage } from "../../api/problem-message.ts"
@@ -54,6 +55,15 @@ const namedIn = (value: unknown): string[] => {
 interface Waiting {
   resolve: (answer: OpAnswerBody) => void
   reject: (error: unknown) => void
+}
+
+/** The text a change started from, field by field: what the server merges from. None for an undo, which merges nothing. */
+const textBase = ({ changes, type }: QueuedOp): Record<string, string> | undefined => {
+  if (isOp(type, CoreOp.UNDO)) return undefined
+  const text = Object.entries(changes).flatMap(([field, { from, to }]) =>
+    typeof to === "string" ? [[field, typeof from === "string" ? from : ""] as const] : []
+  )
+  return text.length > 0 ? Object.fromEntries(text) : undefined
 }
 
 /** A record gone, for a change with nothing in it worth keeping (a tick, an undo): moot, not parked. */
@@ -226,7 +236,8 @@ export class Outbox {
         record: kind?.sentRecord(op.record) ?? op.record,
         request: op.request,
         seen: op.seen,
-        madeAt: new Date(op.madeAt).toISOString()
+        madeAt: new Date(op.madeAt).toISOString(),
+        base: textBase(op)
       })
       this.#host.reached()
       if (this.#away) this.#sentAfterAway++

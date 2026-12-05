@@ -32,14 +32,28 @@ const personId = async (): Promise<string> => {
 let opened: Promise<IDBPDatabase<LocalDb>> | undefined
 
 /** The signed-in person's database on this device, opened once; it fails where it can't be opened (some private windows). */
-export const appLocalDb = (): Promise<IDBPDatabase<LocalDb>> => (opened ??= personId().then(openLocalDb))
+export const appLocalDb = (): Promise<IDBPDatabase<LocalDb>> =>
+  (opened ??= personId().then((id) => openLocalDb(id, makeWay)))
+
+/**
+ * Another tab's signing out, deleting the copy, or a newer build's upgrading
+ * it: this one closes it, so neither waits, and starts again, signed out or
+ * on the newer build. What's being written is kept as drafts already.
+ */
+const makeWay = (): void => {
+  void opened?.then((database) => database.close())
+  opened = undefined
+  location.reload()
+}
 
 /** Deletes the signed-in person's database on this device, as signing out does, and who was last here. */
 export const forgetLocalDb = async (): Promise<void> => {
   const last = lastPerson()
   ;(await opened?.catch(() => undefined))?.close()
   opened = undefined
-  if (last !== undefined) await deleteDB(`taxa-${last}`)
+  // A tab that can't be asked to close it (an older build's) delays the deleting, not signing out: it's done once that tab closes.
+  if (last !== undefined)
+    await new Promise<void>((resolve) => void deleteDB(`taxa-${last}`, { blocked: () => resolve() }).then(resolve))
   try {
     localStorage.removeItem(LAST_PERSON)
   } catch {

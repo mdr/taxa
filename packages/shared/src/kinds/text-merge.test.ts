@@ -44,4 +44,24 @@ describe("mergeText", () => {
     expect(mergeText("", "Theirs", "Ours")).toEqual({ text: "Ours", overlapped: true })
     expect(mergeText("", "", "Ours")).toEqual({ text: "Ours", overlapped: false })
   })
+
+  it("keeps both when both added at the same place, theirs first", () => {
+    expect(mergeText("A", notes("A", "B"), notes("A", "C"))).toEqual({ text: notes("A", "B", "C"), overlapped: false })
+    expect(mergeText("A", notes("A", "B"), notes("A", "B"))).toEqual({ text: notes("A", "B"), overlapped: false })
+  })
+
+  it("keeps their edit to a block ours added something just before", () => {
+    expect(mergeText(notes("A", "B"), notes("A", "B2"), notes("A", "X", "B"))).toEqual({
+      text: notes("A", "X", "B2"),
+      overlapped: false
+    })
+  })
+
+  it("leaves extra blank lines where neither changed them, as in a code block", () => {
+    const fence = "```\nx\n\n\ny\n```"
+    expect(mergeText(notes("Intro", fence), notes("Intro changed", fence), notes("Intro", fence, "End"))).toEqual({
+      text: notes("Intro changed", fence, "End"),
+      overlapped: false
+    })
+  })
 })

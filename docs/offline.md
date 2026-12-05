@@ -1145,14 +1145,20 @@ agents through `set.notes` and `appendNotes`. The web app saves them whole,
 on leaving them (`notes-draft-service.ts`). Comments are the same, with one
 author.
 
-**Three-way merge.** The operation already carries the text its writer
-started from (`changes.notes.from`). The server merges: base, what's there
-now, and what's arriving.
+**Three-way merge.** The web app sends, with each queued operation, the
+text its writer started from (`base`, from `changes.<field>.from`). The
+server merges: base, what's there now, and what's arriving. Since the base
+is the writer's own, changes since by anyone are kept, the writer's other
+devices included, and a second edit queued on a first merges from the
+first. A client that sends no base has it read from the first change by
+someone else since the version it saw, and only text set whole is merged.
 
-- By block (paragraph, list item, heading), not by character, and the
-  result is normalised as any saved Markdown is. Merging inside Markdown's
-  markers breaks formatting [59].
-- No overlap: both sets of changes are saved. Silent.
+- By block, split at each blank line (paragraphs, list items set apart,
+  headings), not by character; blocks neither side changed are left
+  exactly as they were. Merging inside Markdown's markers breaks
+  formatting [59].
+- No overlap: both sets of changes are saved. Silent. Both adding at the
+  same place counts as no overlap: both are kept, theirs first.
 - Overlap: the later arrival's version of those blocks is kept, the rest
   merged. The earlier text is in the activity log, and the timeline line
   offers it back. Conflict markers are never written into notes.

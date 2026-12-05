@@ -149,6 +149,10 @@ export interface Applied<Shown, Id> {
   answer: OpAnswer<Shown>
 }
 
+/** Whether an operation says enough to merge its text: what its sender started from, or saw. Not the core's, which merge nothing. */
+const mergesText = (op: OpRequest): boolean =>
+  (op.seen !== undefined || op.base !== undefined) && coreOpOf(op.type) === undefined
+
 /**
  * Applies one operation in a transaction already begun: for the operation a
  * request asks for, and for those it sets off on other records. `unseen`
@@ -167,10 +171,10 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const plan = await planned(run, serverKind, op, target)
   const { activity, code, request, reverts, undoesVersion } = plan
   const entity = serverKind.entityOf?.(id)
-  // Text set whole by someone who hadn't seen the latest is merged with it.
+  // Text changed by someone who hadn't seen the latest is merged with it.
   const { outcome, clean } =
-    held && entity !== undefined && op.seen !== undefined && coreOpOf(op.type) === undefined
-      ? await mergedText(tx, caller, entity, op.seen, kind.fields, plan.outcome)
+    held && entity !== undefined && mergesText(op)
+      ? await mergedText(tx, { entityId: entity, caller, seen: op.seen, base: op.base }, kind.fields, plan.outcome)
       : { outcome: plan.outcome, clean: new Set<string>() }
   const { state, changes } = outcome
   // A change that matches the record as it is has no effect: no new version, and nothing to log.

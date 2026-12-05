@@ -4,8 +4,12 @@ export interface MergedText {
   overlapped: boolean
 }
 
-/** Markdown's blocks: paragraphs, list items, headings, split where a line starts one or a blank line ends one. */
-const blocksOf = (text: string): string[] => text.split(/\n{2,}/).filter((block) => block.trim() !== "")
+/**
+ * Markdown's blocks, split at each blank line: paragraphs, list items set
+ * apart, headings. Joined again with one, they give back the text exactly,
+ * extra blank lines (in a code block, say) included.
+ */
+const blocksOf = (text: string): string[] => text.split("\n\n")
 
 /** Index pairs of the longest run of blocks two lists share, in order. */
 const commonPairs = (a: readonly string[], b: readonly string[]): [number, number][] => {
@@ -25,6 +29,11 @@ const commonPairs = (a: readonly string[], b: readonly string[]): [number, numbe
     else j++
   }
   return pairs
+}
+
+interface Span {
+  start: number
+  end: number
 }
 
 /** A stretch of the base one side replaced: blocks `start` to `end` (not included), now `blocks`. */
@@ -47,16 +56,22 @@ const hunksOf = (base: readonly string[], side: readonly string[], ours: boolean
   return hunks
 }
 
-const overlap = (a: Hunk, b: { start: number; end: number }): boolean =>
-  a.start === b.start || (a.start < b.end && b.start < a.end)
+const inserts = ({ start, end }: Span): boolean => start === end
+
+/**
+ * Whether a hunk touches the same stretch of the base as the span so far:
+ * two insertions at one point do; an insertion and a replaced stretch only
+ * if it falls inside it, not at either edge.
+ */
+const overlap = (a: Hunk, span: Span): boolean => {
+  if (inserts(a) && inserts(span)) return a.start === span.start
+  if (inserts(a)) return span.start < a.start && a.start < span.end
+  if (inserts(span)) return a.start < span.start && span.start < a.end
+  return a.start < span.end && span.start < a.end
+}
 
 const same = (a: Hunk, b: Hunk): boolean =>
   a.start === b.start && a.end === b.end && a.blocks.join("\n\n") === b.blocks.join("\n\n")
-
-interface Span {
-  start: number
-  end: number
-}
 
 /** The hunks from `index` that overlap one another, as one stretch of the base. */
 const groupFrom = (hunks: readonly Hunk[], index: number): { group: Hunk[]; span: Span } => {
@@ -82,6 +97,11 @@ const oursOver = (base: readonly string[], group: readonly Hunk[], span: Span): 
 
 /** A stretch merged: one side's change, or both sides' if they agree; else ours, and it overlapped. */
 const resolved = (base: readonly string[], group: readonly Hunk[], span: Span): MergedText & { blocks: string[] } => {
+  // Both added something at the same place: both kept, theirs first, once if the same.
+  if (group.every(inserts)) {
+    const blocks = [...new Set(group.map(({ blocks: added }) => added.join("\n\n")))]
+    return { blocks, text: "", overlapped: false }
+  }
   if (new Set(group.map(({ ours }) => ours)).size === 1)
     return { blocks: group.flatMap(({ blocks }) => blocks), text: "", overlapped: false }
   if (group.length === 2 && same(group[0]!, group[1]!))
