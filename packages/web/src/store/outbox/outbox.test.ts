@@ -1,0 +1,196 @@
+import type { OpAnswerBody, OpBody } from "@taxa/shared/api/ops"
+import { ProblemType } from "@taxa/shared/api/problem"
+import { TaxaApiError } from "@taxa/shared/api/taxa-client"
+import { domainPrefix, type Domain } from "@taxa/shared/domains/domain"
+import { timeZone } from "@taxa/shared/dates/plain-date"
+import { domainId, taskId, userId } from "@taxa/shared/ids"
+import { KindName } from "@taxa/shared/kinds/kind"
+import { makeTask } from "@taxa/shared/test-support/make-task"
+import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import { describe, expect, it } from "vite-plus/test"
+import { FakeStoreApi, put } from "../../test-support/fake-store-api.ts"
+import { MemoryReplicaStorage } from "../../test-support/memory-replica-storage.ts"
+import { testTelemetry } from "../../test-support/test-telemetry.ts"
+import type { Person } from "../kinds/client-kind.ts"
+import { StoreService } from "../store-service.ts"
+
+const MATT: Person = {
+  actor: { user: { id: userId("0190a000-0000-7000-8000-000000000001"), name: "Matt" } },
+  timeZone: timeZone("Europe/London")
+}
+const HOME: Domain = {
+  id: domainId("0190a1b2-0000-7000-8000-000000000000"),
+  name: "Home",
+  prefix: domainPrefix("H"),
+  createdAt: "2026-01-01T00:00:00.000Z",
+  version: 1
+}
+const tap = makeTask({ number: 1, title: "Fix the tap" })
+
+/** Retries wait to be run by hand. */
+const heldTimers = { set: (): unknown => undefined, clear: (): void => undefined }
+
+const started = async (api: FakeStoreApi, storage = new MemoryReplicaStorage()): Promise<StoreService> => {
+  const store = new StoreService(
+    api,
+    testTelemetry().logger,
+    () => Promise.resolve(storage),
+    undefined,
+    "test",
+    heldTimers
+  )
+  store.know(MATT, [HOME])
+  await store.pull()
+  return store
+}
+
+const shown = (store: StoreService, id = tap.id): Task | undefined => store.state.records?.[KindName.TASK].get(id)
+
+/** A server that takes every change to a task, answering with what it asked, a version on. */
+const takesTitles =
+  (from: Task) =>
+  (body: OpBody): Promise<OpAnswerBody> => {
+    const { set } = body.request as { set: { title: string } }
+    return Promise.resolve({
+      record: { ...from, title: set.title, version: from.version + 1 },
+      changed: true,
+      changes: {},
+      replaced: []
+    })
+  }
+
+const refusing = (status: number, type: ProblemType) => (): Promise<OpAnswerBody> =>
+  Promise.reject(new TaxaApiError(status, { type, message: `refused: ${type}` }))
+
+describe("changes made on the device", () => {
+  it("show at once, are sent, and leave the queue when the server's answer is in the copy", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.respond = takesTitles(tap)
+    const store = await started(api)
+
+    const made = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    expect(made.value.title).toBe("Fix the kitchen tap")
+    expect(shown(store)?.title).toBe("Fix the kitchen tap")
+
+    await store.pull()
+    expect(api.sent.map(({ type, seen }) => `${type} seen ${seen}`)).toEqual(["UPDATE seen 1"])
+    expect(store.state.queue).toEqual([])
+    expect(shown(store)?.version).toBe(2)
+  })
+
+  it("made offline, are kept on the device, survive a reload, and go in order once it's back", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const storage = new MemoryReplicaStorage()
+    const first = await started(api, storage)
+    api.offline = true
+
+    await first.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await first.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    await first.pull()
+    expect(storage.outbox.size).toBe(2)
+
+    const again = await started(api, storage)
+    expect(shown(again)?.title).toBe("Fix the kitchen tap")
+    expect(shown(again)?.status).toBe(TaskStatus.DONE)
+
+    api.offline = false
+    await again.pull()
+    expect(api.sent.map(({ type }) => type)).toEqual(["UPDATE", "STATUS"])
+    expect(storage.outbox.size).toBe(0)
+    expect(again.state.notice).toBe("2 changes sent")
+  })
+
+  it("make a task the server hasn't heard of, named by the id chosen here, in the only domain", async () => {
+    const api = new FakeStoreApi()
+    api.offline = true
+    const store = await started(api)
+    const id = taskId("0190a1b2-0000-7000-8000-0000000000aa")
+
+    await store.change(KindName.TASK, "CREATE", id, { title: "Bleed the radiators", checklist: ["Key"] })
+    const made = shown(store, id)
+    expect(made?.ref).toBe("H-…")
+    expect(made?.title).toBe("Bleed the radiators")
+    const { request } = store.state.queue[0]!
+    expect(request).toMatchObject({ id, domain: HOME.id, checklistIds: [made?.checklist[0]?.id] })
+  })
+
+  it("refused as the server would, reject at once with its problem, and aren't queued", async () => {
+    const api = new FakeStoreApi()
+    const store = await started(api)
+
+    await expect(store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })).rejects.toMatchObject({
+      problem: { type: ProblemType.NOT_FOUND }
+    })
+    expect(store.state.queue).toEqual([])
+  })
+
+  it("refused by the server are parked with its reason, shown no more, and so is what relied on them", async () => {
+    const api = new FakeStoreApi()
+    api.offline = true
+    const store = await started(api)
+    const id = taskId("0190a1b2-0000-7000-8000-0000000000aa")
+    await store.change(KindName.TASK, "CREATE", id, { title: "Bleed the radiators" })
+    await store.change(KindName.TASK, "STATUS", id, { status: TaskStatus.DONE })
+
+    api.offline = false
+    api.respond = refusing(400, ProblemType.INVALID_REQUEST)
+    await store.pull()
+    expect(store.state.queue.map(({ parked }) => parked?.message)).toEqual([
+      "refused: INVALID_REQUEST",
+      "refused: INVALID_REQUEST"
+    ])
+    expect(shown(store, id)).toBeUndefined()
+
+    store.discard(store.state.queue[0]!.id)
+    expect(store.state.queue).toEqual([])
+  })
+
+  it("the world's moved on from are dropped, saying why", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const store = await started(api)
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+
+    api.offline = false
+    api.respond = refusing(409, ProblemType.VERSION_CONFLICT)
+    await store.pull()
+    expect(store.state.queue).toEqual([])
+    expect(store.state.notice).toBe("refused: VERSION_CONFLICT")
+    expect(shown(store)?.title).toBe("Fix the tap")
+  })
+
+  it("stop being sent once signed out, keeping everything till they sign in", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const store = await started(api)
+    api.respond = refusing(401, ProblemType.UNAUTHENTICATED)
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.pull()
+    expect(store.state.stopped).toBe("SIGNED_OUT")
+    expect(store.state.queue).toHaveLength(1)
+
+    api.respond = takesTitles(tap)
+    store.resume()
+    await store.pull()
+    expect(store.state.queue).toEqual([])
+  })
+
+  it("can be taken back before they're sent, if nothing after them changes the same record", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const store = await started(api)
+    const rename = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    const done = await store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    // Not while it's being sent.
+    await store.pull()
+
+    expect(store.cancel(rename.id)).toBe(false)
+    expect(store.cancel(done.id)).toBe(true)
+    expect(store.cancel(rename.id)).toBe(true)
+    expect(shown(store)).toEqual(tap)
+  })
+})

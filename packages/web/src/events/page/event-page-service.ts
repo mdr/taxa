@@ -1,17 +1,15 @@
-import { ProblemType } from "@taxa/shared/api/problem"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
-import { EventSchema, type Event, type UpdateEventRequest } from "@taxa/shared/events/event"
-import type { EventId } from "@taxa/shared/ids"
+import type { Event, UpdateEventRequest } from "@taxa/shared/events/event"
+import { EventOp } from "@taxa/shared/events/kind/event-operations"
+import { CoreOp, KindName } from "@taxa/shared/kinds/kind"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import type { Version } from "@taxa/shared/units"
+import type { Made, StoreChanges } from "../../store/store-service.ts"
 import type { EventCache } from "./event-cache.ts"
 import { problemMessage } from "../../api/problem-message.ts"
 import { AbstractService } from "../../services/abstract-service.ts"
 import type { Analytics } from "../../telemetry/analytics.ts"
 import { ANALYTICS_CODES, LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
-
-export const EVENT_CONFLICT_NOTICE =
-  "This event was changed elsewhere just now (by an agent, someone else or another tab), so your change wasn't saved. This is the event as it is now: make your change again if you still want it."
 
 export enum EventChangeType {
   UPDATE = "UPDATE",
@@ -41,15 +39,6 @@ interface EventUndo {
 
 export type EventChange = EventUpdate | EventDeletion | EventRestoration | EventUndo
 
-/** The API's event changes, as TaxaClient makes them. */
-export interface EventChangesApi {
-  updateEvent: (id: EventId, request: UpdateEventRequest, ifMatch?: Version) => Promise<Event>
-  deleteEvent: (id: EventId, ifMatch?: Version) => Promise<Event>
-  restoreEvent: (id: EventId) => Promise<Event>
-  undoEvent: (id: EventId, version: Version) => Promise<Event>
-  event: (id: EventId) => Promise<Event>
-}
-
 export interface EventPageState {
   /** Why the last change didn't happen, until the next. */
   problem: string | undefined
@@ -61,20 +50,21 @@ interface EventPageActions {
 }
 
 /**
- * The changes an event's page makes to it. They go one at a time, each based
- * on the latest version the page has seen, so none silently overwrites one
- * it hasn't; a refused change leaves a problem to show.
+ * The changes an event's page makes to it, through the store: shown at once,
+ * queued on the device, and sent when the server can be reached. They're
+ * made one at a time, each on what the one before left; one refused, here
+ * or by the server, leaves a problem to show.
  */
 export class EventPageService extends AbstractService<EventPageState> implements EventPageActions {
-  readonly #api: EventChangesApi
+  readonly #store: StoreChanges
   readonly #cache: EventCache
   readonly #analytics: Analytics
   readonly #logger: Logger<WebLogCode>
   #last: Promise<unknown> = Promise.resolve()
 
-  constructor(api: EventChangesApi, cache: EventCache, analytics: Analytics, logger: Logger<WebLogCode>) {
+  constructor(store: StoreChanges, cache: EventCache, analytics: Analytics, logger: Logger<WebLogCode>) {
     super({ problem: undefined })
-    this.#api = api
+    this.#store = store
     this.#cache = cache
     this.#analytics = analytics
     this.#logger = logger
@@ -91,7 +81,8 @@ export class EventPageService extends AbstractService<EventPageState> implements
     this.setState({ problem: undefined })
     const base = this.#cache.latest(event.id) ?? event
     try {
-      const latest = await this.#send(base, change)
+      const made = await this.#send(base, change)
+      const latest = made.value
       this.#analytics.track(
         change.type === EventChangeType.UNDO ? ANALYTICS_CODES.event.undone : ANALYTICS_CODES.event.changed,
         `changed the event ${latest.id}`,
@@ -103,49 +94,41 @@ export class EventPageService extends AbstractService<EventPageState> implements
           })
         }
       )
-      await this.#cache.show(latest)
+      this.#store.answer(made.id).then(
+        () => this.#cache.refreshed(latest.id),
+        (error: unknown) => {
+          if (error instanceof TaxaApiError) this.#refused(event, change, error)
+        }
+      )
       return latest
     } catch (error) {
-      this.#logger.warn(LOG_CODES.event.changeRefused, "a change to an event was refused", {
-        eventId: event.id,
-        change: change.type,
-        problem: error instanceof TaxaApiError ? error.problem.type : error instanceof Error ? error.name : typeof error
-      })
-      // A change based on an old version comes back with the event as it is; an undo refused says why itself.
-      const current =
-        error instanceof TaxaApiError && error.problem.type === ProblemType.VERSION_CONFLICT
-          ? EventSchema.safeParse(error.problem.current)
-          : undefined
-      if (current?.success) {
-        this.setState({ problem: EVENT_CONFLICT_NOTICE })
-        await this.#cache.show(current.data)
-        return undefined
-      }
-      this.setState({ problem: problemMessage(error) })
-      // It may have been made all the same, or the page be behind: look again, for the next change to build on.
-      await this.#refresh(event.id)
+      this.#refused(event, change, error)
       return undefined
     }
   }
 
-  async #refresh(id: EventId): Promise<void> {
-    try {
-      await this.#cache.show(await this.#api.event(id))
-    } catch {
-      // Still unreachable: the page shows what it last knew.
-    }
+  #refused(event: Event, change: EventChange, error: unknown): void {
+    this.#logger.warn(LOG_CODES.event.changeRefused, "a change to an event was refused", {
+      eventId: event.id,
+      change: change.type,
+      problem: error instanceof TaxaApiError ? error.problem.type : error instanceof Error ? error.name : typeof error
+    })
+    this.setState({ problem: problemMessage(error) })
   }
 
-  #send(event: Event, change: EventChange): Promise<Event> {
+  #send(event: Event, change: EventChange): Promise<Made<KindName.EVENT>> {
+    const make = (type: string, request: unknown = {}): Promise<Made<KindName.EVENT>> =>
+      this.#store.change(KindName.EVENT, type, event.id, request)
     switch (change.type) {
       case EventChangeType.UPDATE:
-        return this.#api.updateEvent(event.id, change.request, event.version)
+        return make(EventOp.UPDATE, change.request)
       case EventChangeType.DELETE:
-        return this.#api.deleteEvent(event.id, event.version)
+        return make(CoreOp.DELETE)
       case EventChangeType.RESTORE:
-        return this.#api.restoreEvent(event.id)
+        return make(CoreOp.RESTORE)
       case EventChangeType.UNDO:
-        return this.#api.undoEvent(event.id, change.version)
+        // A change from the timeline: only the server knows what it was, so it needs a connection.
+        return make(CoreOp.UNDO, { version: change.version })
     }
   }
 }

@@ -7,10 +7,12 @@ import { changeTo } from "../activity/activity-store.ts"
 import type { EntityId } from "../activity/entity-id.ts"
 import { changedSinceText, isRedo, laterChangeBy } from "../activity/later-change.ts"
 import { ProblemError } from "../http/problem-error.ts"
+import { versionMadeBy } from "./op-idempotency.ts"
 import { checked, ruled, sentenceOf } from "./op-request.ts"
 import type { OpRun, ServerKind } from "./server-kind.ts"
 
-const UndoRequestSchema = z.object({ version: z.number().int().min(1) })
+/** The version to take back, or the operation that made it: what a device queued it after, before it knew the version. */
+const UndoRequestSchema = z.union([z.object({ version: z.number().int().min(1) }), z.object({ op: z.string().min(1) })])
 
 export interface Undone<State> {
   outcome: Outcome<State>
@@ -35,7 +37,10 @@ export const undone = async <State extends object, Shown, Id extends string>(
   context: OpContext
 ): Promise<Undone<State>> => {
   const { kind } = serverKind
-  const { version } = checked(UndoRequestSchema, request)
+  const asked = checked(UndoRequestSchema, request)
+  const version = "version" in asked ? asked.version : await versionMadeBy(tx, caller, asked.op)
+  if (version === undefined)
+    throw new ProblemError(ProblemType.NOT_FOUND, `${sentenceOf(held.name)} has no change by that operation to undo.`)
   const change = await changeTo(tx, id, version)
   if (!change)
     throw new ProblemError(

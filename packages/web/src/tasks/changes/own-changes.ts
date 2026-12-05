@@ -15,7 +15,9 @@ export class OwnChanges {
    * holds its tasks at whatever version others made them.
    */
   readonly note = (result: unknown): void => {
-    for (const record of Array.isArray(result) ? result : [result]) this.#noteRecord(record)
+    // An operation's answer holds the record it changed.
+    const records = isRecord(result) && "changes" in result && "record" in result ? [result["record"]] : result
+    for (const record of Array.isArray(records) ? records : [records]) this.#noteRecord(record)
   }
 
   /** Whether this page made this version of it. */

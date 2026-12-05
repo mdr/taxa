@@ -17,6 +17,9 @@ import { taxaApi } from "../api/taxa-api.ts"
 import { useUndo } from "../undo/undo-service.ts"
 import { useMemo } from "react"
 import { KindName } from "@taxa/shared/kinds/kind"
+import { realClock } from "@taxa/shared/clock"
+import { uuidv7 } from "@taxa/shared/ids"
+import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import { useToday } from "../dates/use-today.ts"
 import { useDomains } from "../domains/domain-queries.ts"
 import { useServiceState } from "../services/service-hooks.ts"
@@ -93,15 +96,19 @@ export const useOccurrences = (task: Pick<Task, "id" | "version">): UseQueryResu
 export const useMe = (): UseQueryResult<Me> =>
   useQuery({ queryKey: queryKeys.me, queryFn: () => keptAnswer("me", () => taxaApi.me()) })
 
+/** Adds a task: shown at once, with an id chosen here, and sent when the server can be reached. */
 export const useCreateTask = (): UseMutationResult<Task, Error, CreateTaskRequest> => {
   const queryClient = useQueryClient()
   const { add } = useUndo()
   return useMutation({
-    // A fresh key per capture, so a retried request can't add it twice.
-    mutationFn: (request) => add(() => taxaApi.createTask(request, crypto.randomUUID())),
-    onSuccess: (task) => {
-      appStore.put(KindName.TASK, task.id, task)
-      return queryClient.invalidateQueries({ queryKey: queryKeys.tags })
-    }
+    mutationFn: (request) =>
+      add(async () => {
+        const made = await appStore.change(KindName.TASK, TaskOp.CREATE, request.id ?? uuidv7(realClock.now()), request)
+        void appStore.answer(made.id).then(
+          () => queryClient.invalidateQueries({ queryKey: queryKeys.tags }),
+          () => undefined
+        )
+        return made
+      })
   })
 }

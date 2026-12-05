@@ -12,7 +12,6 @@ import { storeEventCache } from "./event-cache.ts"
 import { EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
 import { useEvent } from "../event-queries.ts"
 import { problemMessage } from "../../api/problem-message.ts"
-import { taxaApi } from "../../api/taxa-api.ts"
 import { useDomains } from "../../domains/domain-queries.ts"
 import { NotesEditor } from "../../notes/NotesEditor.tsx"
 import { useServiceState } from "../../services/service-hooks.ts"
@@ -34,7 +33,7 @@ export const EventPage = ({ id }: { id: EventId }) => {
   const domains = useDomains()
   const queryClient = useQueryClient()
   const [service] = useState(
-    () => new EventPageService(taxaApi, storeEventCache(appStore, queryClient), appAnalytics, appLogger)
+    () => new EventPageService(appStore, storeEventCache(appStore, queryClient), appAnalytics, appLogger)
   )
   const problem = useServiceState(service, (state) => state.problem)
   const [, navigate] = useLocation()

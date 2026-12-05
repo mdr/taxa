@@ -7,6 +7,9 @@ import { queryKeys } from "../api/query-keys.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import { useMemo } from "react"
 import { KindName } from "@taxa/shared/kinds/kind"
+import { realClock } from "@taxa/shared/clock"
+import { EventOp } from "@taxa/shared/events/kind/event-operations"
+import { uuidv7 } from "@taxa/shared/ids"
 import { eventsTouching } from "@taxa/shared/events/event-listing"
 import { appStore } from "../store/app-store.ts"
 import { failed, loaded, LOADING, useRecords, type Loaded } from "../store/store-hooks.ts"
@@ -17,11 +20,11 @@ export const useEvents = (from: IsoDate, to: IsoDate): Loaded<Event[]> => {
   return useMemo(() => (events ? loaded(eventsTouching(events.values(), { from, to })) : LOADING), [events, from, to])
 }
 
+/** Adds an event: shown at once, with an id chosen here, and sent when the server can be reached. */
 export const useAddEvent = (): UseMutationResult<Event, Error, CreateEventRequest> =>
   useMutation({
-    // A fresh key per event, so a retried request can't add it twice.
-    mutationFn: (request) => taxaApi.addEvent(request, crypto.randomUUID()),
-    onSuccess: (event) => appStore.put(KindName.EVENT, event.id, event)
+    mutationFn: async (request) =>
+      (await appStore.change(KindName.EVENT, EventOp.CREATE, request.id ?? uuidv7(realClock.now()), request)).value
   })
 
 /** An event, deleted or not, by ref or id: from the page's copy, or asked of the server if it's not there yet. */

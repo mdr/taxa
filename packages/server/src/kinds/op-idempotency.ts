@@ -71,3 +71,17 @@ export const keep = async (
     .set({ body })
     .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
 }
+
+/** The version an earlier operation of the caller's brought its record to, by the operation's id; undefined if it changed nothing or isn't known. */
+export const versionMadeBy = async (tx: Db, caller: Caller, id: string): Promise<number | undefined> => {
+  const key = keyOf(id)
+  if (key === undefined) return undefined
+  const [seen] = await tx
+    .select({ body: idempotencyKeys.body })
+    .from(idempotencyKeys)
+    .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
+  const answer = (seen?.body as Partial<Kept> | undefined)?.answer
+  if (!answer?.changed) return undefined
+  const { version } = answer.record as { version?: unknown }
+  return typeof version === "number" ? version : undefined
+}

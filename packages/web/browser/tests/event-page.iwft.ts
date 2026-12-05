@@ -114,7 +114,7 @@ test("with one domain, an event's page has none to choose; and there's no page f
   await (await tab.openEvent("0190a1b2-0000-7000-8000-5e5510000002")).expectNotFound()
 })
 
-test("a change to an event based on an old version is refused, and the latest shown", async ({ taxa }) => {
+test("a change to an event crossing an agent's keeps both", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   const added = await taxa.matt.client.addEvent({ title: "Talk", when: THURSDAY_EVENING })
   const talk = await (await taxa.openTab("Matt")).openEvent(added.id)
@@ -125,12 +125,8 @@ test("a change to an event based on an old version is refused, and the latest sh
   const claude = await taxa.matt.agent("Claude Code")
   await claude.client.updateEvent(added.id, { set: { title: "Botany talk" } })
   await talk.toggleFirmness("Might happen")
-  await talk.expectConflictNotice()
-  await talk.expectTitle("Botany talk")
-  await talk.expectFirmness("Firm")
-
-  await talk.toggleFirmness("Might happen")
   await talk.expectFirmness("Might happen")
+  await talk.expectTitle("Botany talk")
   await talk.expectNoProblem()
 })
 

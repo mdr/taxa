@@ -28,6 +28,7 @@ import { clientMinimum } from "./http/client-minimum.ts"
 import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import { announceChanges, changeRoutes } from "./changes/change-routes.ts"
 import { feedRoutes } from "./changes/feed-routes.ts"
+import { opsRoutes } from "./kinds/ops-routes.ts"
 import { inProcessChangeFeed, type ChangeFeed } from "./changes/change-feed.ts"
 
 export const OPENAPI_PATH = "/api/openapi.json"
@@ -101,6 +102,7 @@ export const createApp = async ({
   if (signIn) signInRoutes(app, db, logger, clock, signIn)
   changeRoutes(app, changes, db, build)
   feedRoutes(app, db)
+  opsRoutes(app, db, logger, clock)
   agentRoutes(app, db, logger, clock)
   domainRoutes(app, db, logger, clock)
   taskRoutes(app, db, logger, clock)

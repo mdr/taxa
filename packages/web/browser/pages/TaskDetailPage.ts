@@ -27,7 +27,6 @@ import { taskMenuTestIds } from "../../src/tasks/detail/TaskMenuTestIds.ts"
 import { doneButtonTestIds } from "../../src/tasks/detail/DoneButtonTestIds.ts"
 import { taskPropertiesTestIds } from "../../src/tasks/detail/TaskPropertiesTestIds.ts"
 import { titleFieldTestIds } from "../../src/tasks/detail/TitleFieldTestIds.ts"
-import { CONFLICT_NOTICE } from "../../src/tasks/changes/task-changes-service.ts"
 import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { UndoNotice } from "./UndoNotice.ts"
 import { expectDraftsKept } from "./LocalDrafts.ts"
@@ -453,10 +452,6 @@ export class TaskDetailPage extends PageObject {
   async expectTimelineShown(entries: string[], showAll: string): Promise<void> {
     await expect(this.#page.getByTestId(activityListTestIds.showAll)).toHaveText(showAll)
     await expect(this.#page.getByTestId(activityListTestIds.text)).toHaveText(entries)
-  }
-
-  async expectConflictNotice(): Promise<void> {
-    await expect(this.#page.getByTestId(taskDetailPageTestIds.problem)).toHaveText(CONFLICT_NOTICE)
   }
 
   async copyRef(): Promise<void> {

@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb"
 import { realClock } from "@taxa/shared/clock"
+import type { QueuedOp } from "../store/outbox/queued-op.ts"
 import type { DraftStore } from "./drafts.ts"
 
 /**
@@ -7,7 +8,7 @@ import type { DraftStore } from "./drafts.ts"
  * indexes, with a step in `upgrade` from the version before; never lowered
  * (docs/offline.md, "Migrations").
  */
-const LOCAL_SCHEMA = 2
+const LOCAL_SCHEMA = 3
 
 export interface LocalDb extends DBSchema {
   /** Unsaved editor text, across a reload: the person's, kept until it's saved or thrown away. */
@@ -16,6 +17,8 @@ export interface LocalDb extends DBSchema {
   records: { key: [string, string]; value: { kind: string; id: string; value: unknown } }
   /** Facts about the copy: the feed it follows, and where it's read to. */
   meta: { key: string; value: { name: string; value: unknown } }
+  /** Changes made here that the server hasn't answered yet, in order: they exist nowhere else. */
+  outbox: { key: number; value: QueuedOp }
 }
 
 /** One database per person, so whoever signs in next never sees another's. */
@@ -27,6 +30,7 @@ export const openLocalDb = (userId: string): Promise<IDBPDatabase<LocalDb>> =>
         db.createObjectStore("records", { keyPath: ["kind", "id"] })
         db.createObjectStore("meta", { keyPath: "name" })
       }
+      if (from < 3) db.createObjectStore("outbox", { keyPath: "seq" })
     }
   })
 

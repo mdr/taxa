@@ -26,15 +26,13 @@ describe("storeTaskCache", () => {
     expect(cache.latest(makeTask({ number: 2 }).id)).toBeUndefined()
   })
 
-  it("shows a newer version in the copy, and has its timeline fetched again", async () => {
+  it("has a task's timeline fetched again once a change is in", async () => {
     const queryClient = new QueryClient()
     const store = await storeWith(task)
     queryClient.setQueryData(queryKeys.activity(task.ref), [])
-    const newer: Task = { ...task, title: "Fix the kitchen tap", version: 4 }
 
-    await storeTaskCache(store, queryClient).show(newer)
+    await storeTaskCache(store, queryClient).refreshed()
 
-    expect(store.state.records?.[KindName.TASK].get(task.id)).toEqual(newer)
     expect(queryClient.getQueryState(queryKeys.activity(task.ref))?.isInvalidated).toBe(true)
   })
 })

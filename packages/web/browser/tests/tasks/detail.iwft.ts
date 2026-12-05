@@ -51,7 +51,7 @@ test("an agent's work shows under its own name", async ({ taxa }) => {
   await detail.expectActivity(["Matt created this", "Claude Code for Matt (boiler research) started it"])
 })
 
-test("a change based on an old version is refused, and the latest shown", async ({ taxa }) => {
+test("a change crossing an agent's keeps both, and shows both once it's in", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   await taxa.matt.addTask("Fix the tap", { domain: "H" })
   const detail = await (await taxa.openTab("Matt")).openTask("H-1")
@@ -60,11 +60,11 @@ test("a change based on an old version is refused, and the latest shown", async 
   // The page doesn't hear of the agent's change, as when it and Matt's cross.
   taxa.server.stopAnnouncingChanges()
   const claude = await taxa.matt.agent("Claude Code")
-  await claude.changeTask("H-1", { priority: Priority.URGENT })
+  await claude.changeTask("H-1", { title: "Fix the kitchen tap" })
   await detail.setPriority(Priority.LOW)
-  await detail.expectConflictNotice()
-  await detail.expectPriority(Priority.URGENT)
-  await taxa.expectTask("H-1", { priority: Priority.URGENT })
+  await detail.expectPriority(Priority.LOW)
+  await taxa.expectTask("H-1", { priority: Priority.LOW, title: "Fix the kitchen tap" })
+  await detail.expectTitle("Fix the kitchen tap")
 })
 
 test("deleting a task from its menu, then restoring it", async ({ taxa }) => {

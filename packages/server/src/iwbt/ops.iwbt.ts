@@ -1,0 +1,144 @@
+import { describe, expect } from "vite-plus/test"
+import { uuidv7 } from "@taxa/shared/ids"
+import { KindName } from "@taxa/shared/kinds/kind"
+import { ProblemType } from "@taxa/shared/api/problem"
+import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import type { TestCaller } from "../test-support/test-user.ts"
+import { useInProcessServer } from "../test-support/use-in-process-server.ts"
+
+describe("the operations route, which the web app sends what it queued to", () => {
+  const it = useInProcessServer()
+
+  it("applies an operation of any kind, once however often it's sent", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const id = uuidv7(Date.now())
+    const create = {
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "CREATE",
+      record: id,
+      request: { title: "Fix the tap", domain: "H" }
+    }
+
+    const made = await matt.client.op(create)
+    expect((made.record as Task).title).toBe("Fix the tap")
+    const again = await matt.client.op(create)
+    expect((again.record as Task).id).toBe(id)
+    expect((await matt.client.tasks({ domain: "H" })).map(({ title }) => title)).toEqual(["Fix the tap"])
+
+    const comment = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.COMMENT,
+      type: "CREATE",
+      record: uuidv7(Date.now()),
+      request: { task: id, body: "Washer's in the drawer" }
+    })
+    expect(comment.changed).toBe(true)
+  })
+
+  it("records when the person made it, not when it arrived, never later than now", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const madeAt = "2026-01-02T09:30:00.000Z"
+
+    const done = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "STATUS",
+      record: tap.id,
+      request: { status: TaskStatus.DONE },
+      madeAt
+    })
+    expect((done.record as Task).completedAt).toBe(madeAt)
+
+    const shed = await matt.addTask("Clear the shed", { domain: "H" })
+    const future = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "STATUS",
+      record: shed.id,
+      request: { status: TaskStatus.DONE },
+      madeAt: "2099-01-01T00:00:00.000Z"
+    })
+    expect((future.record as Task).completedAt).toBe(new Date(server.clock.now()).toISOString())
+  })
+
+  it("takes a time made long ago as 60 days ago, and an agent's not at all", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const now = server.clock.now()
+    const done = async (who: TestCaller, title: string): Promise<string | undefined> => {
+      const task = await matt.addTask(title, { domain: "H" })
+      const answer = await who.client.op({
+        id: uuidv7(Date.now()),
+        kind: KindName.TASK,
+        type: "STATUS",
+        record: task.id,
+        request: { status: TaskStatus.DONE },
+        madeAt: "2020-01-01T00:00:00.000Z"
+      })
+      return (answer.record as Task).completedAt
+    }
+    expect(await done(matt, "Fix the tap")).toBe(new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString())
+    expect(await done(await matt.agent("Claude"), "Clear the shed")).toBe(new Date(now).toISOString())
+  })
+
+  it("undoes an operation named by its id, for one queued before its version was known", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const rename = uuidv7(Date.now())
+    await matt.client.op({
+      id: rename,
+      kind: KindName.TASK,
+      type: "UPDATE",
+      record: tap.id,
+      request: { set: { title: "Fix the kitchen tap" } }
+    })
+
+    const undone = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "UNDO",
+      record: tap.id,
+      request: { op: rename }
+    })
+    expect((undone.record as Task).title).toBe("Fix the tap")
+  })
+
+  it("says what it replaced that someone else set since the sender last looked", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const agent = await matt.agent("Claude")
+    await agent.changeTask(tap.id, { title: "Fix the kitchen tap" })
+
+    const answer = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "UPDATE",
+      record: tap.id,
+      request: { set: { title: "Fix the bathroom tap" } },
+      seen: tap.version
+    })
+    expect((answer.record as Task).title).toBe("Fix the bathroom tap")
+    expect(answer.replaced.map(({ field }) => field)).toEqual(["title"])
+  })
+
+  it("refuses what its kind's rules refuse", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    await expect(
+      matt.client.op({
+        id: uuidv7(Date.now()),
+        kind: KindName.TASK,
+        type: "FLY",
+        record: tap.id,
+        request: {}
+      })
+    ).rejects.toMatchObject({ problem: { type: ProblemType.INVALID_REQUEST } })
+  })
+})

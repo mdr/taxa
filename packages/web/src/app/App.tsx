@@ -38,7 +38,6 @@ import { problemMessage } from "../api/problem-message.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
-import { storeCommentCache } from "../tasks/comments/comment-cache.ts"
 import { storeTaskCache } from "../tasks/changes/task-cache.ts"
 import { TaskChangesContext, TaskChangesService, useTaskChanges } from "../tasks/changes/task-changes-service.ts"
 import { realScheduler } from "../services/scheduler.ts"
@@ -70,6 +69,7 @@ import {
   useShortcuts
 } from "../shortcuts/shortcut-service.ts"
 import { appStore } from "../store/app-store.ts"
+import { useStorePeople } from "../store/use-store-people.ts"
 import { OfflineNotice } from "./OfflineNotice.tsx"
 
 const NotFound = () => (
@@ -146,6 +146,7 @@ const Layout = () => {
   const menuOpen = useMenuOpen()
   const followingOn = useFollowingOn()
   const history = useUndo()
+  useStorePeople()
   const undoNotice = useUndoNotice()
   useShortcuts(ShortcutScope.APP, appShortcuts(location, navigate, shortcuts, history))
   const [listsOpen, setListsOpen] = useState(false)
@@ -196,19 +197,9 @@ const Layout = () => {
 
 export const App = () => {
   const [order] = useState(() => new ChangeOrder())
-  const [undo] = useState(
-    () =>
-      new UndoService(
-        taxaApi,
-        storeTaskCache(appStore, queryClient),
-        storeCommentCache(appStore),
-        appAnalytics,
-        realScheduler,
-        order
-      )
-  )
+  const [undo] = useState(() => new UndoService(appStore, appAnalytics, realScheduler, order))
   const [taskChanges] = useState(
-    () => new TaskChangesService(taxaApi, storeTaskCache(appStore, queryClient), appAnalytics, appLogger, undo, order)
+    () => new TaskChangesService(appStore, storeTaskCache(appStore, queryClient), appAnalytics, appLogger, undo, order)
   )
   const [shortcuts] = useState(() => new ShortcutService(realScheduler, localShortcutSettings, appAnalytics))
   // Here, not on the planner's page, so a plan being made survives a look at one of its tasks.

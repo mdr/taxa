@@ -1,6 +1,5 @@
 import { Priority, TaskStatus } from "@taxa/shared/tasks/task"
 import { test } from "../fixtures/taxa-fixture.ts"
-import { CONFLICT_NOTICE } from "../../src/tasks/changes/task-changes-service.ts"
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -75,7 +74,7 @@ test("the offer to undo goes after a few seconds, and the task stays done", asyn
   await taxa.expectTask("H-1", { status: TaskStatus.DONE })
 })
 
-test("a tick the server refuses is taken back, and says why", async ({ taxa }) => {
+test("a tick that crosses an agent's change keeps both", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   await taxa.matt.addTask("Fix the tap", { domain: "H" })
   const list = await (await taxa.openTab("Matt")).openInbox()
@@ -87,9 +86,7 @@ test("a tick the server refuses is taken back, and says why", async ({ taxa }) =
   const claude = await taxa.matt.agent("Claude Code")
   await claude.changeTask("H-1", { priority: Priority.HIGH })
   await list.complete("Fix the tap")
-  await list.expectRowProblem("Fix the tap", CONFLICT_NOTICE)
-  await list.expectTasks(["H-1 Fix the tap"])
-  await taxa.expectTask("H-1", { status: TaskStatus.OPEN })
+  await taxa.expectTask("H-1", { status: TaskStatus.DONE, priority: Priority.HIGH })
 })
 
 test("a capture the server refuses says why, and keeps what was typed", async ({ taxa }) => {

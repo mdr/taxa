@@ -43,6 +43,7 @@ const askToPersist = async (): Promise<void> => {
 
 /** The person's database, saying when a copy kept before has gone (the browser cleared it): it's fetched again either way. */
 const watched = (storage: ReplicaStorage): ReplicaStorage => ({
+  ...storage,
   load: async () => {
     const kept = await storage.load()
     if (!kept && remembered()) appLogger.warn(LOG_CODES.local.cleared, "the copy kept on this device was cleared")

@@ -21,6 +21,8 @@ export interface OpRun {
   changed: ChangeRow[]
   /** The operation's id, when it's asked with one. */
   opId?: string | undefined
+  /** When the person made it, if that was earlier than now (queued offline): when they did what it records. */
+  madeAt?: Instant | undefined
 }
 
 /** A record under another, whose audience follows it: a task's comment. */

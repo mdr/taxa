@@ -37,12 +37,27 @@ interface Planned<State> {
   undoesVersion?: Version
 }
 
-const contextOf = ({ caller, now }: OpRun): OpContext => ({
-  actor: { userId: caller.user.id, agentId: caller.agent?.id, agentContext: caller.agentContext },
-  now,
-  today: dateIn(caller.user.timeZone, now),
-  newId: () => uuidv7(now)
-})
+/** How far back a queued operation may say it was made: further, and it's taken as made this long ago. */
+const MADE_AT_LIMIT = 60 * 24 * 60 * 60 * 1000
+
+/** When an operation was made, as the core takes it: a person's, clamped, since a device's clock can be wrong; never an agent's. */
+const madeAtFor = (caller: Caller, madeAt: Instant | undefined, now: Instant): Instant | undefined =>
+  madeAt === undefined || caller.agent ? undefined : Math.max(Math.min(madeAt, now), now - MADE_AT_LIMIT)
+
+/**
+ * What an operation is applied with. Its own times (a task done, a record
+ * made) and "today" for its rules are when the person made it, which for one
+ * queued offline is earlier than now; the logs and versions are the server's.
+ */
+const contextOf = ({ caller, now, madeAt }: OpRun): OpContext => {
+  const at = madeAt ?? now
+  return {
+    actor: { userId: caller.user.id, agentId: caller.agent?.id, agentContext: caller.agentContext },
+    now: at,
+    today: dateIn(caller.user.timeZone, at),
+    newId: () => uuidv7(at)
+  }
+}
 
 /** One of the core's own operations on a record: delete, restore, uncreate or undo. */
 const corePlanned = async <State extends object, Shown, Id extends string>(
@@ -216,6 +231,7 @@ export const applyOp = async <State extends object, Shown, Id extends string>(
   const asked = key === undefined ? undefined : { key, kind: serverKind.kind.name, type: op.type }
   return inTransaction(core, caller, now, async (run) => {
     run.opId = op.id
+    run.madeAt = madeAtFor(caller, op.madeAt, now)
     const kept = asked && (await claimed(run.tx, caller, asked, now))
     if (kept) return kept as OpAnswer<Shown>
     const applied = await applyWithin(run, serverKind, op)

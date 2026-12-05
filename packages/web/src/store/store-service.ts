@@ -1,10 +1,22 @@
+import type { ActivityType, FieldChange } from "@taxa/shared/activity/activity"
 import { FeedRecordType, type FeedPage, type SnapshotPage } from "@taxa/shared/api/changes"
+import type { OpAnswerBody } from "@taxa/shared/api/ops"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
-import type { KindName } from "@taxa/shared/kinds/kind"
+import type { Domain } from "@taxa/shared/domains/domain"
+import { uuidv7 } from "@taxa/shared/ids"
+import { CoreOp, isOp, type KindName } from "@taxa/shared/kinds/kind"
+import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import { realClock } from "@taxa/shared/clock"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import type { Instant } from "@taxa/shared/units"
+import type { LocalContext, Person } from "./kinds/client-kind.ts"
+import { queuedKind, shownWith, type QueuedKind } from "./kinds/client-kinds.ts"
+import { Outbox, type OutboxApi, type OutboxHost } from "./outbox/outbox.ts"
+import { newOp } from "./outbox/new-op.ts"
+import { ownChanges } from "../tasks/changes/own-changes.ts"
+import type { QueuedOp } from "./outbox/queued-op.ts"
+import type { SendOutcome } from "./outbox/send-outcome.ts"
 import { AbstractService } from "../services/abstract-service.ts"
 import { LOG_CODES, type WebLogCode } from "../telemetry/codes.ts"
 import type { Connection } from "./connection.ts"
@@ -12,20 +24,49 @@ import { NO_STORAGE, type ReplicaStorage } from "./replica-storage.ts"
 import { applyFeed, NO_RECORDS, recordsFrom, RecordsChange, type KindValues, type Records } from "./store-records.ts"
 
 /** What the store asks of the API. */
-export interface StoreApi {
+export interface StoreApi extends OutboxApi {
   changes(since: number, feedId?: string): Promise<FeedPage>
   snapshot(page?: { kind?: KindName; after?: string; domain?: string }): Promise<SnapshotPage>
 }
 
 export interface StoreState {
-  /** Every record its person can see, by kind; none until the first copy is in. */
+  /** Every record its person can see, by kind, as shown: with the changes queued here applied. None until the first copy is in. */
   records: Records | undefined
   /** When it last caught up with the server, this visit. */
   caughtUpAt: Instant | undefined
+  /** The changes made here not yet answered, parked ones included, in order. */
+  queue: readonly QueuedOp[]
+  /** Why sending's stopped, till they sign in or update. */
+  stopped: SendOutcome.SIGNED_OUT | SendOutcome.TOO_OLD | undefined
+  /** A passing word: "3 changes sent", or why one was dropped. */
+  notice: string | undefined
+}
+
+/** A change made: the operation's id, the record as it's now shown, and what it changed. */
+export interface Made<K extends KindName> {
+  id: string
+  value: KindValues[K]
+  changes: Record<string, FieldChange>
+  /** What the activity log calls it. */
+  activity: ActivityType | undefined
+}
+
+/** How pages make changes: through the store. */
+export type StoreChanges = Pick<StoreService, "change" | "answer">
+
+/** What else a change can say. */
+export interface ChangeOptions {
+  /** For an undo of a change still queued: that change, so taking it back can be shown. */
+  undoes?: LoggedChange
 }
 
 const isCursorTooOld = (error: unknown): boolean =>
   error instanceof TaxaApiError && error.problem.type === ProblemType.CURSOR_TOO_OLD
+
+/** Refused here for what's changed or gone since: the server may know more, and can say who. */
+const isConflict = (error: unknown): boolean =>
+  error instanceof TaxaApiError &&
+  (error.problem.type === ProblemType.VERSION_CONFLICT || error.problem.type === ProblemType.NOT_FOUND)
 
 /**
  * The page's copy of everything its person can see (docs/offline.md,
@@ -35,7 +76,7 @@ const isCursorTooOld = (error: unknown): boolean =>
  * feed. It's kept on the device as it goes, so the next visit starts
  * from there, with or without a server.
  */
-export class StoreService extends AbstractService<StoreState> {
+export class StoreService extends AbstractService<StoreState> implements OutboxHost {
   readonly #api: StoreApi
   readonly #logger: Logger<WebLogCode>
   readonly #storage: () => Promise<ReplicaStorage>
@@ -44,18 +85,146 @@ export class StoreService extends AbstractService<StoreState> {
   #feedId: string | undefined
   #pulling: Promise<void> | undefined
   #pullAgain = false
+  /** What the server last said: the copy before what's queued here. */
+  #replica: Records | undefined
+  #people: Omit<LocalContext, "records"> | undefined
+  readonly #outbox: Outbox
+  readonly #build: string
 
   constructor(
     api: StoreApi,
     logger: Logger<WebLogCode>,
     storage: () => Promise<ReplicaStorage> = async () => NO_STORAGE,
-    connection?: Pick<Connection, "reached" | "unreachable">
+    connection?: Pick<Connection, "reached" | "unreachable">,
+    build = "dev",
+    timers?: ConstructorParameters<typeof Outbox>[4]
   ) {
-    super({ records: undefined, caughtUpAt: undefined })
+    super({ records: undefined, caughtUpAt: undefined, queue: [], stopped: undefined, notice: undefined })
     this.#api = api
     this.#logger = logger
     this.#storage = storage
     this.#connection = connection
+    this.#build = build
+    this.#outbox = new Outbox(api, storage, logger, this, timers)
+  }
+
+  /** Who's making changes here, and their domains: what applying a change on the device needs. */
+  readonly know = (me: Person, domains: readonly Domain[]): void => {
+    this.#people = { me, domains }
+    this.#show()
+  }
+
+  /**
+   * Makes a change: applied to what's shown at once, by the kind's own rules,
+   * queued on the device, and sent when the server can be reached. Refused
+   * here as the server would refuse it, it rejects with the server's problem.
+   */
+  readonly change = async <K extends KindName>(
+    kind: K,
+    type: string,
+    record: string,
+    request: unknown,
+    { undoes }: ChangeOptions = {}
+  ): Promise<Made<K>> => {
+    const queued = queuedKind(kind)
+    const people = this.#people
+    // An undo of a change only the server knows (made elsewhere, or before this page) can't be shown till it's done.
+    const unknowable = isOp(type, CoreOp.UNDO) && undoes === undefined
+    if (!queued || !people || !queued.offline(type) || unknowable)
+      return this.#sendNow(kind, type, record, request, queued)
+    let made: ReturnType<typeof newOp>
+    try {
+      made = newOp(
+        queued,
+        { kind, type, record, request, undoes },
+        { ...people, records: this.state.records ?? NO_RECORDS },
+        { now: realClock.now(), seen: this.#replica?.[kind].get(record)?.version, build: this.#build }
+      )
+    } catch (error) {
+      if (!isOp(type, CoreOp.UNDO) || !isConflict(error)) throw error
+      // Only the server knows who changed it since, to say so: asked if it can be reached.
+      return await this.#sendNow(kind, type, record, request, queued).catch((sent: unknown) => {
+        throw sent instanceof TaxaApiError ? sent : error
+      })
+    }
+    // Shown at the version the server will give it, so it's not taken for a change made elsewhere.
+    ownChanges.note(made.value)
+    await this.#outbox.add(made.op)
+    void this.pull()
+    return { id: made.op.id, value: made.value as KindValues[K], changes: made.changes, activity: made.activity }
+  }
+
+  /** A change that needs a connection: sent now, its answer put in the copy. */
+  async #sendNow<K extends KindName>(
+    kind: K,
+    type: string,
+    record: string,
+    request: unknown,
+    queued: QueuedKind | undefined
+  ): Promise<Made<K>> {
+    const id = uuidv7(realClock.now())
+    const answer = await this.#api.op({ id, kind, type, record: queued?.sentRecord(record) ?? record, request })
+    const recordId =
+      queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : record
+    this.#putAnswer(kind, recordId, answer.record)
+    return { id, value: answer.record as KindValues[K], changes: answer.changes, activity: queued?.activity(type) }
+  }
+
+  /** The server's answer once it's taken a queued change; rejects if it's refused. */
+  readonly answer = (id: string): Promise<OpAnswerBody> => this.#outbox.answer(id)
+  /** Takes back a queued change the server hasn't heard of, if it can: see `Outbox.cancel`. */
+  readonly cancel = (id: string): boolean => this.#outbox.cancel(id)
+  readonly retry = (id: string): void => this.#outbox.retry(id)
+  readonly discard = (id: string): void => this.#outbox.discard(id)
+  readonly dismissNotice = (): void => this.setState({ notice: undefined })
+
+  /** They've signed in again, or updated: sending can go on. */
+  readonly resume = (): void => {
+    this.#outbox.resume()
+    void this.pull()
+  }
+
+  // What the outbox tells the store.
+
+  readonly changed = (): void => this.#show()
+
+  readonly answered = async (op: QueuedOp, answer: OpAnswerBody): Promise<void> => {
+    const queued = queuedKind(op.kind)
+    const id = queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : op.record
+    const change = this.#putAnswer(op.kind, id, answer.record)
+    try {
+      await (await this.#storage()).answered(op.seq, change?.saved.put[0])
+    } catch (error) {
+      this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep an answer on this device", { error: String(error) })
+    }
+  }
+
+  readonly wake = (): void => void this.pull()
+  readonly reached = (): void => this.#connection?.reached()
+  readonly unreachable = (): void => this.#connection?.unreachable()
+  readonly notice = (text: string): void => this.setState({ notice: text })
+  readonly stopped = (reason: StoreState["stopped"]): void => this.setState({ stopped: reason })
+
+  /** What's shown, worked out again: the server's copy, with what's queued here applied over it. */
+  #show(): void {
+    const queue = this.#outbox.queue
+    const records =
+      this.#replica && this.#people
+        ? shownWith(this.#replica, queue, this.#people, (op, refusal) =>
+            this.#logger.info(LOG_CODES.sync.unshown, "a queued change can't be shown here", {
+              kind: op.kind,
+              type: op.type,
+              problem: refusal.type
+            })
+          )
+        : this.#replica
+    this.setState({ records, queue })
+  }
+
+  /** Sets what the server last said and shows it. */
+  #setReplica(records: Records): void {
+    this.#replica = records
+    this.#show()
   }
 
   /**
@@ -94,18 +263,25 @@ export class StoreService extends AbstractService<StoreState> {
 
   /** Shows a record the API has just answered with, unless the copy has a newer version already. */
   readonly put = <K extends KindName>(kind: K, id: string, value: KindValues[K]): void => {
-    const { records } = this.state
-    if (!records) return
-    const change = new RecordsChange(records)
-    change.put(kind, id, value)
-    if (!change.changed) return
-    this.setState({ records: change.records })
-    void this.#keep(change)
+    const change = this.#putAnswer(kind, id, value)
+    if (change) void this.#keep(change)
+  }
+
+  /** An answer in the copy, read as its kind's, unless the copy has a newer version; what changed, if anything. */
+  #putAnswer(kind: KindName, id: string, value: unknown): RecordsChange | undefined {
+    if (!this.#replica) return undefined
+    const change = new RecordsChange(this.#replica)
+    applyFeed(change, [{ type: FeedRecordType.PUT, kind, id, value }], this.#unreadable)
+    if (!change.changed) return undefined
+    this.#setReplica(change.records)
+    return change
   }
 
   async #bringUpToDate(): Promise<void> {
-    if (!this.state.records) await this.#loadKept()
+    if (!this.#replica) await this.#loadKept()
     try {
+      // Changes made here first: they exist nowhere else. Till they're all in, the feed would only show them undone.
+      if (!(await this.#outbox.send())) return
       if (this.#feedId === undefined) await this.#copyEverything()
       else await this.#readFeed()
       this.#connection?.reached()
@@ -130,10 +306,11 @@ export class StoreService extends AbstractService<StoreState> {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't read the copy kept on this device", { error: String(error) })
       return undefined
     })
+    await this.#outbox.load()
     if (!kept) return
     this.#cursor = kept.cursor
     this.#feedId = kept.feedId
-    this.setState({ records: recordsFrom(kept.records) })
+    this.#setReplica(recordsFrom(kept.records))
     this.#logger.info(LOG_CODES.sync.loaded, "showing the copy kept on this device", { records: kept.records.length })
   }
 
@@ -150,9 +327,9 @@ export class StoreService extends AbstractService<StoreState> {
   async #readFeed(): Promise<void> {
     for (;;) {
       const page = await this.#api.changes(this.#cursor, this.#feedId)
-      const change = new RecordsChange(this.state.records ?? NO_RECORDS)
+      const change = new RecordsChange(this.#replica ?? NO_RECORDS)
       const joined = applyFeed(change, page.records, this.#unreadable)
-      if (change.changed) this.setState({ records: change.records })
+      if (change.changed) this.#setReplica(change.records)
       const moved = page.cursor !== this.#cursor
       this.#cursor = page.cursor
       if (change.changed || moved) await this.#keep(change)
@@ -184,7 +361,7 @@ export class StoreService extends AbstractService<StoreState> {
     )
     this.#cursor = first.cursor
     this.#feedId = first.feedId
-    this.setState({ records: change.records })
+    this.#setReplica(change.records)
     this.#logger.info(LOG_CODES.sync.copied, "copied everything", {
       records: pages.reduce((count, { records }) => count + records.length, 0)
     })
@@ -200,11 +377,11 @@ export class StoreService extends AbstractService<StoreState> {
   /** A domain just joined: its records from before the cursor aren't in the feed. */
   async #copyDomain(domain: string): Promise<void> {
     const { pages } = await this.#snapshot(domain)
-    const change = new RecordsChange(this.state.records ?? NO_RECORDS)
+    const change = new RecordsChange(this.#replica ?? NO_RECORDS)
     for (const record of pages.flatMap(({ records }) => records))
       if (record.type === FeedRecordType.PUT) applyFeed(change, [record], this.#unreadable)
     if (!change.changed) return
-    this.setState({ records: change.records })
+    this.#setReplica(change.records)
     await this.#keep(change)
   }
 

@@ -18,12 +18,11 @@ import { useRef, useState } from "react"
 import { useRemoteChanges } from "../../live/use-remote-changes.ts"
 import { useListMotion } from "../../live/list-motion.ts"
 import type { Tracked } from "../../live/remote-changes.ts"
-import { taxaApi } from "../../api/taxa-api.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
 import { localNotesModeStore } from "../../notes/notes-mode.ts"
 import { CommentCard } from "../comments/CommentCard.tsx"
 import { CommentComposer } from "../comments/CommentComposer.tsx"
-import { CommentsContext, CommentsService } from "../comments/comments-service.ts"
+import { CommentsContext, CommentsService, storeComments } from "../comments/comments-service.ts"
 import { MarkdownView } from "../../notes/MarkdownView.tsx"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { hiddenCount, timeline, TimelineEntryType, type TimelineEntry } from "./timeline.ts"
@@ -121,8 +120,7 @@ export const ActivityList = ({
   const me = useMe()
   const history = useUndo()
   const [commenting] = useState(
-    () =>
-      new CommentsService(taxaApi, history, task, () => appStore.pull(), appAnalytics, localNotesModeStore, appDrafts)
+    () => new CommentsService(storeComments(appStore), history, task, appAnalytics, localNotesModeStore, appDrafts)
   )
   const [all, setAll] = useState(false)
   const hidden = hiddenCount(activity.data ?? [])

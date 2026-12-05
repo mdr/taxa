@@ -99,6 +99,8 @@ export interface OpRequest {
   ifMatch: Version | undefined
   /** The version whoever asks last saw: later changes by others that this one replaces are recorded. */
   seen: Version | undefined
+  /** When the person made it, if earlier than it's applied (queued offline): when what it records happened. */
+  madeAt?: Instant | undefined
 }
 
 /** A field where a change replaced a value someone else had set since the asker last looked. */

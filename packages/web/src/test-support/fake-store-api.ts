@@ -1,6 +1,7 @@
 import { FeedRecordType, type FeedPage, type FeedRecord, type SnapshotPage } from "@taxa/shared/api/changes"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
+import type { OpAnswerBody, OpBody } from "@taxa/shared/api/ops"
 import type { KindName } from "@taxa/shared/kinds/kind"
 import type { StoreApi } from "../store/store-service.ts"
 
@@ -30,6 +31,19 @@ export class FakeStoreApi implements StoreApi {
   offline = false
   /** Every call, in order, as `changes 4` or `snapshot TASK`. */
   readonly calls: string[] = []
+
+  /** Every operation sent, in order. */
+  readonly sent: OpBody[] = []
+  /** How the server answers an operation; by default it takes it, saying nothing changed. */
+  respond: (body: OpBody) => Promise<OpAnswerBody> = () =>
+    Promise.resolve({ record: {}, changed: false, changes: {}, replaced: [] })
+
+  op(body: OpBody): Promise<OpAnswerBody> {
+    this.calls.push(`op ${body.kind} ${body.type}`)
+    if (this.offline) return Promise.reject(new TypeError("Failed to fetch"))
+    this.sent.push(body)
+    return this.respond(body)
+  }
 
   /** Something changes: the feed answers with it from wherever it was. */
   change(records: FeedRecord[], more = false): void {

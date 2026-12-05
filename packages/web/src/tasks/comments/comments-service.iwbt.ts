@@ -1,106 +1,98 @@
 import { describe, expect } from "vite-plus/test"
+import type { Task } from "@taxa/shared/tasks/task"
+import type { InProcessServer } from "../../../../server/src/test-support/in-process-server.ts"
+import type { TestUser } from "../../../../server/src/test-support/test-user.ts"
 import { useInProcessServer } from "../../../../server/src/test-support/use-in-process-server.ts"
+import type { StoreService } from "../../store/store-service.ts"
 import { ANALYTICS_CODES } from "../../telemetry/codes.ts"
-import { testTelemetry } from "../../test-support/test-telemetry.ts"
+import { testTelemetry, type TestTelemetry } from "../../test-support/test-telemetry.ts"
 import { NotesMode } from "../../notes/notes-mode.ts"
 import { FakeModeStore } from "../../test-support/fake-mode-store.ts"
-import { CommentsService, type CommentHistory, type CommentsApi } from "./comments-service.ts"
+import { realStore } from "../../test-support/real-store.ts"
+import { CommentsService, storeComments, type CommentHistory } from "./comments-service.ts"
 
 /** A history that only makes each change, as the tab's would, without noting it. */
-const noHistory: CommentHistory = { changeComment: ({ make }) => make() }
+const noHistory: CommentHistory = { changeComment: async ({ make }) => (await make()).value }
+
+interface Setup {
+  matt: TestUser
+  tap: Task
+  store: StoreService
+  telemetry: TestTelemetry
+  modes: FakeModeStore
+  comments: CommentsService
+}
+
+/** Matt with a task, and its comments as his page has them; `before` runs before his page copies everything. */
+const setUp = async (
+  server: InProcessServer,
+  before?: (matt: TestUser, tap: Task) => Promise<void>
+): Promise<Setup> => {
+  const matt = await server.user("Matt")
+  await matt.addDomain("Matt", "M")
+  const tap = await matt.addTask("Fix the tap")
+  await before?.(matt, tap)
+  const telemetry = testTelemetry()
+  const store = await realStore(matt.client, testTelemetry().logger)
+  const modes = new FakeModeStore()
+  const comments = new CommentsService(storeComments(store), noHistory, tap, telemetry.analytics, modes)
+  return { matt, tap, store, telemetry, modes, comments }
+}
 
 describe("CommentsService", () => {
   const it = useInProcessServer()
 
-  it("adds what's written, then empties the draft", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const telemetry = testTelemetry()
-    let refreshed = 0
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(void refreshed++),
-      telemetry.analytics,
-      new FakeModeStore()
-    )
+  it("adds what's written, then empties the draft, and sends it", async ({ server }) => {
+    const { matt, tap, store, telemetry, comments } = await setUp(server)
 
     await comments.post()
-    expect(refreshed).toBe(0)
     comments.write("Rang the plumber")
     await comments.post()
     expect(comments.state).toMatchObject({ draft: "", posting: false, problem: undefined })
+    await store.pull()
     const [added] = await matt.client.comments(tap.ref)
     expect(added?.body).toBe("Rang the plumber")
-    expect(refreshed).toBe(1)
     expect(telemetry.tracked()).toEqual([[ANALYTICS_CODES.comment.added, { taskId: tap.id, commentId: added?.id }]])
   })
 
   it("edits a comment, and leaves it as it was when the edit is cancelled or changes nothing", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const comment = await matt.client.addComment(tap.ref, { body: "Rang the plumbr" })
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      testTelemetry().analytics,
-      new FakeModeStore()
-    )
+    const { matt, tap, store, comments } = await setUp(server, async (who, task) => {
+      await who.client.addComment(task.ref, { body: "Rang the plumbr" })
+    })
+    const [comment] = await matt.client.comments(tap.ref)
 
-    comments.startEditing(comment)
+    comments.startEditing(comment!)
     comments.writeEdit("Something else")
     comments.cancelEditing()
-    comments.startEditing(comment)
-    await comments.saveEdit(comment)
+    comments.startEditing(comment!)
+    await comments.saveEdit(comment!)
+    await store.pull()
     expect((await matt.client.comments(tap.ref))[0]?.version).toBe(1)
 
-    comments.startEditing(comment)
+    comments.startEditing(comment!)
     comments.writeEdit("Rang the plumber")
-    await comments.saveEdit(comment)
+    await comments.saveEdit(comment!)
     expect(comments.state.editing).toBeUndefined()
+    await store.pull()
     expect(await matt.client.comments(tap.ref)).toMatchObject([{ body: "Rang the plumber", version: 2 }])
   })
 
   it("leaves an agent's comment as written when an edit only restyles its Markdown", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Research boilers")
-    const comment = await matt.client.addComment(tap.ref, { body: "Options\n-------\n\n* Combi\n* System" })
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      testTelemetry().analytics,
-      new FakeModeStore()
-    )
+    const { matt, tap, store, comments } = await setUp(server, async (who, task) => {
+      await who.client.addComment(task.ref, { body: "Options\n-------\n\n* Combi\n* System" })
+    })
+    const [comment] = await matt.client.comments(tap.ref)
 
-    comments.startEditing(comment)
+    comments.startEditing(comment!)
     comments.writeEdit("## Options\n\n- Combi\n- System")
-    await comments.saveEdit(comment)
+    await comments.saveEdit(comment!)
     expect(comments.state.editing).toBeUndefined()
-    expect(await matt.client.comments(tap.ref)).toMatchObject([{ body: comment.body, version: 1 }])
+    await store.pull()
+    expect(await matt.client.comments(tap.ref)).toMatchObject([{ body: comment!.body, version: 1 }])
   })
 
   it("switches between formatted and Markdown, and remembers which", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const modes = new FakeModeStore()
-    const telemetry = testTelemetry()
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      telemetry.analytics,
-      modes
-    )
+    const { telemetry, modes, comments } = await setUp(server)
     expect(comments.state.mode).toBe(NotesMode.RICH)
 
     comments.switchMode()
@@ -109,70 +101,35 @@ describe("CommentsService", () => {
     expect(telemetry.tracked()).toEqual([[ANALYTICS_CODES.comment.modeSwitched, { mode: NotesMode.MARKDOWN }]])
   })
 
-  it("says so when the comment changed since it was shown, and keeps the edit", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const comment = await matt.client.addComment(tap.ref, { body: "Rang the plumber" })
-    await matt.client.editComment(comment.id, { body: "Rang the plumber twice" })
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      testTelemetry().analytics,
-      new FakeModeStore()
-    )
-    comments.startEditing(comment)
-    comments.writeEdit("Rang him")
-    await comments.saveEdit(comment)
-    expect(comments.state.editing).toEqual({ id: comment.id, body: "Rang him" })
-    expect(comments.state.problem).toMatch(/changed since/)
-  })
-
   it("deletes a comment", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const comment = await matt.client.addComment(tap.ref, { body: "Rang the plumber" })
-    const telemetry = testTelemetry()
-    const comments = new CommentsService(
-      matt.client,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      telemetry.analytics,
-      new FakeModeStore()
-    )
-    await comments.remove(comment)
+    const { matt, tap, store, telemetry, comments } = await setUp(server, async (who, task) => {
+      await who.client.addComment(task.ref, { body: "Rang the plumber" })
+    })
+    const [comment] = await matt.client.comments(tap.ref)
+
+    await comments.remove(comment!)
+    await store.pull()
     expect(await matt.client.comments(tap.ref)).toEqual([])
     expect(telemetry.tracked().map(([code]) => code)).toEqual([ANALYTICS_CODES.comment.deleted])
   })
 
-  it("keeps the draft and says why when the server can't be reached", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const unreachable = (): Promise<never> => Promise.reject(new TypeError("Failed to fetch"))
-    const api: CommentsApi = {
-      addComment: unreachable,
-      editComment: unreachable,
-      deleteComment: unreachable
-    }
-    const comments = new CommentsService(
-      api,
-      noHistory,
-      tap,
-      () => Promise.resolve(),
-      testTelemetry().analytics,
-      new FakeModeStore()
-    )
+  it("adds a comment with no server, sending it once there is one", async ({ server }) => {
+    const { matt, tap, store, comments } = await setUp(server)
+    const answered = store.state.queue.length
+
     comments.write("Rang the plumber")
     await comments.post()
-    expect(comments.state).toMatchObject({
-      draft: "Rang the plumber",
-      posting: false,
-      problem: "Can't reach the server. Check your connection and try again."
-    })
+    expect(comments.state).toMatchObject({ draft: "", problem: undefined })
+    expect(store.state.queue).toHaveLength(answered + 1)
+    await store.pull()
+    expect((await matt.client.comments(tap.ref)).map(({ body }) => body)).toEqual(["Rang the plumber"])
+  })
+
+  it("keeps the draft and says why when the change is refused", async ({ server }) => {
+    const { comments } = await setUp(server)
+    comments.write("x".repeat(100_001))
+    await comments.post()
+    expect(comments.state).toMatchObject({ draft: "x".repeat(100_001), posting: false })
+    expect(comments.state.problem).toBeDefined()
   })
 })

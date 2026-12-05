@@ -1,5 +1,6 @@
 import type { IDBPDatabase } from "idb"
 import type { LocalDb } from "../local/local-db.ts"
+import type { QueuedOp } from "./outbox/queued-op.ts"
 
 /** A record as it's kept: its kind, its id, and its value as the server sent it. */
 export interface StoredRecord {
@@ -27,15 +28,24 @@ interface SavedPage {
 export interface ReplicaStorage {
   load(): Promise<Saved | undefined>
   save(page: SavedPage): Promise<void>
-  /** A whole new copy in place of the old: the first, or after the feed couldn't go on. */
+  /** A whole new copy in place of the old: the first, or after the feed couldn't go on. The outbox stays. */
   replace(saved: Saved): Promise<void>
+  /** The changes not yet answered, in order. */
+  queued(): Promise<QueuedOp[]>
+  /** Keeps a change, new or changed (tried, parked). */
+  queue(op: QueuedOp): Promise<void>
+  /** A change answered: the record as the server answered, kept as it leaves the outbox, together. */
+  answered(seq: number, record: StoredRecord | undefined): Promise<void>
 }
 
 /** Kept nowhere: each visit starts from a snapshot. For tests, and where the device's database won't open. */
 export const NO_STORAGE: ReplicaStorage = {
   load: () => Promise.resolve(undefined),
   save: () => Promise.resolve(),
-  replace: () => Promise.resolve()
+  replace: () => Promise.resolve(),
+  queued: () => Promise.resolve([]),
+  queue: () => Promise.resolve(),
+  answered: () => Promise.resolve()
 }
 
 const FEED_ID = "feedId"
@@ -82,6 +92,19 @@ export const idbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): Repl
       ...all.map((record) => records.put(record)),
       meta.put({ name: FEED_ID, value: feedId }),
       meta.put({ name: CURSOR, value: cursor }),
+      tx.done
+    ])
+  },
+  queued: async () => (await database()).getAll("outbox"),
+  queue: async (op) => {
+    await (await database()).put("outbox", op)
+  },
+  answered: async (seq, record) => {
+    const db = await database()
+    const tx = db.transaction(["records", "outbox"], "readwrite")
+    await Promise.all([
+      ...(record ? [tx.objectStore("records").put(record)] : []),
+      tx.objectStore("outbox").delete(seq),
       tx.done
     ])
   }

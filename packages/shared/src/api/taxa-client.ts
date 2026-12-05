@@ -6,6 +6,7 @@ import {
   type FeedPage,
   type SnapshotPage
 } from "./changes.ts"
+import { OPS_PATH, OpAnswerSchema, type OpAnswerBody, type OpBody } from "./ops.ts"
 import type { ChecklistRequest } from "../tasks/checklist.ts"
 import {
   DAY_PLANS_PATH,
@@ -135,6 +136,11 @@ export class TaxaClient {
   /** A page of everything its caller can see, or of one domain's: ask again with `next` until there isn't one. */
   snapshot(page: { kind?: KindName; after?: string; domain?: string } = {}): Promise<SnapshotPage> {
     return this.#request(SnapshotPageSchema, `${SNAPSHOT_PATH}?${new URLSearchParams(definedFields(page))}`)
+  }
+
+  /** One operation on a record of any kind, as the web app sends what it queued. */
+  op(body: OpBody): Promise<OpAnswerBody> {
+    return this.#request(OpAnswerSchema, OPS_PATH, { method: "POST", body })
   }
 
   async domains(): Promise<Domain[]> {

@@ -1,27 +1,16 @@
-import { ProblemType } from "@taxa/shared/api/problem"
+import { QueryClient } from "@tanstack/react-query"
 import { ClearableEventField, Firmness, WhenKind, type Event, type EventWhen } from "@taxa/shared/events/event"
-import type { EventId } from "@taxa/shared/ids"
-import { LogLevel } from "@taxa/shared/telemetry/log"
+import { KindName } from "@taxa/shared/kinds/kind"
 import { describe, expect } from "vite-plus/test"
 import type { InProcessServer } from "../../../../server/src/test-support/in-process-server.ts"
 import type { TestUser } from "../../../../server/src/test-support/test-user.ts"
 import { useInProcessServer } from "../../../../server/src/test-support/use-in-process-server.ts"
-import type { EventCache } from "./event-cache.ts"
-import { EVENT_CONFLICT_NOTICE, EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
-import { ANALYTICS_CODES, LOG_CODES } from "../../telemetry/codes.ts"
+import type { StoreService } from "../../store/store-service.ts"
+import { realStore } from "../../test-support/real-store.ts"
+import { storeEventCache, type EventCache } from "./event-cache.ts"
+import { EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
+import { ANALYTICS_CODES } from "../../telemetry/codes.ts"
 import { testTelemetry, type TestTelemetry } from "../../test-support/test-telemetry.ts"
-
-/** The page's cache, in memory: what it was last shown of each event. */
-class FakeEventCache implements EventCache {
-  readonly #events = new Map<EventId, Event>()
-
-  readonly latest = (id: EventId): Event | undefined => this.#events.get(id)
-
-  readonly show = (event: Event): Promise<void> => {
-    this.#events.set(event.id, event)
-    return Promise.resolve()
-  }
-}
 
 const THURSDAY: EventWhen = { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00" }
 const FRIDAY: EventWhen = { kind: WhenKind.DAYS, from: "2026-01-09", to: "2026-01-09" }
@@ -32,32 +21,35 @@ const move = (when: EventWhen): EventChange => ({ type: EventChangeType.UPDATE, 
 interface Setup {
   matt: TestUser
   talk: Event
-  cache: FakeEventCache
+  store: StoreService
+  cache: EventCache
   service: EventPageService
   telemetry: TestTelemetry
 }
 
-/** Matt with a talk on Thursday, and a service making his changes through a cache of its own. */
+/** Matt with a talk on Thursday, and a service making his changes through a store of his own. */
 const makeEventPageService = async (server: InProcessServer): Promise<Setup> => {
   const matt = await server.user("Matt")
   await matt.addDomain("Home", "H")
   const talk = await matt.client.addEvent({ title: "Botany talk", when: THURSDAY, place: "Village Hall" })
-  const cache = new FakeEventCache()
+  const store = await realStore(matt.client, testTelemetry().logger)
+  const cache = storeEventCache(store, new QueryClient())
   const telemetry = testTelemetry()
   return {
     matt,
     talk,
+    store,
     cache,
     telemetry,
-    service: new EventPageService(matt.client, cache, telemetry.analytics, telemetry.logger)
+    service: new EventPageService(store, cache, telemetry.analytics, telemetry.logger)
   }
 }
 
 describe("EventPageService", () => {
   const it = useInProcessServer()
 
-  it("makes a change and shows the event as it then is", async ({ server }) => {
-    const { talk, cache, service, telemetry } = await makeEventPageService(server)
+  it("makes a change, shows the event as it then is at once, and sends it", async ({ server }) => {
+    const { matt, talk, store, cache, service, telemetry } = await makeEventPageService(server)
     const changed = await service.change(talk, {
       type: EventChangeType.UPDATE,
       request: { set: { firmness: Firmness.LOOSE }, clear: [ClearableEventField.PLACE] }
@@ -69,50 +61,47 @@ describe("EventPageService", () => {
     expect(telemetry.tracked()).toEqual([
       [ANALYTICS_CODES.event.changed, { eventId: talk.id, change: EventChangeType.UPDATE, fields: "firmness,place" }]
     ])
+    await store.pull()
+    expect(await matt.client.event(talk.id)).toMatchObject({ firmness: Firmness.LOOSE, version: talk.version + 1 })
   })
 
   it("bases each change on the last, so changes made in quick succession all happen", async ({ server }) => {
-    const { matt, talk, service } = await makeEventPageService(server)
+    const { matt, talk, store, service } = await makeEventPageService(server)
     // Both from the event as the page first had it.
     await Promise.all([service.change(talk, rename("Winter twigs")), service.change(talk, move(FRIDAY))])
+    await store.pull()
     expect(await matt.client.event(talk.id)).toMatchObject({ title: "Winter twigs", when: FRIDAY, version: 3 })
     expect(service.state.problem).toBeUndefined()
   })
 
-  it("refuses a change to an event changed elsewhere since, and shows it as it now is", async ({ server }) => {
-    const { matt, talk, cache, service, telemetry } = await makeEventPageService(server)
+  it("changes only what it says, keeping what someone else changed since, unseen", async ({ server }) => {
+    const { matt, talk, store, service } = await makeEventPageService(server)
     const claude = await matt.agent("Claude Code")
-    const theirs = await claude.client.updateEvent(talk.id, { set: { when: FRIDAY } })
-    expect(await service.change(talk, rename("Winter twigs"))).toBeUndefined()
-    expect(service.state.problem).toBe(EVENT_CONFLICT_NOTICE)
-    expect(cache.latest(talk.id)).toEqual(theirs)
-    expect(telemetry.records.map(({ level, code, fields }) => [level, code, fields])).toEqual([
-      [
-        LogLevel.WARN,
-        LOG_CODES.event.changeRefused,
-        { eventId: talk.id, change: EventChangeType.UPDATE, problem: ProblemType.VERSION_CONFLICT }
-      ]
-    ])
-    // The next is based on what it was shown, and forgets the problem.
-    expect(await service.change(talk, rename("Winter twigs"))).toMatchObject({ title: "Winter twigs", when: FRIDAY })
-    expect(service.state.problem).toBeUndefined()
+    await claude.client.updateEvent(talk.id, { set: { when: FRIDAY } })
+    expect(await service.change(talk, rename("Winter twigs"))).toMatchObject({ title: "Winter twigs" })
+    await store.pull()
+    expect(await matt.client.event(talk.id)).toMatchObject({ title: "Winter twigs", when: FRIDAY })
+    expect(store.state.records?.[KindName.EVENT].get(talk.id)).toMatchObject({ title: "Winter twigs", when: FRIDAY })
   })
 
   it("deletes an event, and restores it", async ({ server }) => {
-    const { matt, talk, cache, service } = await makeEventPageService(server)
+    const { matt, talk, store, cache, service } = await makeEventPageService(server)
     const deleted = await service.change(talk, { type: EventChangeType.DELETE })
     expect(deleted?.deletedAt).toBeDefined()
+    await store.pull()
     expect(await matt.client.events({ from: "2026-01-08", to: "2026-01-08" })).toEqual([])
     const restored = await service.change(talk, { type: EventChangeType.RESTORE })
     expect(restored?.deletedAt).toBeUndefined()
     expect(cache.latest(talk.id)).toEqual(restored)
+    await store.pull()
     expect(await matt.client.events({ from: "2026-01-08", to: "2026-01-08" })).toHaveLength(1)
   })
 
   it("undoes a change from the timeline, and undoes that to redo it", async ({ server }) => {
-    const { talk, service, telemetry } = await makeEventPageService(server)
-    const moved = await service.change(talk, move(FRIDAY))
-    const undone = await service.change(talk, { type: EventChangeType.UNDO, version: moved!.version })
+    const { talk, store, service, telemetry } = await makeEventPageService(server)
+    await service.change(talk, move(FRIDAY))
+    await store.pull()
+    const undone = await service.change(talk, { type: EventChangeType.UNDO, version: 2 })
     expect(undone).toMatchObject({ when: THURSDAY, version: 3 })
     expect(await service.change(talk, { type: EventChangeType.UNDO, version: undone!.version })).toMatchObject({
       when: FRIDAY
@@ -124,34 +113,21 @@ describe("EventPageService", () => {
     ])
   })
 
-  it("says why a change can't be undone, and catches up with what stood in the way", async ({ server }) => {
-    const { matt, talk, cache, service } = await makeEventPageService(server)
-    const moved = await service.change(talk, move(FRIDAY))
+  it("says why a change can't be undone", async ({ server }) => {
+    const { matt, talk, store, service } = await makeEventPageService(server)
+    await service.change(talk, move(FRIDAY))
+    await store.pull()
     const claude = await matt.agent("Claude Code")
-    const theirs = await claude.client.updateEvent(talk.id, { set: { when: THURSDAY } })
-    expect(await service.change(talk, { type: EventChangeType.UNDO, version: moved!.version })).toBeUndefined()
+    await claude.client.updateEvent(talk.id, { set: { when: THURSDAY } })
+    expect(await service.change(talk, { type: EventChangeType.UNDO, version: 2 })).toBeUndefined()
     expect(service.state.problem).toBe(
       "Can't undo that: Claude Code for Matt changed that event since, and undoing it would overwrite their change."
     )
-    expect(cache.latest(talk.id)).toEqual(theirs)
   })
 
-  it("says so when the server can't be reached", async ({ server }) => {
-    const { talk, cache, telemetry } = await makeEventPageService(server)
-    const unreachable = (): Promise<Event> => Promise.reject(new TypeError("Failed to fetch"))
-    const service = new EventPageService(
-      {
-        updateEvent: unreachable,
-        deleteEvent: unreachable,
-        restoreEvent: unreachable,
-        undoEvent: unreachable,
-        event: unreachable
-      },
-      cache,
-      telemetry.analytics,
-      telemetry.logger
-    )
-    expect(await service.change(talk, rename("Winter twigs"))).toBeUndefined()
-    expect(service.state.problem).toBe("Can't reach the server. Check your connection and try again.")
+  it("says why it couldn't be made, when refused here as the server would", async ({ server }) => {
+    const { talk, service } = await makeEventPageService(server)
+    expect(await service.change(talk, rename(""))).toBeUndefined()
+    expect(service.state.problem).toBeDefined()
   })
 })

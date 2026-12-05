@@ -1,3 +1,4 @@
+import type { QueuedOp } from "../store/outbox/queued-op.ts"
 import type { ReplicaStorage, Saved, StoredRecord } from "../store/replica-storage.ts"
 
 /** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
@@ -5,6 +6,8 @@ export class MemoryReplicaStorage implements ReplicaStorage {
   readonly #records = new Map<string, StoredRecord>()
   feedId: string | undefined
   cursor = 0
+  /** The outbox, by place in the queue. */
+  readonly outbox = new Map<number, QueuedOp>()
   /** Set to make every read and write fail, as a full or broken database does. */
   broken = false
 
@@ -38,6 +41,24 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     for (const record of records) this.#records.set(`${record.kind}/${record.id}`, record)
     this.feedId = feedId
     this.cursor = cursor
+    return Promise.resolve()
+  }
+
+  queued(): Promise<QueuedOp[]> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    return Promise.resolve([...this.outbox.values()].sort((a, b) => a.seq - b.seq))
+  }
+
+  queue(op: QueuedOp): Promise<void> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    this.outbox.set(op.seq, structuredClone(op))
+    return Promise.resolve()
+  }
+
+  answered(seq: number, record: StoredRecord | undefined): Promise<void> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    if (record) this.#records.set(`${record.kind}/${record.id}`, record)
+    this.outbox.delete(seq)
     return Promise.resolve()
   }
 }
