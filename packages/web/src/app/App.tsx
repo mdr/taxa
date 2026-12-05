@@ -38,7 +38,7 @@ import { problemMessage } from "../api/problem-message.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
-import { queryCommentCache } from "../tasks/comments/comment-cache.ts"
+import { storeCommentCache } from "../tasks/comments/comment-cache.ts"
 import { storeTaskCache } from "../tasks/changes/task-cache.ts"
 import { TaskChangesContext, TaskChangesService, useTaskChanges } from "../tasks/changes/task-changes-service.ts"
 import { realScheduler } from "../services/scheduler.ts"
@@ -199,7 +199,7 @@ export const App = () => {
       new UndoService(
         taxaApi,
         storeTaskCache(appStore, queryClient),
-        queryCommentCache(queryClient),
+        storeCommentCache(appStore),
         appAnalytics,
         realScheduler,
         order

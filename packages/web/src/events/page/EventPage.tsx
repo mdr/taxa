@@ -8,7 +8,7 @@ import { eventPageTestIds } from "./EventPageTestIds.ts"
 import { EventMenu } from "./EventMenu.tsx"
 import { EventProperties } from "./EventProperties.tsx"
 import { EventTimeline } from "./EventTimeline.tsx"
-import { queryEventCache } from "./event-cache.ts"
+import { storeEventCache } from "./event-cache.ts"
 import { EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
 import { useEvent } from "../event-queries.ts"
 import { problemMessage } from "../../api/problem-message.ts"
@@ -26,13 +26,16 @@ import {
 import { TitleField } from "../../tasks/detail/TitleField.tsx"
 import { TODAY_PATH } from "../../tasks/when/when-paths.ts"
 import { appAnalytics, appLogger } from "../../telemetry/app-telemetry.ts"
+import { appStore } from "../../store/app-store.ts"
 
 /** Everything about one event, changed in place, with who has changed it and how. */
 export const EventPage = ({ id }: { id: EventId }) => {
   const query = useEvent(id)
   const domains = useDomains()
   const queryClient = useQueryClient()
-  const [service] = useState(() => new EventPageService(taxaApi, queryEventCache(queryClient), appAnalytics, appLogger))
+  const [service] = useState(
+    () => new EventPageService(taxaApi, storeEventCache(appStore, queryClient), appAnalytics, appLogger)
+  )
   const problem = useServiceState(service, (state) => state.problem)
   const [, navigate] = useLocation()
   const { requestFocus } = useShortcutActions()

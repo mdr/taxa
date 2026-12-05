@@ -726,6 +726,24 @@ change halves of `comments-service.ts`, `event-page-service.ts` and
 `day-plan-service.ts`, `use-live-changes.ts`, and TanStack Query for every
 synced kind.
 
+_As built (Stage 2b, so far):_ `StoreService` (`packages/web/src/store/`)
+holds every record in memory, by kind, in maps replaced only when a kind
+changes, so `useServiceState` re-renders only what reads that kind. It
+copies everything from the snapshot, then reads the feed on from its
+cursor whenever `LiveChanges` hears of a change or reconnects, one pull at
+a time; `410` copies everything again; `SCOPE` copies a joined domain, or
+drops a left one's tasks, their comments and its events. `put` shows an
+answer to a change at once, never over a newer version. Pages read it
+through the hooks they already used: `useTasks`, `useTask`, `useComments`,
+`useEvents` and `useEvent` now return a `Loaded` worked out from the copy,
+by listing rules shared with the server (`shared/tasks/listing`,
+`shared/events/event-listing.ts`). A task or event not yet in the copy is
+asked of the server. Still asked of the server, and refetched on each
+change: timelines, occurrences, tags, domains, sessions and day plans
+(which the copy holds, but whose pages don't read it yet). Changes still go
+straight to the API (the outbox is Stage 3); `useCreateTask` and
+`useAddEvent` put their answer in the copy.
+
 ### The database
 
 `idb` 8.0.4: a 1.5 kB promise wrapper over the real API, with typed stores

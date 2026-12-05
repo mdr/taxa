@@ -64,9 +64,21 @@ export const useTask = (ref: string, enabled = true): Loaded<Task> => {
 export const useActivity = (ref: string): UseQueryResult<Activity[]> =>
   useQuery({ queryKey: queryKeys.activity(ref), queryFn: () => taxaApi.activity(ref) })
 
-/** A task's comments, oldest first. */
-export const useComments = (taskId: string): UseQueryResult<Comment[]> =>
-  useQuery({ queryKey: queryKeys.comments(taskId), queryFn: () => taxaApi.comments(taskId) })
+/** A task's comments, oldest first, those deleted left out: from the page's copy. */
+export const useComments = (taskId: string): Loaded<Comment[]> => {
+  const comments = useRecords(KindName.COMMENT)
+  return useMemo(
+    () =>
+      comments
+        ? loaded(
+            [...comments.values()]
+              .filter((comment) => comment.taskId === taskId && comment.deletedAt === undefined)
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+          )
+        : LOADING,
+    [comments, taskId]
+  )
+}
 
 /** A repeating task's history, the latest first, kept up with its changes. */
 export const useOccurrences = (task: Pick<Task, "id" | "version">): UseQueryResult<Occurrence[]> =>

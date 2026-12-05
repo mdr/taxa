@@ -1,8 +1,11 @@
-import type { QueryClient } from "@tanstack/react-query"
-import { queryKeys } from "../../api/query-keys.ts"
+import { KindName } from "@taxa/shared/kinds/kind"
+import type { StoreService } from "../../store/store-service.ts"
 import type { CommentCache } from "../../undo/undo-service.ts"
 
-/** Comments as TanStack Query keeps them, by task: one changed elsewhere is shown by asking again. */
-export const queryCommentCache = (queryClient: QueryClient): CommentCache => ({
-  show: (comment) => queryClient.invalidateQueries({ queryKey: queryKeys.comments(comment.taskId) })
+/** Comments in the page's copy: one changed is shown at once, never over a newer version. */
+export const storeCommentCache = (store: StoreService): CommentCache => ({
+  show: (comment) => {
+    store.put(KindName.COMMENT, comment.id, comment)
+    return Promise.resolve()
+  }
 })

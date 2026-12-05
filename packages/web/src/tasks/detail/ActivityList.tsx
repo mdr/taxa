@@ -1,3 +1,4 @@
+import { appStore } from "../../store/app-store.ts"
 import { browserTimeZone } from "../../dates/browser-time-zone.ts"
 import { activityParts } from "@taxa/shared/activity/activity-text"
 import type { Activity } from "@taxa/shared/activity/activity"
@@ -13,12 +14,10 @@ import { relativeTime } from "../../dates/relative-time.ts"
 import { useToday } from "../../dates/use-today.ts"
 import { useActivity, useComments, useMe } from "../task-queries.ts"
 import { useUndo } from "../../undo/undo-service.ts"
-import { useQueryClient } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { useRemoteChanges } from "../../live/use-remote-changes.ts"
 import { useListMotion } from "../../live/list-motion.ts"
 import type { Tracked } from "../../live/remote-changes.ts"
-import { queryKeys } from "../../api/query-keys.ts"
 import { taxaApi } from "../../api/taxa-api.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
 import { localNotesModeStore } from "../../notes/notes-mode.ts"
@@ -120,19 +119,10 @@ export const ActivityList = ({
   const activity = useActivity(task.id)
   const comments = useComments(task.id)
   const me = useMe()
-  const queryClient = useQueryClient()
   const history = useUndo()
   const [commenting] = useState(
     () =>
-      new CommentsService(
-        taxaApi,
-        history,
-        task,
-        () => queryClient.invalidateQueries({ queryKey: queryKeys.comments(task.id) }),
-        appAnalytics,
-        localNotesModeStore,
-        appDrafts
-      )
+      new CommentsService(taxaApi, history, task, () => appStore.pull(), appAnalytics, localNotesModeStore, appDrafts)
   )
   const [all, setAll] = useState(false)
   const hidden = hiddenCount(activity.data ?? [])
@@ -142,8 +132,8 @@ export const ActivityList = ({
     () => shown.current ?? undefined,
     useRemoteChanges(
       `${task.id} ${all}`,
-      // Kept from an earlier visit, it's caught up with, not pointed out.
-      activity.isFetchedAfterMount && comments.isFetchedAfterMount
+      // A timeline kept from an earlier visit is caught up with, not pointed out; the copy is always current.
+      activity.isFetchedAfterMount && comments.data !== undefined
         ? entries.map((item) => tracked(task.id, item))
         : undefined
     )
