@@ -1,9 +1,12 @@
 import { AbstractService } from "../services/abstract-service.ts"
 import type { StoreService } from "../store/store-service.ts"
 
+/** How many changes haven't been sent: "some" where what's kept on the device can't be read to count them. */
+export type Unsent = number | "some"
+
 export interface SignOutState {
   /** How many changes haven't been sent, while asking whether to sign out and lose them. */
-  asking: number | undefined
+  asking: Unsent | undefined
   /** Why it couldn't sign out. */
   problem: string | undefined
 }
@@ -18,7 +21,7 @@ export const OFFLINE_SIGN_OUT =
  * (docs/offline.md, "Signing in, offline").
  */
 export class SignOutService extends AbstractService<SignOutState> {
-  readonly #store: Pick<StoreService, "pull" | "state">
+  readonly #store: Pick<StoreService, "pull" | "unsent">
   readonly #signOut: () => Promise<void>
   readonly #forget: () => Promise<void>
 
@@ -27,7 +30,7 @@ export class SignOutService extends AbstractService<SignOutState> {
    * the server can't be reached. `forget` forgets the copy alone, as can be
    * done offline.
    */
-  constructor(store: Pick<StoreService, "pull" | "state">, signOut: () => Promise<void>, forget: () => Promise<void>) {
+  constructor(store: Pick<StoreService, "pull" | "unsent">, signOut: () => Promise<void>, forget: () => Promise<void>) {
     super({ asking: undefined, problem: undefined })
     this.#store = store
     this.#signOut = signOut
@@ -42,7 +45,7 @@ export class SignOutService extends AbstractService<SignOutState> {
 
   readonly ask = async (): Promise<void> => {
     await this.#store.pull()
-    const unsent = this.#store.state.queue.length
+    const unsent = await this.#store.unsent()
     if (unsent === 0) await this.#go()
     else this.setState({ asking: unsent, problem: undefined })
   }
@@ -51,6 +54,13 @@ export class SignOutService extends AbstractService<SignOutState> {
 
   /** Signs out all the same, losing what's unsent. */
   readonly confirm = async (): Promise<void> => {
+    const { asking } = this.state
+    // Counted again, here and in other tabs: more made while asking are asked about, not lost unasked.
+    const unsent = await this.#store.unsent()
+    if (unsent !== 0 && (unsent === "some" ? asking !== "some" : typeof asking !== "number" || unsent > asking)) {
+      this.setState({ asking: unsent })
+      return
+    }
     this.setState({ asking: undefined })
     await this.#go()
   }

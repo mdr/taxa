@@ -27,6 +27,11 @@ export const signInProblem = (search: string): string | undefined =>
 
 /** Ends this browser's session; rejects if the server can't be reached to end it. */
 export const endSession = async (): Promise<void> => {
-  const answer = await fetch(`${apiBase()}${SIGN_OUT_PATH}`, { method: "POST", credentials: "include" })
+  const answer = await fetch(`${apiBase()}${SIGN_OUT_PATH}`, {
+    method: "POST",
+    credentials: "include",
+    // As long as any request waits: past that, it's taken as unreachable.
+    signal: AbortSignal.timeout(30_000)
+  })
   if (!answer.ok && answer.status !== 401) throw new Error(`signing out answered ${answer.status}`)
 }

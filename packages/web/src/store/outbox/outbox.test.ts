@@ -13,6 +13,7 @@ import { MemoryReplicaStorage } from "../../test-support/memory-replica-storage.
 import { testTelemetry } from "../../test-support/test-telemetry.ts"
 import type { Person } from "../kinds/client-kind.ts"
 import { StoreService } from "../store-service.ts"
+import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 
 const MATT: Person = {
   actor: { user: { id: userId("0190a000-0000-7000-8000-000000000001"), name: "Matt" } },
@@ -30,7 +31,10 @@ const tap = makeTask({ number: 1, title: "Fix the tap" })
 /** Retries wait to be run by hand. */
 const heldTimers = { set: (): unknown => undefined, clear: (): void => undefined }
 
-const started = async (api: FakeStoreApi, storage = new MemoryReplicaStorage()): Promise<StoreService> => {
+const started = async (
+  api: FakeStoreApi,
+  storage: ReplicaStorage = new MemoryReplicaStorage()
+): Promise<StoreService> => {
   const store = new StoreService(
     api,
     testTelemetry().logger,
@@ -404,5 +408,16 @@ describe("changes made on the device", () => {
     )
     await store.pull()
     expect(api.sent.map(({ base }) => base)).toEqual([{ notes: "Ring the plumber" }])
+  })
+
+  it("with nowhere on the device to keep them, are sent at once, not kept by the page alone", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const store = await started(api, NO_STORAGE)
+    api.offline = true
+    await expect(
+      store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    ).rejects.toThrow("Failed to fetch")
+    expect(store.state.queue).toEqual([])
   })
 })

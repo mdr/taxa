@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vite-plus/test"
-import { OFFLINE_SIGN_OUT, SignOutService } from "./sign-out-service.ts"
+import { OFFLINE_SIGN_OUT, SignOutService, type Unsent } from "./sign-out-service.ts"
 
 /** A store with this many changes still unsent after a pull, and a sign-out that works or doesn't. */
 const setUp = (
-  unsent: number,
+  unsent: Unsent,
   reachable = true
-): { service: SignOutService; signedOut: string[]; forgot: string[] } => {
+): { service: SignOutService; signedOut: string[]; forgot: string[]; counted: { unsent: Unsent } } => {
   const forgot: string[] = []
   const signedOut: string[] = []
+  const counted = { unsent }
   const store = {
-    state: { queue: Array.from({ length: unsent }) },
-    pull: () => Promise.resolve()
-  } as unknown as ConstructorParameters<typeof SignOutService>[0]
+    pull: () => Promise.resolve(),
+    unsent: () => Promise.resolve(counted.unsent)
+  }
   const service = new SignOutService(
     store,
     () => {
@@ -24,7 +25,7 @@ const setUp = (
       return Promise.resolve()
     }
   )
-  return { service, signedOut, forgot }
+  return { service, signedOut, forgot, counted }
 }
 
 describe("SignOutService", () => {
@@ -57,5 +58,23 @@ describe("SignOutService", () => {
     await service.ask()
     await service.removeCopy()
     expect([forgot, service.state.problem]).toEqual([["copy removed"], undefined])
+  })
+
+  it("asks again, rather than signing out, if more changes were made while it asked", async () => {
+    const { service, signedOut, counted } = setUp(1)
+    await service.ask()
+    counted.unsent = 2
+    await service.confirm()
+    expect([service.state.asking, signedOut]).toEqual([2, []])
+    await service.confirm()
+    expect(signedOut).toEqual(["signed out"])
+  })
+
+  it("asks, as about some changes, when it can't count those kept on the device", async () => {
+    const { service, signedOut } = setUp("some")
+    await service.ask()
+    expect([service.state.asking, signedOut]).toEqual(["some", []])
+    await service.confirm()
+    expect(signedOut).toEqual(["signed out"])
   })
 })

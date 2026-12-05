@@ -145,7 +145,9 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     const people = this.#people
     // An undo of a change only the server knows (made elsewhere, or before this page) can't be shown till it's done.
     const unknowable = isOp(type, CoreOp.UNDO) && undoes === undefined
-    if (!queued || !people || !queued.offline(type) || unknowable)
+    // With nowhere on the device to keep it, a queued change would go with the page: it's sent, or refused, now.
+    const unkept = (await this.#storage()) === NO_STORAGE
+    if (!queued || !people || !queued.offline(type) || unknowable || unkept)
       return this.#sendNow(kind, type, record, request, queued)
     let made: ReturnType<typeof newOp>
     try {
@@ -187,6 +189,17 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
 
   /** The server's answer once it's taken a queued change; rejects if it's refused. */
   readonly answer = (id: string): Promise<OpAnswerBody> => this.#outbox.answer(id)
+  /** How many changes haven't been sent, here or kept by other tabs: "some" if what's kept can't be read to count them. */
+  readonly unsent = async (): Promise<number | "some"> => {
+    const kept = await (
+      await this.#storage()
+    )
+      .queued()
+      .then((queued) => queued.length)
+      .catch(() => undefined)
+    return kept === undefined ? "some" : Math.max(kept, this.state.queue.length)
+  }
+
   /** Takes back a queued change the server hasn't heard of, if it can: see `Outbox.cancel`. */
   readonly cancel = (id: string): Promise<QueuedOp | undefined> => this.#outbox.cancel(id)
 

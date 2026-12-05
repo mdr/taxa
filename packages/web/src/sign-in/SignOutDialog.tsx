@@ -3,14 +3,15 @@ import { useServiceState } from "../services/service-hooks.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { trackUi, UiEvent } from "../telemetry/ui-tracking.ts"
 import { appSignOut } from "./app-sign-out.ts"
-import { OFFLINE_SIGN_OUT } from "./sign-out-service.ts"
+import { OFFLINE_SIGN_OUT, type Unsent } from "./sign-out-service.ts"
 import styles from "./SignOutDialog.module.css"
 import { signOutDialogTestIds } from "./SignOutDialogTestIds.ts"
 
-const changes = (count: number): string => `${count} ${count === 1 ? "change hasn't" : "changes haven't"}`
+const changes = (count: Unsent): string =>
+  count === "some" ? "Some changes may not have" : `${count} ${count === 1 ? "change hasn't" : "changes haven't"}`
 
 /** Asks before signing out loses changes that haven't been sent, or says why it couldn't sign out. */
-const Question = ({ asking, problem }: { asking: number | undefined; problem: string | undefined }) => {
+const Question = ({ asking, problem }: { asking: Unsent | undefined; problem: string | undefined }) => {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     dialog.current?.showModal()

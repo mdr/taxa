@@ -1,4 +1,6 @@
 import { describe, expect } from "vite-plus/test"
+import { uuidv7 } from "@taxa/shared/ids"
+import { KindName } from "@taxa/shared/kinds/kind"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { SessionOutcome } from "@taxa/shared/sessions/session"
 import { TaskStatus } from "@taxa/shared/tasks/task"
@@ -146,6 +148,30 @@ describe("sessions", () => {
     await matt.client.updateSession(session.id, { start: anki.id })
     expect(await matt.client.task(anki.ref)).toMatchObject({ status: TaskStatus.IN_PROGRESS, scheduled: "2026-01-05" })
     expect(await matt.client.occurrences(anki.ref)).toEqual([])
+  })
+
+  it("merge a note changed offline with a change made since, from the note it began from", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const tap = await matt.addTask("Fix the tap")
+    const session = await matt.client.createSession({
+      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
+      items: [{ taskId: tap.id, minutes: 15 }],
+      start: tap.id
+    })
+    await matt.client.updateSession(session.id, { set: { note: "Washer\n\nPlumber" } })
+    // Changed on another device meanwhile.
+    await matt.client.updateSession(session.id, { set: { note: "Washer\n\nPlumber on Monday" } })
+
+    const answer = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.SESSION,
+      type: "UPDATE",
+      record: session.id,
+      request: { set: { note: "15mm washer\n\nPlumber" } },
+      base: { note: "Washer\n\nPlumber" }
+    })
+    expect((answer.record as { note: string }).note).toBe("15mm washer\n\nPlumber on Monday")
   })
 
   it("refuse to finish a task that's no longer the one under way, leaving it as it is", async ({ server }) => {

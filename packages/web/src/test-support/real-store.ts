@@ -4,6 +4,7 @@ import { realClock, type Clock } from "@taxa/shared/clock"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import { StoreService } from "../store/store-service.ts"
 import type { WebLogCode } from "../telemetry/codes.ts"
+import { MemoryReplicaStorage } from "./memory-replica-storage.ts"
 
 /** A store over the real API, as someone's page has it: their copy, and changes queued and sent through it. */
 export const realStore = async (
@@ -14,10 +15,12 @@ export const realStore = async (
   /** The server's, so what's made here is made when the server thinks it is. */
   clock: Clock = realClock
 ): Promise<StoreService> => {
+  const storage = new MemoryReplicaStorage()
   const store = new StoreService(
     api,
     logger,
-    undefined,
+    // Kept on the device, as the page keeps it.
+    () => Promise.resolve(storage),
     undefined,
     "test",
     { set: () => undefined, clear: () => undefined },

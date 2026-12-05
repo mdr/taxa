@@ -16,6 +16,7 @@ import { FakeModeStore } from "../test-support/fake-mode-store.ts"
 import { FakeScheduler } from "../test-support/fake-scheduler.ts"
 import { testTelemetry, type TestTelemetry } from "../test-support/test-telemetry.ts"
 import { NoticeType, UNDO_NOTICE_MS, UndoService } from "./undo-service.ts"
+import { MemoryReplicaStorage } from "../test-support/memory-replica-storage.ts"
 
 interface Setup {
   matt: TestUser
@@ -36,7 +37,8 @@ const makeUndoService = async (server: InProcessServer): Promise<Setup> => {
   const scheduler = new FakeScheduler()
   const telemetry = testTelemetry()
   const api = new SlowApi(matt.client)
-  const store = new StoreService(api, telemetry.logger, undefined, undefined, "test", {
+  const storage = new MemoryReplicaStorage()
+  const store = new StoreService(api, telemetry.logger, () => Promise.resolve(storage), undefined, "test", {
     set: () => undefined,
     clear: () => undefined
   })
