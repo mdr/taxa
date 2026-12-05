@@ -6,6 +6,12 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **The web app opens with no network.** Once it's been opened, the app's own files are kept on the device, so it opens without a connection (it says it can't reach the server; your tasks offline come later). Nothing the API answers is kept.
+- **Updates arrive by themselves, without losing what you're writing.** The app checks for a new version when it comes back into view and every hour. With nothing being written it updates at once, or as soon as it's out of sight; while you're writing it shows "A new version of Taxa is ready" and waits.
+- **What you're writing survives a reload.** A comment you haven't sent comes back after a reload or an update, and notes you were in the middle of are saved. They're kept on the device until they're sent or saved.
+
 ## 0.17.0 (2026-12-05)
 
 ### New

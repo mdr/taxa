@@ -10,6 +10,7 @@ import { createServiceContext, useService, useServiceState } from "../../service
 import type { UndoActions } from "../../undo/undo-service.ts"
 import type { Analytics } from "../../telemetry/analytics.ts"
 import { ANALYTICS_CODES, type AnalyticsCode } from "../../telemetry/codes.ts"
+import type { Drafts } from "../../local/drafts.ts"
 
 export interface CommentsApi {
   addComment: (ref: string, request: AddCommentRequest, idempotencyKey?: string) => Promise<Comment>
@@ -52,6 +53,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
   readonly #refresh: () => Promise<void>
   readonly #analytics: Analytics
   readonly #modes: NotesModeStore
+  readonly #drafts: Drafts | undefined
 
   /** `refresh` reloads the comments shown, once they've changed. */
   constructor(
@@ -60,7 +62,8 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     task: Pick<Task, "id" | "ref">,
     refresh: () => Promise<void>,
     analytics: Analytics,
-    modes: NotesModeStore
+    modes: NotesModeStore,
+    drafts?: Drafts
   ) {
     super({ mode: modes.load(), draft: "", posting: false, editing: undefined, problem: undefined })
     this.#api = api
@@ -69,9 +72,24 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     this.#refresh = refresh
     this.#analytics = analytics
     this.#modes = modes
+    this.#drafts = drafts
+    // A comment written and not sent before the page went comes back, unless writing has begun again.
+    void drafts?.recall(this.#draftKey).then((text) => {
+      if (text !== undefined && this.state.draft === "") this.setState({ draft: text })
+    })
   }
 
-  readonly write = (draft: string): void => this.setState({ draft })
+  /** What an unsent comment on this task is kept under across a reload. */
+  get #draftKey(): string {
+    return `comment:${this.#task.id}`
+  }
+
+  readonly write = (draft: string): void => {
+    // The editor reports its text as it's made, before anything's written: that's no change, and keeps a draft.
+    if (draft === this.state.draft) return
+    this.setState({ draft })
+    this.#drafts?.keep(this.#draftKey, draft)
+  }
 
   /** Adds the comment written so far, if there's anything in it. */
   readonly post = async (): Promise<void> => {
@@ -88,6 +106,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
         })
         this.#track(ANALYTICS_CODES.comment.added, "commented", added)
         this.setState({ draft: "" })
+        this.#drafts?.forget(this.#draftKey)
       },
       () => this.setState({ posting: false })
     )

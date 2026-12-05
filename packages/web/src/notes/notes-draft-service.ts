@@ -1,8 +1,15 @@
 import { normaliseNotes } from "./notes-markdown.ts"
 import { NotesMode, type NotesModeStore } from "./notes-mode.ts"
 import { AbstractService } from "../services/abstract-service.ts"
+import type { Drafts } from "../local/drafts.ts"
 import type { Analytics } from "../telemetry/analytics.ts"
 import { ANALYTICS_CODES } from "../telemetry/codes.ts"
+
+/** Where a record's unsaved notes are kept, and under what. */
+export interface KeptDraft {
+  drafts: Drafts
+  key: string
+}
 
 /** Notes for the formatted editor to show in place of what it has: a new object each time. */
 interface ShownNotes {
@@ -45,15 +52,34 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
   readonly #save: (notes: string) => void
   readonly #modes: NotesModeStore
   readonly #analytics: Analytics
+  readonly #kept: KeptDraft | undefined
   /** The draft when the person went into the notes, to tell whether they wrote anything. */
   #draftOnEntering = ""
 
-  constructor(notes: string, save: (notes: string) => void, modes: NotesModeStore, analytics: Analytics) {
+  /** `kept`: where unsaved notes are kept across a reload; brought back and saved if they were left there. */
+  constructor(
+    notes: string,
+    save: (notes: string) => void,
+    modes: NotesModeStore,
+    analytics: Analytics,
+    kept?: KeptDraft
+  ) {
     const saved = normaliseNotes(notes)
     super({ mode: modes.load(), saved, draft: saved, source: saved, writing: false, shown: { notes: saved } })
     this.#save = save
     this.#modes = modes
     this.#analytics = analytics
+    this.#kept = kept
+    if (kept) void kept.drafts.recall(kept.key).then(this.#bringBack)
+  }
+
+  /** Notes written and not saved before the page went: finished now, as leaving them would have. */
+  readonly #bringBack = (text: string | undefined): void => {
+    if (text === undefined || this.state.writing) return
+    const notes = normaliseNotes(text)
+    this.setState({ draft: notes, source: notes, shown: { notes } })
+    this.#saveDraft()
+    this.#kept?.drafts.forget(this.#kept.key)
   }
 
   readonly startWriting = (): void => {
@@ -67,6 +93,7 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     if (draft === this.#draftOnEntering && draft !== saved) {
       // Nothing written, so a change received meanwhile isn't overwritten: it's shown.
       this.setState({ draft: saved, source: saved, shown: { notes: saved } })
+      this.#keep()
       return
     }
     this.#saveDraft()
@@ -74,12 +101,18 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
   }
 
   readonly write = (notes: string): void => {
+    // The editor reports its text as it's made, before anything's written: that's no change, and keeps a draft.
+    if (notes === this.state.draft) return
     this.setState({ draft: notes })
+    this.#keep()
     // Ticking a checklist item doesn't put you in the notes, so there's no leaving to wait for.
     if (!this.state.writing) this.#saveDraft()
   }
 
-  readonly writeSource = (text: string): void => this.setState({ source: text, draft: normaliseNotes(text) })
+  readonly writeSource = (text: string): void => {
+    this.setState({ source: text, draft: normaliseNotes(text) })
+    this.#keep()
+  }
 
   readonly receive = (notes: string): void => {
     const incoming = normaliseNotes(notes)
@@ -108,5 +141,14 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     if (draft === saved) return
     this.setState({ saved: draft })
     this.#save(draft)
+    this.#keep()
+  }
+
+  /** Keeps the notes while they differ from what's saved, and forgets them once they don't. */
+  #keep(): void {
+    if (!this.#kept) return
+    const { draft, saved } = this.state
+    if (draft === saved) this.#kept.drafts.forget(this.#kept.key)
+    else this.#kept.drafts.keep(this.#kept.key, draft)
   }
 }

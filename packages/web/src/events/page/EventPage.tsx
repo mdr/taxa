@@ -103,6 +103,7 @@ export const EventPage = ({ id }: { id: EventId }) => {
       )}
       <NotesEditor
         key={event.id}
+        draftKey={`notes:${event.id}`}
         notes={event.notes}
         save={(notes) => change({ type: EventChangeType.UPDATE, request: { set: { notes } } })}
       />

@@ -28,6 +28,7 @@ import { CommentsContext, CommentsService } from "../comments/comments-service.t
 import { MarkdownView } from "../../notes/MarkdownView.tsx"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { hiddenCount, timeline, TimelineEntryType, type TimelineEntry } from "./timeline.ts"
+import { appDrafts } from "../../local/app-drafts.ts"
 
 interface RowContext {
   today: IsoDate
@@ -129,7 +130,8 @@ export const ActivityList = ({
         task,
         () => queryClient.invalidateQueries({ queryKey: queryKeys.comments(task.id) }),
         appAnalytics,
-        localNotesModeStore
+        localNotesModeStore,
+        appDrafts
       )
   )
   const [all, setAll] = useState(false)

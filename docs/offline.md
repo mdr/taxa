@@ -1616,6 +1616,50 @@ checklist for the first time.
 **Unlocks:** the app opens with no network, and updates reach phones
 predictably.
 
+_As built:_
+
+- **The worker:** `vite-plugin-pwa` 2, `generateSW`, `registerType:
+  "prompt"`, registered by `src/update/service-worker.ts` in built apps
+  only. It precaches the build's files (about 1.5 MB, 19 files), falls back
+  to `index.html` for navigation, and leaves `/api` and `/auth` to the
+  network. `public/manifest.webmanifest` stays the manifest.
+- **Checking:** `registration.update()` on becoming visible and hourly. The
+  stream's `hello` doesn't exist yet, so "a different build" isn't a check
+  yet; it comes with the feed.
+- **Applying:** `UpdateService` (`src/update/update-service.ts`). A waiting
+  worker, or a 426, updates at once if nothing on the page is being
+  written, or when the page goes out of sight; otherwise the notice shows
+  and waits. Drafts are written before it reloads. A second automatic
+  update within a minute shows the notice instead, so a server that keeps
+  refusing can't loop the page. Another tab taking the new worker reloads
+  this one (`controllerchange`). Whether anyone's writing is per tab: a tab
+  that's idle can take the new worker while another is mid-edit, which then
+  reloads with its draft kept.
+- **Drafts:** `src/local/`. The person's database is `taxa-<userId>`
+  (`LOCAL_SCHEMA` 1, one store, `drafts`), opened as the app starts; without
+  IndexedDB (some private windows) drafts are kept for the page only. Each
+  change is written at once, in order. Notes being written and an unsent
+  comment are kept; notes found kept after a reload are saved, as leaving
+  them would have; a comment comes back into its box. `taxa.lastPerson` in
+  `localStorage` names whose database to open with no server.
+- **Tests:** unit tests for drafts and the update rules; a browser test that
+  a comment and notes survive a reload; and the built app with its worker,
+  served by the test's server (`browser/fixtures/built-app.ts`), opening
+  with the server gone.
+- **Not done here:** the iPhone checklist, which needs Matt's phone (below);
+  persistent storage (`navigator.storage.persist()`), which matters once
+  there's a replica to keep.
+
+**The iPhone checklist** (Home Screen app, after a deploy):
+
+1. Open Taxa on wifi, close it, then open it in aeroplane mode: it should
+   open and say it can't reach the server.
+2. Deploy a new version; open Taxa from the background: within a moment it
+   should be on the new version (something the release changed shows).
+3. Start a comment, deploy, bring Taxa back: the notice should show; after
+   Update the comment should still be in its box.
+4. Signing in from the installed app still returns into it.
+
 ### Stage 2: the replica (L)
 
 - **2a, server (M).** The change log and its lock, the feed, the snapshot,

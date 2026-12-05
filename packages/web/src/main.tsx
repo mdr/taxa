@@ -7,9 +7,16 @@ import { appLogger } from "./telemetry/app-telemetry.ts"
 import { LOG_CODES } from "./telemetry/codes.ts"
 import { logUncaughtErrors } from "./telemetry/error-listeners.ts"
 import { startTheme } from "./settings/theme.ts"
+import { startServiceWorker } from "./update/service-worker.ts"
+import { appDrafts, openDrafts } from "./local/app-drafts.ts"
 
 logUncaughtErrors(window, appLogger)
 startTheme()
+openDrafts()
+// What's being written is kept as the page goes: a reload, an update, the app closed.
+window.addEventListener("pagehide", () => void appDrafts.flush())
+// Built only: the development server serves files as they change.
+if (import.meta.env.PROD) startServiceWorker()
 appLogger.info(LOG_CODES.app.started, "the app started", { path: window.location.pathname })
 
 const root = document.getElementById("root")

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { notesEditorTestIds } from "./NotesEditorTestIds.ts"
 import { MarkdownEditor, type EditorKeyContext, type MarkdownEditorHandle } from "./editor/MarkdownEditor.tsx"
 import { NotesDraftService } from "./notes-draft-service.ts"
+import { appDrafts } from "../local/app-drafts.ts"
 import { localNotesModeStore } from "./notes-mode.ts"
 import { useServiceState } from "../services/service-hooks.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
@@ -18,8 +19,19 @@ const leaveOnKey = (event: KeyboardEvent, { blur }: EditorKeyContext): boolean =
  * Notes, edited formatted or as Markdown, and saved as Markdown when you
  * leave them. Opening notes an agent wrote never rewrites them; only an edit does.
  */
-export const NotesEditor = ({ notes, save }: { notes: string; save: (notes: string) => void }) => {
-  const [draft] = useState(() => new NotesDraftService(notes, save, localNotesModeStore, appAnalytics))
+export const NotesEditor = ({
+  notes,
+  save,
+  draftKey
+}: {
+  notes: string
+  save: (notes: string) => void
+  /** What unsaved notes are kept under across a reload: `notes:<record id>`. */
+  draftKey: string
+}) => {
+  const [draft] = useState(
+    () => new NotesDraftService(notes, save, localNotesModeStore, appAnalytics, { drafts: appDrafts, key: draftKey })
+  )
   const mode = useServiceState(draft, (state) => state.mode)
   const source = useServiceState(draft, (state) => state.source)
   const shown = useServiceState(draft, (state) => state.shown)

@@ -11,6 +11,14 @@ export const LOG_CODES = {
     requestFailed: "api.requestFailed",
     changesLost: "api.changesLost"
   },
+  local: {
+    unavailable: "local.unavailable"
+  },
+  update: {
+    ready: "update.ready",
+    applying: "update.applying",
+    failed: "update.failed"
+  },
   task: {
     changeRefused: "task.changeRefused"
   },

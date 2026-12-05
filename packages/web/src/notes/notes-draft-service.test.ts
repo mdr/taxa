@@ -4,6 +4,7 @@ import { NotesMode } from "./notes-mode.ts"
 import { FakeModeStore } from "../test-support/fake-mode-store.ts"
 import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 import { testTelemetry, type TestTelemetry } from "../test-support/test-telemetry.ts"
+import { Drafts, memoryDraftStore } from "../local/drafts.ts"
 
 const makeNotesDraftService = (
   notes = "",
@@ -149,5 +150,27 @@ describe("NotesDraftService, with changes from elsewhere", () => {
     service.finishWriting()
     expect(saves).toEqual([])
     expect(service.state.shown).toEqual({ notes: "From Claude" })
+  })
+
+  it("keeps notes being written until they're saved, and finishes them after a reload", async () => {
+    const store = memoryDraftStore()
+    const drafts = new Drafts(store)
+    const telemetry = testTelemetry()
+    const before = new NotesDraftService("", () => undefined, new FakeModeStore(), telemetry.analytics, {
+      drafts,
+      key: "notes:H-1"
+    })
+    before.startWriting()
+    before.write("Ring the plumber")
+    expect(drafts.editing).toBe(true)
+    await drafts.flush()
+
+    const saves: string[] = []
+    const after = new NotesDraftService("", (saved) => saves.push(saved), new FakeModeStore(), telemetry.analytics, {
+      drafts: new Drafts(store),
+      key: "notes:H-1"
+    })
+    await expect.poll(() => saves).toEqual(["Ring the plumber"])
+    expect(after.state.shown).toEqual({ notes: "Ring the plumber" })
   })
 })

@@ -2,7 +2,8 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
-import { appUpdate, isClientTooOld } from "../update/update-service.ts"
+import { appUpdate } from "../update/app-update.ts"
+import { isClientTooOld } from "../update/update-service.ts"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 
 const requestFailed = (error: Error): void => {

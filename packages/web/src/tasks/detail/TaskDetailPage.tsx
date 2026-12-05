@@ -193,6 +193,7 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
         )}
         <NotesEditor
           key={task.id}
+          draftKey={`notes:${task.id}`}
           notes={task.notes}
           save={(notes) => change({ type: TaskChangeType.UPDATE, request: { set: { notes } } })}
         />

@@ -1,6 +1,7 @@
 import { defineConfig, lazyPlugins } from "vite-plus"
 import type { Plugin } from "vite-plus"
 import react from "@vitejs/plugin-react"
+import { VitePWA } from "vite-plugin-pwa"
 import { generateAll, writeDeclaration } from "./scripts/css-module-types.ts"
 
 // Overridable so a second pair of dev servers can run beside the first.
@@ -22,8 +23,24 @@ const cssModuleTypes: Plugin = {
   }
 }
 
+// The service worker (src/update/service-worker.ts): it keeps the built app's
+// own files, so the app opens with no network, and never touches the API or
+// signing in. A new version waits until the app takes it ("prompt").
+const serviceWorker = VitePWA({
+  registerType: "prompt",
+  injectRegister: false,
+  // public/manifest.webmanifest, linked from index.html.
+  manifest: false,
+  workbox: {
+    globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
+    navigateFallback: "/index.html",
+    navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/auth(\/|$)/],
+    cleanupOutdatedCaches: true
+  }
+})
+
 export default defineConfig({
-  plugins: lazyPlugins(() => [react(), cssModuleTypes]),
+  plugins: lazyPlugins(() => [react(), cssModuleTypes, serviceWorker]),
   server: {
     port: webPort,
     strictPort: true,
