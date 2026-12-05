@@ -106,6 +106,9 @@ export class TaxaApiError extends Error {
   }
 }
 
+/** A problem as Taxa answers one, whatever its type. */
+const UnknownProblemSchema = z.object({ type: z.string(), message: z.string() })
+
 interface RequestOptions {
   method?: string
   body?: unknown
@@ -404,12 +407,15 @@ export class TaxaClient {
       return result
     }
     const problem = ProblemSchema.safeParse(json)
+    if (problem.success) throw new TaxaApiError(response.status, problem.data)
+    // Taxa's, of a type a newer server knows and this doesn't: taken by its status, with its message.
+    const unknown = UnknownProblemSchema.safeParse(json)
+    if (unknown.success)
+      throw new TaxaApiError(response.status, { type: ProblemType.INVALID_REQUEST, message: unknown.data.message })
     throw new TaxaApiError(
       response.status,
-      problem.success
-        ? problem.data
-        : { type: ProblemType.INVALID_REQUEST, message: `The server answered ${response.status}.` },
-      problem.success
+      { type: ProblemType.INVALID_REQUEST, message: `The server answered ${response.status}.` },
+      false
     )
   }
 }

@@ -36,8 +36,10 @@ export class Settling {
   }
 
   /** The feed's been read since: the server's copy has what the effects did. */
-  caughtUp(): void {
+  caughtUp(): boolean {
+    const held = this.#held.size > 0
     this.#held.clear()
+    return held
   }
 
   /** The server's copy, with what's held over it where the server's is older; what it's caught up with, let go. */

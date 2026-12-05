@@ -188,7 +188,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
 
   /** Queues again a change taken back before it was sent, as it was asked: a redo of it. */
   readonly again = <K extends KindName>(taken: QueuedOp): Promise<Made<K>> =>
-    this.change(taken.kind as K, taken.type, taken.record, taken.request, { said: true })
+    this.change(taken.kind as K, taken.type, taken.record, taken.request, { said: true, undoes: taken.undoes })
   readonly retry = (id: string): void => this.#outbox.retry(id)
   readonly discard = (id: string): void => this.#outbox.discard(id)
   readonly dismissNotice = (): void => this.setState({ notice: undefined })
@@ -221,7 +221,9 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   readonly reached = (): void => this.#connection?.reached()
   readonly unreachable = (): void => this.#connection?.unreachable()
   readonly notice = (text: string): void => this.setState({ notice: text })
-  readonly stopped = (reason: StoreState["stopped"]): void => this.setState({ stopped: reason })
+  readonly stopped = (reason: StoreState["stopped"]): void => {
+    if (this.state.stopped !== reason) this.setState({ stopped: reason })
+  }
 
   /** What's shown, worked out again: the server's copy, with what's queued here applied over it. */
   #show(): void {
@@ -309,7 +311,8 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       if (!(await this.#outbox.send())) return
       if (this.#feedId === undefined) await this.#copyEverything()
       else await this.#readFeed()
-      this.#settling.caughtUp()
+      // Effects held till now are let go: what's shown is the server's copy again.
+      if (this.#settling.caughtUp()) this.#show()
       this.#connection?.reached()
       this.setState({ caughtUpAt: this.#clock.now() })
     } catch (error) {
@@ -356,10 +359,11 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       const change = new RecordsChange(this.#replica ?? NO_RECORDS)
       const joined = applyFeed(change, page.records, this.#unreadable)
       if (change.changed) this.#setReplica(change.records)
+      // Copied before the cursor's kept past where it was joined, or a failure would leave its records out for good.
+      for (const domain of joined) await this.#copyDomain(domain)
       const moved = page.cursor !== this.#cursor
       this.#cursor = page.cursor
       if (change.changed || moved) await this.#keep(change)
-      for (const domain of joined) await this.#copyDomain(domain)
       if (!page.more) return
     }
   }

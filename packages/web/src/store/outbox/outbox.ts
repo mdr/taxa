@@ -218,9 +218,15 @@ export class Outbox {
     return op
   }
 
-  /** Tries a parked change again. */
+  /** Tries a parked change again, and, if it would make something, those parked for relying on it. */
   readonly retry = (id: string): void => {
-    void this.#replace(id, (op) => ({ ...op, parked: undefined, attempts: 0 }))
+    const op = this.#queue.find((each) => each.id === id)
+    if (!op) return
+    const made = this.#creates(op.kind, op.type) ? op.record : undefined
+    for (const each of this.#queue.filter(
+      (other) => other.id === id || (made !== undefined && other.parked && other.needs.includes(made))
+    ))
+      void this.#replace(each.id, (queued) => ({ ...queued, parked: undefined, attempts: 0 }))
     this.#host.wake()
   }
 
@@ -237,9 +243,8 @@ export class Outbox {
 
   /** Sending can go again: they've signed in, or updated. */
   readonly resume = (): void => {
-    if (!this.#stopped) return
+    // What stopped it is still said till a change gets through.
     this.#stopped = false
-    this.#host.stopped(undefined)
   }
 
   /**
@@ -286,6 +291,7 @@ export class Outbox {
         base: textBase(op)
       })
       this.#host.reached()
+      this.#host.stopped(undefined)
       if (this.#away) this.#sentAfterAway++
       // Out of the queue as its answer goes into the copy, in one step, so what's shown doesn't apply it twice.
       this.#gone.add(op.id)

@@ -134,6 +134,11 @@ export interface UndoActions extends ChangeHistory {
 const PENDING_REF = /\b[A-Z0-9]+-…/
 
 /** The ref in a record the server's answered with, if it has one. */
+const versionOf = (record: unknown): Version | undefined => {
+  const version = (record as { version?: unknown } | undefined)?.version
+  return typeof version === "number" ? version : undefined
+}
+
 const refOf = (record: unknown): string | undefined => {
   const ref = (record as { ref?: unknown } | undefined)?.ref
   return typeof ref === "string" ? ref : undefined
@@ -239,17 +244,20 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
     for (const { id, undoes } of ops) {
       if (id === undefined || undoes === undefined) continue
       this.#store.answer(id).then(
-        ({ changes, record }) => this.#correct(id, { type: undoes.type, changes }, refOf(record)),
+        ({ changes, record }) => this.#correct(id, { type: undoes.type, changes }, refOf(record), versionOf(record)),
         () => undefined
       )
     }
   }
 
-  #correct(id: string, undoes: LoggedChange, ref: string | undefined): void {
+  /** A step's change as the server made it: what it changed, the task's number, and the version it really came to. */
+  #correct(id: string, undoes: LoggedChange, ref: string | undefined, version: Version | undefined): void {
     // A task added here is named by its number once the server's given it one.
     const named = (label: string): string => (ref === undefined ? label : label.replace(PENDING_REF, ref))
     const fix = <S extends TaskStep | CommentStep>(each: S): S =>
-      each.op.id === id ? { ...each, op: { id, undoes }, label: named(each.label) } : each
+      each.op.id === id
+        ? { ...each, version: version ?? each.version, op: { id, undoes }, label: named(each.label) }
+        : each
     const fixed = (steps: readonly Step[]): Step[] =>
       steps.map((each) => (each.type === StepType.GROUP ? { ...each, steps: each.steps.map(fix) } : fix(each)))
     this.setState({ undoable: fixed(this.state.undoable), redoable: fixed(this.state.redoable) })

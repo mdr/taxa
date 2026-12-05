@@ -182,6 +182,23 @@ describe("UndoService", () => {
     ])
   })
 
+  it("undoes, redoes and undoes again a change the server hasn't heard of, offline", async ({ server }) => {
+    const { api, store, undo, addTask } = await makeUndoService(server)
+    const tap = await addTask("Fix the tap")
+    api.unreachable = true
+    await undo.add(() => store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } }))
+    await store.pull()
+    const title = (): string | undefined => store.state.records?.[KindName.TASK].get(tap.id)?.title
+    await undo.undo()
+    expect([title(), store.state.queue]).toEqual(["Fix the tap", []])
+    await undo.redo()
+    expect([title(), store.state.queue.map(({ type }) => type)]).toEqual(["Fix the kitchen tap", ["UPDATE"]])
+    await store.pull()
+    await undo.undo()
+    expect([title(), store.state.queue]).toEqual(["Fix the tap", []])
+    expect(undo.state.notice?.type).not.toBe(NoticeType.REFUSED)
+  })
+
   it("undoes a change on offer wherever it is in the history", async ({ server }) => {
     const { undo, changes, addTask } = await makeUndoService(server)
     const tap = await addTask("Fix the tap")

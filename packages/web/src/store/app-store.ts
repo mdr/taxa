@@ -63,17 +63,40 @@ const choose = async (): Promise<ReplicaStorage> => {
     await appLocalDb()
     return watched(idbStorage(appLocalDb, closeLocalDb))
   } catch (error) {
+    // A newer build's upgraded it: this page is out of date, and reloads for the new build, once.
+    if (error instanceof DOMException && error.name === "VersionError" && reloadOnce())
+      return new Promise(() => undefined)
     appLogger.warn(LOG_CODES.local.unavailable, "the copy is kept for this page only", { error: String(error) })
     return NO_STORAGE
   }
+}
+
+const RELOADED = "taxa.reloadedForNewerCopy"
+
+/** Reloads, unless this tab's done so already for the same reason: false if it has. */
+const reloadOnce = (): boolean => {
+  try {
+    if (sessionStorage.getItem(RELOADED) ?? undefined) return false
+    sessionStorage.setItem(RELOADED, "1")
+  } catch {
+    return false
+  }
+  location.reload()
+  return true
 }
 
 /** The page's one copy of what its person can see, kept on the device. */
 export const appStore = new StoreService(taxaApi, appLogger, storage, appConnection, undefined, undefined, serverClock)
 
 // Back online, as the browser sees it: what's waiting goes at once, not at the next retry.
-globalThis.addEventListener("online", () => void appStore.pull())
+/** Tries again: sending too, if being signed out or too old stopped it, as they may have signed in or updated since. */
+const tryAgain = (): void => {
+  appStore.resume()
+  void appStore.pull()
+}
+
+globalThis.addEventListener("online", tryAgain)
 // Back in view: caught up, with what other tabs queued, rather than waiting on the live stream, which iOS drops while it's hidden.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void appStore.pull()
+  if (document.visibilityState === "visible") tryAgain()
 })

@@ -292,4 +292,34 @@ describe("changes made on the device", () => {
     expect(store.state.queue).toEqual([])
     expect(shown(store)?.title).toBe("Fix the tap")
   })
+
+  it("tried again after being parked take with them those parked for relying on them", async () => {
+    const api = new FakeStoreApi()
+    api.respond = refusing(400, ProblemType.INVALID_REQUEST)
+    const store = await started(api)
+    const made = await store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000bb", {
+      title: "Put the bins out"
+    })
+    await store.change(KindName.TASK, "STATUS", made.value.id, { status: TaskStatus.DONE })
+    await store.pull()
+    expect(store.state.queue.map(({ parked }) => parked !== undefined)).toEqual([true, true])
+
+    api.respond = refusing(503, ProblemType.INVALID_REQUEST)
+    store.retry(made.id)
+    expect(store.state.queue.map(({ parked }) => parked !== undefined)).toEqual([false, false])
+  })
+
+  it("stopped by being signed out say so till one gets through", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.respond = refusing(401, ProblemType.UNAUTHENTICATED)
+    const store = await started(api)
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.pull()
+    store.resume()
+    expect(store.state.stopped).toBe("SIGNED_OUT")
+    api.respond = takesTitles(tap)
+    await store.pull()
+    expect(store.state.stopped).toBeUndefined()
+  })
 })
