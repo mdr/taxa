@@ -82,7 +82,6 @@ const ShownTasks = ({
   list,
   search,
   tasks,
-  fresh,
   groups,
   today,
   domains,
@@ -94,8 +93,6 @@ const ShownTasks = ({
   search: string
   /** Undefined while they're fetched. */
   tasks: readonly Task[] | undefined
-  /** Fetched since the list was opened: before, they may be what was kept from an earlier visit, out of date. */
-  fresh: boolean
   /** Under headings, if so. */
   groups: readonly TaskGroup[] | undefined
   today: IsoDate
@@ -106,7 +103,7 @@ const ShownTasks = ({
   const listed = useRef<HTMLUListElement>(null)
   useListMotion(
     () => listed.current ?? undefined,
-    useRemoteChanges(`${JSON.stringify(list)} ${search}`, groups || !fresh ? undefined : tasks)
+    useRemoteChanges(`${JSON.stringify(list)} ${search}`, groups ? undefined : tasks)
   )
   return groups ? (
     <div data-testid={taskListPageTestIds.tasks}>
@@ -317,7 +314,6 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
               list={list}
               search={`${search}?${viewSearch}`}
               tasks={shown}
-              fresh={tasks.isFetchedAfterMount}
               groups={groups}
               today={today}
               domains={domains.data ?? []}

@@ -1,6 +1,6 @@
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { TaskStatus } from "@taxa/shared/tasks/task"
-import type { UseQueryResult } from "@tanstack/react-query"
+import type { Loaded } from "../../../store/store-hooks.ts"
 import type { Task } from "@taxa/shared/tasks/task"
 import { useTasks } from "../../task-queries.ts"
 import { listSearch, type ListSearchResult } from "../list-search.ts"
@@ -19,7 +19,7 @@ export interface ViewedList {
   changeView: (view: ListView) => void
   /** The address's search, for what changes when the view does. */
   viewSearch: string
-  tasks: UseQueryResult<Task[]>
+  tasks: Loaded<Task[]>
   found: ListSearchResult
   /** The tasks under headings, if the view groups them. */
   groups: TaskGroup[] | undefined

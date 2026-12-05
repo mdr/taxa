@@ -102,6 +102,7 @@ export const visibleTasksAfter = async (
       db,
       userId,
       and(
+        eq(tasks.uncreated, false),
         after === undefined ? undefined : gt(tasks.id, after),
         domainId === undefined ? undefined : eq(tasks.domainId, domainId)
       )

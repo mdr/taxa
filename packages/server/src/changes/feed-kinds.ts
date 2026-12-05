@@ -51,8 +51,12 @@ const withIds = <T extends { id: string }>(values: T[]): { id: string; value: T 
   values.map((value) => ({ id: value.id, value }))
 
 const TASKS: FeedKind = {
+  // One taken back by an undo is gone: it isn't in the bin either.
   read: (tx, viewer, id) =>
-    seen(async () => taskFrom(tx, await findTask(tx, viewer.user.id, { type: "ID", id: id as TaskId }))),
+    seen(async () => {
+      const found = await findTask(tx, viewer.user.id, { type: "ID", id: id as TaskId })
+      return found.row.uncreated ? undefined : taskFrom(tx, found)
+    }),
   page: async (tx, viewer, { after: from, limit, domainId }) =>
     withIds(
       await tasksOf(

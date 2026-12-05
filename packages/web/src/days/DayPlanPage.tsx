@@ -1,6 +1,5 @@
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { carriedOverText, When } from "@taxa/shared/tasks/when"
-import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { Link } from "wouter"
 import styles from "../sessions/Session.module.css"
@@ -8,7 +7,6 @@ import { PlanEditor, type PlanRow } from "../sessions/plan/PlanEditor.tsx"
 import { QuickCapture } from "../tasks/list/QuickCapture.tsx"
 import type { PlannedEntry } from "../sessions/plan/session-plan-service.ts"
 import { minutesText } from "../sessions/session-text.ts"
-import { queryKeys } from "../api/query-keys.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import { useToday } from "../dates/use-today.ts"
 import { useServiceState } from "../services/service-hooks.ts"
@@ -20,6 +18,7 @@ import { daySuggestions } from "./day-suggestions.ts"
 import { DayPlanService } from "./day-plan-service.ts"
 import { dayPlanPageTestIds } from "./DayPlanPageTestIds.ts"
 import pageStyles from "./DayPlanPage.module.css"
+import { appStore } from "../store/app-store.ts"
 
 /** Each of today's tasks as the editor shows it: its place, and whether it's carried over. */
 const dayRows = (entries: readonly PlannedEntry[], today: IsoDate): PlanRow[] =>
@@ -49,13 +48,7 @@ const estimatedText = (entries: readonly PlannedEntry[]): string => {
 export const DayPlanPage = () => {
   const today = useToday()
   const changes = useTaskChanges()
-  const queryClient = useQueryClient()
-  const [plan] = useState(
-    () =>
-      new DayPlanService(taxaApi, changes, appAnalytics, today, () =>
-        queryClient.invalidateQueries({ queryKey: queryKeys.allTasks })
-      )
-  )
+  const [plan] = useState(() => new DayPlanService(taxaApi, changes, appAnalytics, today, () => appStore.pull()))
   const todayTasks = useTasks({ when: "TODAY" })
   const tasks = useTasks({})
   const entries = useServiceState(plan, (state) => state.entries)

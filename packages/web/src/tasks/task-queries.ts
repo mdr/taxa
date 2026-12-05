@@ -15,23 +15,51 @@ import type { Task } from "@taxa/shared/tasks/task"
 import { queryKeys } from "../api/query-keys.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import { useUndo } from "../undo/undo-service.ts"
+import { useMemo } from "react"
+import { KindName } from "@taxa/shared/kinds/kind"
+import { useToday } from "../dates/use-today.ts"
+import { useDomains } from "../domains/domain-queries.ts"
+import { useServiceState } from "../services/service-hooks.ts"
+import { appStore } from "../store/app-store.ts"
+import { failed, loaded, LOADING, useRecords, type Loaded } from "../store/store-hooks.ts"
+import { storedList, taskNamed } from "./stored-tasks.ts"
 
-/** The tasks a query finds; not asked for while `enabled` is false. */
-export const useTasks = (query: ListTasksQuery, enabled = true): UseQueryResult<Task[]> =>
-  useQuery({ queryKey: queryKeys.tasks(query), queryFn: () => taxaApi.tasks(query), enabled })
+/** The tasks a query finds, worked out from the page's copy; nothing while `enabled` is false. */
+export const useTasks = (query: ListTasksQuery, enabled = true): Loaded<Task[]> => {
+  const records = useServiceState(appStore, (state) => state.records)
+  const domains = useDomains().data
+  const today = useToday()
+  const asked = JSON.stringify(query)
+  return useMemo(
+    () =>
+      enabled && records && domains
+        ? storedList(records, domains, JSON.parse(asked) as ListTasksQuery, today)
+        : LOADING,
+    [enabled, records, domains, asked, today]
+  )
+}
 
-/** What a search finds, the last search's finds kept while the next one's are on their way, so they don't flicker. */
-export const useFoundTasks = (query: ListTasksQuery, enabled: boolean): UseQueryResult<Task[]> =>
-  useQuery({
-    queryKey: queryKeys.tasks(query),
-    queryFn: () => taxaApi.tasks(query),
-    enabled,
-    placeholderData: keepPreviousData
+/** What a search finds: worked out at once, so nothing flickers while it's typed. */
+export const useFoundTasks = (query: ListTasksQuery, enabled: boolean): Loaded<Task[]> => useTasks(query, enabled)
+
+/**
+ * A task, by ref or id, from the page's copy; asked of the server if it's
+ * not there (yet: one just made elsewhere comes with the next pull). Nothing
+ * while `enabled` is false.
+ */
+export const useTask = (ref: string, enabled = true): Loaded<Task> => {
+  const tasks = useRecords(KindName.TASK)
+  const stored = useMemo(() => (tasks ? taskNamed(tasks.values(), ref) : undefined), [tasks, ref])
+  const fetched = useQuery({
+    queryKey: queryKeys.task(ref),
+    queryFn: () => taxaApi.task(ref),
+    enabled: enabled && tasks !== undefined && stored === undefined
   })
-
-/** A task, by ref or id; not asked for while `enabled` is false. */
-export const useTask = (ref: string, enabled = true): UseQueryResult<Task> =>
-  useQuery({ queryKey: queryKeys.task(ref), queryFn: () => taxaApi.task(ref), enabled })
+  if (!enabled || !tasks) return LOADING
+  if (stored) return loaded(stored)
+  if (fetched.isError) return failed(fetched.error)
+  return fetched.data ? loaded(fetched.data) : LOADING
+}
 
 export const useActivity = (ref: string): UseQueryResult<Activity[]> =>
   useQuery({ queryKey: queryKeys.activity(ref), queryFn: () => taxaApi.activity(ref) })
@@ -57,10 +85,9 @@ export const useCreateTask = (): UseMutationResult<Task, Error, CreateTaskReques
   return useMutation({
     // A fresh key per capture, so a retried request can't add it twice.
     mutationFn: (request) => add(() => taxaApi.createTask(request, crypto.randomUUID())),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.allTasks }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.tags })
-      ])
+    onSuccess: (task) => {
+      appStore.put(KindName.TASK, task.id, task)
+      return queryClient.invalidateQueries({ queryKey: queryKeys.tags })
+    }
   })
 }

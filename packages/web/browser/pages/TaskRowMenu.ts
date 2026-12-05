@@ -53,8 +53,11 @@ export class TaskRowMenu extends PageObject {
     return this.#row.locator(`[data-testid="${optionListTestIds.option}"][data-value="${value}"]`)
   }
 
+  /** The menu's closed, or its row gone: a change that takes the task off the list takes it off at once. */
   async #closed(): Promise<void> {
-    await expect(this.#row.getByTestId(taskRowTestIds.menu)).toHaveAttribute("aria-expanded", "false")
+    await expect(
+      this.#row.getByTestId(taskRowTestIds.menu).and(this.#row.locator('[aria-expanded="true"]'))
+    ).toHaveCount(0)
   }
 
   /** What the menu says one thing about the task is now: `Priority`, `High`. */

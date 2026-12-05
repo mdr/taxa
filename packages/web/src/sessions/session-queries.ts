@@ -5,6 +5,7 @@ import { useMemo } from "react"
 import { queryKeys } from "../api/query-keys.ts"
 import { taxaApi } from "../api/taxa-api.ts"
 import type { SessionRunListener } from "./run/session-run-service.ts"
+import { appStore } from "../store/app-store.ts"
 
 /** Your session under way, if any: wrapped, as the query cache can't hold undefined. */
 export const useCurrentSession = (): UseQueryResult<CurrentSession> =>
@@ -17,8 +18,7 @@ export const useSession = (id: string): UseQueryResult<Session> =>
 export const sessionChanged = (queryClient: QueryClient, session: Session): void => {
   queryClient.setQueryData(queryKeys.session(session.id), session)
   queryClient.setQueryData<CurrentSession>(queryKeys.currentSession, { session: session.endedAt ? undefined : session })
-  void queryClient.invalidateQueries({ queryKey: queryKeys.allTasks })
-  void queryClient.invalidateQueries({ queryKey: queryKeys.allTask })
+  void appStore.pull()
   void queryClient.invalidateQueries({ queryKey: queryKeys.allActivity })
 }
 

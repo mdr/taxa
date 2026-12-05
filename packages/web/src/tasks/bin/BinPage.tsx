@@ -16,13 +16,10 @@ import { queryClient } from "../../app/query-client.ts"
 import { useServiceState } from "../../services/service-hooks.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
 import { BIN_KEEPS_DAYS } from "@taxa/shared/tasks/bin"
+import { appStore } from "../../store/app-store.ts"
 
 const refresh = async (): Promise<void> => {
-  await Promise.all(
-    [queryKeys.allTasks, queryKeys.allTask, queryKeys.allActivity].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey })
-    )
-  )
+  await Promise.all([appStore.pull(), queryClient.invalidateQueries({ queryKey: queryKeys.allActivity })])
 }
 
 /** Deleted tasks, the last deleted first, each with a way to bring it back or delete it for good. */

@@ -14,6 +14,12 @@ export const LOG_CODES = {
   local: {
     unavailable: "local.unavailable"
   },
+  sync: {
+    copied: "sync.copied",
+    pullFailed: "sync.pullFailed",
+    startedAgain: "sync.startedAgain",
+    unreadable: "sync.unreadable"
+  },
   update: {
     ready: "update.ready",
     applying: "update.applying",

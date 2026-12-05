@@ -1,7 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { TaskId } from "@taxa/shared/ids"
+import { KindName } from "@taxa/shared/kinds/kind"
 import type { Task } from "@taxa/shared/tasks/task"
 import { queryKeys } from "../../api/query-keys.ts"
+import type { StoreService } from "../../store/store-service.ts"
 
 /** What the page knows of tasks: the latest version it has seen, and how to show a newer one. */
 export interface TaskCache {
@@ -9,24 +11,13 @@ export interface TaskCache {
   show: (task: Task) => Promise<void>
 }
 
-/** The cache over TanStack Query's: tasks shown on their own, and in lists. */
-export const queryTaskCache = (queryClient: QueryClient): TaskCache => ({
-  latest: (id) => {
-    const single = queryClient.getQueriesData<Task>({ queryKey: queryKeys.allTask }).map(([, task]) => task)
-    const listed = queryClient
-      .getQueriesData<Task[]>({ queryKey: queryKeys.allTasks })
-      .flatMap(([, tasks]) => tasks ?? [])
-    return [...single, ...listed]
-      .filter((task): task is Task => task?.id === id)
-      .reduce<Task | undefined>((latest, task) => (latest && latest.version >= task.version ? latest : task), undefined)
-  },
+/** The cache over the page's copy, and over what's still asked of the server: a task's timeline, the tags, sessions. */
+export const storeTaskCache = (store: StoreService, queryClient: QueryClient): TaskCache => ({
+  latest: (id) => store.state.records?.[KindName.TASK].get(id),
   show: async (task) => {
-    // Never an older version over a newer: answers can come back out of order.
-    queryClient.setQueriesData<Task>({ queryKey: queryKeys.allTask }, (shown) =>
-      shown?.id === task.id && shown.version <= task.version ? task : shown
-    )
+    // The copy never takes an older version over a newer: answers can come back out of order.
+    store.put(KindName.TASK, task.id, task)
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.allTasks }),
       queryClient.invalidateQueries({ queryKey: queryKeys.allActivity }),
       queryClient.invalidateQueries({ queryKey: queryKeys.tags }),
       // A session shows its tasks: one deleted leaves it.

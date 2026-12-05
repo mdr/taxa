@@ -40,8 +40,8 @@ import { filedRequest } from "../filing/filing.ts"
 export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
   const query = useTask(taskRef)
   const page = useRef<HTMLElement>(null)
-  // What was kept from an earlier visit is caught up with, not pointed out.
-  useRemoteFieldTints(() => page.current ?? undefined, query.isFetchedAfterMount ? query.data : undefined)
+  // The copy is always current: what changes from here on is pointed out.
+  useRemoteFieldTints(() => page.current ?? undefined, query.data)
   const domains = useDomains()
   const changes = useTaskChanges()
   const { change: changeTask } = changes

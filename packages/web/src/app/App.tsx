@@ -39,7 +39,7 @@ import { taxaApi } from "../api/taxa-api.ts"
 import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
 import { queryCommentCache } from "../tasks/comments/comment-cache.ts"
-import { queryTaskCache } from "../tasks/changes/task-cache.ts"
+import { storeTaskCache } from "../tasks/changes/task-cache.ts"
 import { TaskChangesContext, TaskChangesService, useTaskChanges } from "../tasks/changes/task-changes-service.ts"
 import { realScheduler } from "../services/scheduler.ts"
 import { appAnalytics, appLogger } from "../telemetry/app-telemetry.ts"
@@ -69,6 +69,7 @@ import {
   useShortcutActions,
   useShortcuts
 } from "../shortcuts/shortcut-service.ts"
+import { appStore } from "../store/app-store.ts"
 
 const NotFound = () => (
   <section data-testid={appTestIds.notFound}>
@@ -197,7 +198,7 @@ export const App = () => {
     () =>
       new UndoService(
         taxaApi,
-        queryTaskCache(queryClient),
+        storeTaskCache(appStore, queryClient),
         queryCommentCache(queryClient),
         appAnalytics,
         realScheduler,
@@ -205,7 +206,7 @@ export const App = () => {
       )
   )
   const [taskChanges] = useState(
-    () => new TaskChangesService(taxaApi, queryTaskCache(queryClient), appAnalytics, appLogger, undo, order)
+    () => new TaskChangesService(taxaApi, storeTaskCache(appStore, queryClient), appAnalytics, appLogger, undo, order)
   )
   const [shortcuts] = useState(() => new ShortcutService(realScheduler, localShortcutSettings, appAnalytics))
   // Here, not on the planner's page, so a plan being made survives a look at one of its tasks.
