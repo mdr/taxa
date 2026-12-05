@@ -6,6 +6,7 @@ import {
   idFrom,
   print,
   stringOption,
+  NothingError,
   UsageError,
   type Command,
   type CommandContext,
@@ -29,10 +30,11 @@ const minutesOption = (values: OptionValues, name: string): number | undefined =
 const showSession = (context: CommandContext, session: Session): void =>
   print(context, session, () => sessionText(session, context.io.timeZone))
 
-/** Your session under way, or a usage error saying there isn't one. */
+/** Your session under way, or an error saying there isn't one. */
 const currentSession = async (context: CommandContext): Promise<Session> => {
   const session = await context.client.currentSession()
-  if (!session) throw new UsageError("You have no session under way: taxa session start --for MINUTES <ref>...")
+  if (!session)
+    throw new NothingError("You have no session under way. Start one with: taxa session start --for MINUTES <ref>...")
   return session
 }
 

@@ -7,7 +7,7 @@ import { DEFAULT_SERVER, DEFAULT_WEB, ExitCode, type CliIo } from "./cli-io.ts"
 import { WHOAMI_COMMAND } from "./commands/account-commands.ts"
 import { GENERIC_COMMANDS } from "./commands/generic-commands.ts"
 import { GROUPS } from "./commands/groups.ts"
-import { UsageError, type Command, type CommandGroup } from "./command.ts"
+import { NothingError, UsageError, type Command, type CommandGroup } from "./command.ts"
 import { FORMER_NAMES } from "./former-names.ts"
 import { healthCommand } from "./health-command.ts"
 import { reportApiError } from "./report-error.ts"
@@ -137,6 +137,10 @@ const runCommand = async (
     if (error instanceof UsageError) {
       io.stderr(`${error.message}\n\n${commandUsage(command, group)}`)
       return ExitCode.USAGE
+    }
+    if (error instanceof NothingError) {
+      io.stderr(`${error.message}\n`)
+      return ExitCode.NOT_FOUND
     }
     if (error instanceof TaxaApiError) return reportApiError(error, json, io, style)
     if (error instanceof TypeError && error.message === "fetch failed") {

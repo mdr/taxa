@@ -43,6 +43,9 @@ export interface CommandGroup {
 /** Thrown for a mistake in how the command was called; the CLI prints it with the command's usage. */
 export class UsageError extends Error {}
 
+/** Asked for something there isn't, such as a session when none is under way: said without the usage. */
+export class NothingError extends Error {}
+
 export const stringOption = (values: OptionValues, name: string): string | undefined => {
   const value = values[name]
   return typeof value === "string" ? value : undefined
