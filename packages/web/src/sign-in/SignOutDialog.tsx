@@ -3,6 +3,7 @@ import { useServiceState } from "../services/service-hooks.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { trackUi, UiEvent } from "../telemetry/ui-tracking.ts"
 import { appSignOut } from "./app-sign-out.ts"
+import { OFFLINE_SIGN_OUT } from "./sign-out-service.ts"
 import styles from "./SignOutDialog.module.css"
 import { signOutDialogTestIds } from "./SignOutDialogTestIds.ts"
 
@@ -41,6 +42,17 @@ const Question = ({ asking, problem }: { asking: number | undefined; problem: st
         >
           {asking === undefined ? "OK" : "Keep them"}
         </button>
+        {problem === OFFLINE_SIGN_OUT && (
+          <button
+            type="button"
+            className={styles.confirm}
+            onClick={() => void appSignOut.removeCopy()}
+            data-testid={signOutDialogTestIds.removeCopy}
+            data-track="SignOutDialog.removeCopy"
+          >
+            Remove the offline copy from this device
+          </button>
+        )}
         {asking !== undefined && (
           <button
             type="button"

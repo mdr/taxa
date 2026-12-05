@@ -88,13 +88,18 @@ export const createApp = async ({
 
   const app = taxaHono()
   if (corsOrigins) {
-    app.use("/api/*", cors({ origin: corsOrigins, credentials: true, exposeHeaders: ["ETag"] }))
+    app.use("/api/*", cors({ origin: corsOrigins, credentials: true, exposeHeaders: ["ETag", "Date"] }))
   }
   app.get(HEALTH_PATH, healthRoute(database, build, logger))
   app.openAPIRegistry.registerComponent("securitySchemes", "bearer", { type: "http", scheme: "bearer" })
   app.doc31(OPENAPI_PATH, {
     openapi: "3.1.0",
     info: { title: "Taxa", version: build, description: "Tasks for people and their agents." }
+  })
+  // The time by the server's own clock, which clients correct theirs by (docs/offline.md, "Time").
+  app.use("/api/*", async (context, next) => {
+    await next()
+    context.header("Date", new Date(clock.now()).toUTCString())
   })
   app.use("/api/*", clientMinimum(minimumClients, logger))
   app.use("/api/*", authenticate(db, logger, devUser, signIn && { cookies: signInCookies(signIn), clock }))

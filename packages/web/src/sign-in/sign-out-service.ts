@@ -9,7 +9,8 @@ export interface SignOutState {
 }
 
 /** Signing out offline can't end the session: the page can't clear the cookie that holds it. */
-export const OFFLINE_SIGN_OUT = "Can't sign out while Taxa can't reach the server. Try again once it can."
+export const OFFLINE_SIGN_OUT =
+  "Can't sign out while Taxa can't reach the server. Try again once it can, or remove the offline copy from this device now."
 
 /**
  * Signing out, which deletes what's kept on this device: what's unsent is
@@ -19,12 +20,24 @@ export const OFFLINE_SIGN_OUT = "Can't sign out while Taxa can't reach the serve
 export class SignOutService extends AbstractService<SignOutState> {
   readonly #store: Pick<StoreService, "pull" | "state">
   readonly #signOut: () => Promise<void>
+  readonly #forget: () => Promise<void>
 
-  /** `signOut` ends the session and forgets this device's copy; it rejects if the server can't be reached. */
-  constructor(store: Pick<StoreService, "pull" | "state">, signOut: () => Promise<void>) {
+  /**
+   * `signOut` ends the session and forgets this device's copy; it rejects if
+   * the server can't be reached. `forget` forgets the copy alone, as can be
+   * done offline.
+   */
+  constructor(store: Pick<StoreService, "pull" | "state">, signOut: () => Promise<void>, forget: () => Promise<void>) {
     super({ asking: undefined, problem: undefined })
     this.#store = store
     this.#signOut = signOut
+    this.#forget = forget
+  }
+
+  /** Offline, what's kept on this device is removed, though the session can't be ended till the server's reached. */
+  readonly removeCopy = async (): Promise<void> => {
+    this.setState({ asking: undefined, problem: undefined })
+    await this.#forget()
   }
 
   readonly ask = async (): Promise<void> => {

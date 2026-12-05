@@ -1,5 +1,6 @@
 import { taxaApi } from "../api/taxa-api.ts"
-import { appLocalDb } from "../local/app-local-db.ts"
+import { appLocalDb, closeLocalDb } from "../local/app-local-db.ts"
+import { serverClock } from "../api/server-clock.ts"
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
 import { idbStorage, NO_STORAGE, type ReplicaStorage } from "./replica-storage.ts"
@@ -59,8 +60,8 @@ const watched = (storage: ReplicaStorage): ReplicaStorage => ({
 
 const choose = async (): Promise<ReplicaStorage> => {
   try {
-    const db = await appLocalDb()
-    return watched(idbStorage(() => Promise.resolve(db)))
+    await appLocalDb()
+    return watched(idbStorage(appLocalDb, closeLocalDb))
   } catch (error) {
     appLogger.warn(LOG_CODES.local.unavailable, "the copy is kept for this page only", { error: String(error) })
     return NO_STORAGE
@@ -68,7 +69,7 @@ const choose = async (): Promise<ReplicaStorage> => {
 }
 
 /** The page's one copy of what its person can see, kept on the device. */
-export const appStore = new StoreService(taxaApi, appLogger, storage, appConnection)
+export const appStore = new StoreService(taxaApi, appLogger, storage, appConnection, undefined, undefined, serverClock)
 
 // Back online, as the browser sees it: what's waiting goes at once, not at the next retry.
 globalThis.addEventListener("online", () => void appStore.pull())

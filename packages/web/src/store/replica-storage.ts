@@ -56,7 +56,44 @@ const CURSOR = "cursor"
  * one transaction, so a cursor never says more is kept than is (a crash
  * between would lose changes for good).
  */
-export const idbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaStorage => ({
+/** Errors WebKit gives a transaction it aborted, or a connection it lost, as it suspends the app: reopened and run once more. */
+const LOST = new Set(["AbortError", "InvalidStateError", "UnknownError"])
+
+const lost = (error: unknown): boolean => error instanceof DOMException && LOST.has(error.name)
+
+/** Storage whose every call, failing as a lost connection does, closes the database (`reopen`) and runs once more. */
+const retriedOnce = (storage: ReplicaStorage, reopen: () => void): ReplicaStorage => {
+  const once =
+    <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      try {
+        return await call(...args)
+      } catch (error) {
+        if (!lost(error)) throw error
+        reopen()
+        return await call(...args)
+      }
+    }
+  return {
+    load: once(() => storage.load()),
+    save: once((saved: Parameters<ReplicaStorage["save"]>[0]) => storage.save(saved)),
+    replace: once((saved: Parameters<ReplicaStorage["replace"]>[0]) => storage.replace(saved)),
+    queued: once(() => storage.queued()),
+    queue: once((op: QueuedOp) => storage.queue(op)),
+    answered: once((id: string, record: StoredRecord | undefined) => storage.answered(id, record))
+  }
+}
+
+/** Changes that exist nowhere else are written to disk before they're taken as kept, not just to the browser's cache. */
+const STRICT = { durability: "strict" } as const
+
+/** The person's database; `reopen` closes it so the next call opens it afresh. */
+export const idbStorage = (
+  database: () => Promise<IDBPDatabase<LocalDb>>,
+  reopen: () => void = () => undefined
+): ReplicaStorage => retriedOnce(rawIdbStorage(database), reopen)
+
+const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaStorage => ({
   load: async () => {
     const db = await database()
     const tx = db.transaction(["records", "meta"], "readonly")
@@ -97,11 +134,12 @@ export const idbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): Repl
   },
   queued: async () => (await (await database()).getAll("outbox")).sort((a, b) => a.seq - b.seq),
   queue: async (op) => {
-    await (await database()).put("outbox", op)
+    const tx = (await database()).transaction("outbox", "readwrite", STRICT)
+    await Promise.all([tx.store.put(op), tx.done])
   },
   answered: async (id, record) => {
     const db = await database()
-    const tx = db.transaction(["records", "outbox"], "readwrite")
+    const tx = db.transaction(["records", "outbox"], "readwrite", STRICT)
     await Promise.all([
       ...(record ? [tx.objectStore("records").put(record)] : []),
       tx.objectStore("outbox").delete(id),

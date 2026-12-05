@@ -16,17 +16,69 @@ const lastPerson = (): string | undefined => {
 /** Who's signed in: asked of the server, or, without one, whoever was last. */
 const personId = async (): Promise<string> => {
   const me = await taxaApi.me().catch(() => undefined)
+  const last = lastPerson()
   if (me === undefined) {
-    const last = lastPerson()
     if (last === undefined) throw new Error("no one is known to be signed in")
     return last
   }
+  if (last !== undefined && last !== me.user.id) await leftBehind(last)
   try {
     localStorage.setItem(LAST_PERSON, me.user.id)
   } catch {
     // Not remembered; it's asked again next time.
   }
+  await forgetLapsed(me.user.id)
   return me.user.id
+}
+
+/** People whose session lapsed here while someone else signed in, and when: their unsent changes are kept for them. */
+const LEFT = "taxa.leftBehind"
+/** How long a lapsed person's unsent changes wait for them to sign in here again. */
+const KEPT_FOR_DAYS = 30
+
+const leftList = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(LEFT) ?? "{}") as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+
+const saveLeft = (left: Record<string, number>): void => {
+  try {
+    localStorage.setItem(LEFT, JSON.stringify(left))
+  } catch {
+    // Not remembered: their copy's kept till they're back, or the browser clears it.
+  }
+}
+
+/**
+ * Someone else signs in after `id`'s session lapsed: `id`'s copy of what
+ * they could see is cleared at once; their unsent changes are kept, unseen,
+ * for their next sign-in here (docs/offline.md, "A different person").
+ */
+const leftBehind = async (id: string): Promise<void> => {
+  try {
+    const database = await openLocalDb(id)
+    const tx = database.transaction(["records", "meta"], "readwrite")
+    await Promise.all([tx.objectStore("records").clear(), tx.objectStore("meta").clear(), tx.done])
+    database.close()
+    saveLeft({ ...leftList(), [id]: Date.now() })
+  } catch {
+    // Left as it was: it's theirs alone, and cleared next time.
+  }
+}
+
+/** Deletes the copies of those who haven't been back for 30 days; `back`, signing in now, is back. */
+const forgetLapsed = async (back: string): Promise<void> => {
+  const left = leftList()
+  const kept: Record<string, number> = {}
+  for (const [id, at] of Object.entries(left)) {
+    if (id === back) continue
+    if (Date.now() - at < KEPT_FOR_DAYS * 86_400_000) kept[id] = at
+    else await deleteDB(`taxa-${id}`).catch(() => undefined)
+  }
+  saveLeft(kept)
 }
 
 let opened: Promise<IDBPDatabase<LocalDb>> | undefined
@@ -35,14 +87,19 @@ let opened: Promise<IDBPDatabase<LocalDb>> | undefined
 export const appLocalDb = (): Promise<IDBPDatabase<LocalDb>> =>
   (opened ??= personId().then((id) => openLocalDb(id, makeWay)))
 
+/** Closes the database, so the next use opens it afresh: when the page is hidden or frozen, or WebKit's lost the connection. */
+export const closeLocalDb = (): void => {
+  void opened?.then((database) => database.close()).catch(() => undefined)
+  opened = undefined
+}
+
 /**
  * Another tab's signing out, deleting the copy, or a newer build's upgrading
  * it: this one closes it, so neither waits, and starts again, signed out or
  * on the newer build. What's being written is kept as drafts already.
  */
 const makeWay = (): void => {
-  void opened?.then((database) => database.close())
-  opened = undefined
+  closeLocalDb()
   location.reload()
 }
 
