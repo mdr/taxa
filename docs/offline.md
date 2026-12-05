@@ -739,8 +739,10 @@ through the hooks they already used: `useTasks`, `useTask`, `useComments`,
 by listing rules shared with the server (`shared/tasks/listing`,
 `shared/events/event-listing.ts`). A task or event not yet in the copy is
 asked of the server. Still asked of the server, and refetched on each
-change: timelines, occurrences, tags, domains, sessions and day plans
-(which the copy holds, but whose pages don't read it yet). Changes still go
+change: timelines, occurrences, tags and domains. Sessions come from the
+copy, each item's task filled in from the copy's tasks as it's read (a
+session holds its tasks as they were when it last changed); today's list
+takes its order from the copy's day plan. Changes still go
 straight to the API (the outbox is Stage 3); `useCreateTask` and
 `useAddEvent` put their answer in the copy.
 

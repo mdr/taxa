@@ -11,7 +11,7 @@ export interface TaskCache {
   show: (task: Task) => Promise<void>
 }
 
-/** The cache over the page's copy, and over what's still asked of the server: a task's timeline, the tags, sessions. */
+/** The cache over the page's copy, and over what's still asked of the server: a task's timeline, and the tags. */
 export const storeTaskCache = (store: StoreService, queryClient: QueryClient): TaskCache => ({
   latest: (id) => store.state.records?.[KindName.TASK].get(id),
   show: async (task) => {
@@ -19,9 +19,7 @@ export const storeTaskCache = (store: StoreService, queryClient: QueryClient): T
     store.put(KindName.TASK, task.id, task)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.allActivity }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.tags }),
-      // A session shows its tasks: one deleted leaves it.
-      queryClient.invalidateQueries({ queryKey: queryKeys.allSessions })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tags })
     ])
   }
 })
