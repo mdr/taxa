@@ -16,5 +16,6 @@ export const taxaApi = new TaxaClient({
   timeZone: browserTimeZone,
   client: { name: ClientName.WEB, version: webPackage.version, build: builtAs },
   changed: ownChanges.note,
-  fetch: serverClock.fetch
+  fetch: serverClock.fetch,
+  timeout: 30_000
 })

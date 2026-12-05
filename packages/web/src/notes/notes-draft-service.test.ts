@@ -85,6 +85,16 @@ describe("NotesDraftService", () => {
     expect(saves).toEqual(["Mine"])
   })
 
+  it("merges your writing with a change received meanwhile to another paragraph, keeping both", () => {
+    const { saves, service } = makeNotesDraftService("Washer size 15mm\n\nRing the plumber")
+    service.startWriting()
+    service.receive("Washer size 15mm\n\nRing the plumber\n\nBudget £300")
+    service.write("Washer size 22mm\n\nRing the plumber")
+    service.finishWriting()
+    expect(saves).toEqual(["Washer size 22mm\n\nRing the plumber\n\nBudget £300"])
+    expect(service.state.shown).toEqual({ notes: "Washer size 22mm\n\nRing the plumber\n\nBudget £300" })
+  })
+
   it("ignores receiving its own save back", () => {
     const { service } = makeNotesDraftService()
     service.startWriting()
@@ -172,5 +182,35 @@ describe("NotesDraftService, with changes from elsewhere", () => {
     })
     await expect.poll(() => saves).toEqual(["Ring the plumber"])
     expect(after.state.shown).toEqual({ notes: "Ring the plumber" })
+  })
+
+  it("merges notes kept across a reload with a change made since", async () => {
+    const store = memoryDraftStore()
+    const drafts = new Drafts(store)
+    const telemetry = testTelemetry()
+    const before = new NotesDraftService(
+      "Ring the plumber",
+      () => undefined,
+      new FakeModeStore(),
+      telemetry.analytics,
+      {
+        drafts,
+        key: "notes:H-1"
+      }
+    )
+    before.startWriting()
+    before.write("Ring the plumber on Monday")
+    await drafts.flush()
+    const kept = new Drafts(store)
+
+    const saves: string[] = []
+    new NotesDraftService(
+      "Washer size 15mm\n\nRing the plumber",
+      (saved) => saves.push(saved),
+      new FakeModeStore(),
+      telemetry.analytics,
+      { drafts: kept, key: "notes:H-1" }
+    )
+    await expect.poll(() => saves).toEqual(["Washer size 15mm\n\nRing the plumber on Monday"])
   })
 })

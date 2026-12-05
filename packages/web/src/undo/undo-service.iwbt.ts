@@ -165,6 +165,8 @@ describe("UndoService", () => {
     await undo.add(() =>
       store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000bb", { title: "Put the bins out" })
     )
+    // Tried, and not sent: while it's being sent, it might be, so it's undone by an undo of its own.
+    await store.pull()
     await undo.undo()
     expect(store.state.queue).toEqual([])
     expect(undo.state.notice?.text).toBe("Undid: Added H-…")

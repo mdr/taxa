@@ -1,5 +1,6 @@
 import type { IDBPDatabase } from "idb"
 import type { LocalDb } from "../local/local-db.ts"
+import { reopenedOnce } from "../local/reopened.ts"
 import type { QueuedOp } from "./outbox/queued-op.ts"
 
 /** A record as it's kept: its kind, its id, and its value as the server sent it. */
@@ -32,8 +33,12 @@ export interface ReplicaStorage {
   replace(saved: Saved): Promise<void>
   /** The changes not yet answered, in order. */
   queued(): Promise<QueuedOp[]>
-  /** Keeps a change, new or changed (tried, parked). */
+  /** Keeps a new change. */
   queue(op: QueuedOp): Promise<void>
+  /** Keeps a change tried or parked, if it's still kept: false if another tab's sent or taken it back meanwhile. */
+  requeue(op: QueuedOp): Promise<boolean>
+  /** Whether a change is still kept: not sent or taken back by another tab. */
+  has(id: string): Promise<boolean>
   /** A change answered: the record as the server answered, kept as it leaves the outbox, together. */
   answered(id: string, record: StoredRecord | undefined): Promise<void>
 }
@@ -45,6 +50,8 @@ export const NO_STORAGE: ReplicaStorage = {
   replace: () => Promise.resolve(),
   queued: () => Promise.resolve([]),
   queue: () => Promise.resolve(),
+  requeue: () => Promise.resolve(true),
+  has: () => Promise.resolve(true),
   answered: () => Promise.resolve()
 }
 
@@ -56,30 +63,18 @@ const CURSOR = "cursor"
  * one transaction, so a cursor never says more is kept than is (a crash
  * between would lose changes for good).
  */
-/** Errors WebKit gives a transaction it aborted, or a connection it lost, as it suspends the app: reopened and run once more. */
-const LOST = new Set(["AbortError", "InvalidStateError", "UnknownError"])
-
-const lost = (error: unknown): boolean => error instanceof DOMException && LOST.has(error.name)
-
 /** Storage whose every call, failing as a lost connection does, closes the database (`reopen`) and runs once more. */
 const retriedOnce = (storage: ReplicaStorage, reopen: () => void): ReplicaStorage => {
-  const once =
-    <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
-    async (...args: A): Promise<R> => {
-      try {
-        return await call(...args)
-      } catch (error) {
-        if (!lost(error)) throw error
-        reopen()
-        return await call(...args)
-      }
-    }
+  const once = <A extends unknown[], R>(call: (...args: A) => Promise<R>): ((...args: A) => Promise<R>) =>
+    reopenedOnce(call, reopen)
   return {
     load: once(() => storage.load()),
     save: once((saved: Parameters<ReplicaStorage["save"]>[0]) => storage.save(saved)),
     replace: once((saved: Parameters<ReplicaStorage["replace"]>[0]) => storage.replace(saved)),
     queued: once(() => storage.queued()),
     queue: once((op: QueuedOp) => storage.queue(op)),
+    requeue: once((op: QueuedOp) => storage.requeue(op)),
+    has: once((id: string) => storage.has(id)),
     answered: once((id: string, record: StoredRecord | undefined) => storage.answered(id, record))
   }
 }
@@ -137,6 +132,14 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
     await Promise.all([tx.store.put(op), tx.done])
   },
+  requeue: async (op) => {
+    const tx = (await database()).transaction("outbox", "readwrite", STRICT)
+    const kept = (await tx.store.getKey(op.id)) !== undefined
+    if (kept) await tx.store.put(op)
+    await tx.done
+    return kept
+  },
+  has: async (id) => (await (await database()).getKey("outbox", id)) !== undefined,
   answered: async (id, record) => {
     const db = await database()
     const tx = db.transaction(["records", "outbox"], "readwrite", STRICT)

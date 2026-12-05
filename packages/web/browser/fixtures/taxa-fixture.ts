@@ -51,7 +51,9 @@ export class TestTaxa {
   async expectTask(ref: string, expected: Partial<Task>): Promise<void> {
     await expect
       .poll(async () => {
-        const task = await this.matt.client.task(ref)
+        // Not there yet, as when it's still on its way from the page, is checked again.
+        const task = await this.matt.client.task(ref).catch(() => undefined)
+        if (task === undefined) return `no ${ref}`
         return Object.fromEntries(Object.keys(expected).map((key) => [key, task[key as keyof Task]]))
       }, `task ${ref} on the server`)
       .toEqual(expected)

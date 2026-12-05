@@ -1,3 +1,4 @@
+import { mergeText } from "@taxa/shared/kinds/text-merge"
 import { normaliseNotes } from "./notes-markdown.ts"
 import { NotesMode, type NotesModeStore } from "./notes-mode.ts"
 import { AbstractService } from "../services/abstract-service.ts"
@@ -44,6 +45,9 @@ interface NotesDraftActions {
   dispose: () => void
 }
 
+/** Where a kept draft's base is kept, beside it. */
+const baseKey = (key: string): string => `${key}:base`
+
 /**
  * One task's notes being written: saved as Markdown when you leave them, and
  * only if they changed, so opening notes an agent wrote never rewrites them.
@@ -55,6 +59,8 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
   readonly #kept: KeptDraft | undefined
   /** The draft when the person went into the notes, to tell whether they wrote anything. */
   #draftOnEntering = ""
+  /** The notes as saved when the draft began: what's written is merged with changes made since. */
+  #base: string
 
   /** `kept`: where unsaved notes are kept across a reload; brought back and saved if they were left there. */
   constructor(
@@ -70,20 +76,27 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     this.#modes = modes
     this.#analytics = analytics
     this.#kept = kept
-    if (kept) void kept.drafts.recall(kept.key).then(this.#bringBack)
+    this.#base = saved
+    if (kept)
+      void Promise.all([kept.drafts.recall(kept.key), kept.drafts.recall(baseKey(kept.key))]).then(([text, base]) =>
+        this.#bringBack(text, base)
+      )
   }
 
-  /** Notes written and not saved before the page went: finished now, as leaving them would have. */
-  readonly #bringBack = (text: string | undefined): void => {
+  /** Notes written and not saved before the page went: finished now, as leaving them would have, merged with changes since. */
+  readonly #bringBack = (text: string | undefined, base: string | undefined): void => {
     if (text === undefined || this.state.writing) return
+    // None kept means they began from none: an empty draft isn't kept.
+    this.#base = normaliseNotes(base ?? "")
     const notes = normaliseNotes(text)
     this.setState({ draft: notes, source: notes, shown: { notes } })
     this.#saveDraft()
-    this.#kept?.drafts.forget(this.#kept.key)
+    this.#forget()
   }
 
   readonly startWriting = (): void => {
     this.#draftOnEntering = this.state.draft
+    if (!this.state.writing) this.#base = this.state.saved
     this.setState({ writing: true })
   }
 
@@ -92,6 +105,7 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     this.setState({ writing: false })
     if (draft === this.#draftOnEntering && draft !== saved) {
       // Nothing written, so a change received meanwhile isn't overwritten: it's shown.
+      this.#base = saved
       this.setState({ draft: saved, source: saved, shown: { notes: saved } })
       this.#keep()
       return
@@ -119,6 +133,7 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     if (incoming === this.state.saved) return
     this.setState({ saved: incoming })
     if (this.state.writing) return
+    this.#base = incoming
     this.setState({ draft: incoming, source: incoming, shown: { notes: incoming } })
   }
 
@@ -136,19 +151,40 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
 
   readonly dispose = (): void => this.#saveDraft()
 
+  /**
+   * Saves the draft, merged with any change to the notes made since it began
+   * (docs/offline.md, "Text"): changes to different paragraphs are both kept;
+   * where both changed the same one, what was written here is.
+   */
   #saveDraft(): void {
-    const { draft, saved } = this.state
-    if (draft === saved) return
+    const { saved } = this.state
+    const draft =
+      saved === this.#base ? this.state.draft : normaliseNotes(mergeText(this.#base, saved, this.state.draft).text)
+    if (draft !== this.state.draft) this.setState({ draft, source: draft, shown: { notes: draft } })
+    this.#base = draft
+    if (draft === saved) {
+      this.#keep()
+      return
+    }
     this.setState({ saved: draft })
     this.#save(draft)
     this.#keep()
   }
 
-  /** Keeps the notes while they differ from what's saved, and forgets them once they don't. */
+  /** Keeps the notes while they differ from what's saved, with what they began from, and forgets them once they don't. */
   #keep(): void {
     if (!this.#kept) return
     const { draft, saved } = this.state
-    if (draft === saved) this.#kept.drafts.forget(this.#kept.key)
-    else this.#kept.drafts.keep(this.#kept.key, draft)
+    if (draft === saved) this.#forget()
+    else {
+      this.#kept.drafts.keep(this.#kept.key, draft)
+      this.#kept.drafts.keep(baseKey(this.#kept.key), this.#base)
+    }
+  }
+
+  #forget(): void {
+    if (!this.#kept) return
+    this.#kept.drafts.forget(this.#kept.key)
+    this.#kept.drafts.forget(baseKey(this.#kept.key))
   }
 }

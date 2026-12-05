@@ -13,22 +13,54 @@ const lastPerson = (): string | undefined => {
   }
 }
 
-/** Who's signed in: asked of the server, or, without one, whoever was last. */
-const personId = async (): Promise<string> => {
-  const me = await taxaApi.me().catch(() => undefined)
-  const last = lastPerson()
-  if (me === undefined) {
-    if (last === undefined) throw new Error("no one is known to be signed in")
-    return last
-  }
-  if (last !== undefined && last !== me.user.id) await leftBehind(last)
+/** Whose database this page uses: decided once, as the page starts, so its changes never go into someone else's. */
+let pagePerson: string | undefined
+
+const remember = (id: string): void => {
   try {
-    localStorage.setItem(LAST_PERSON, me.user.id)
+    localStorage.setItem(LAST_PERSON, id)
   } catch {
     // Not remembered; it's asked again next time.
   }
+}
+
+/**
+ * Whose database to open: whoever was last signed in here, at once, without
+ * waiting on the network, checked with the server meanwhile; or, the first
+ * time, whoever the server says.
+ */
+const personId = async (): Promise<string> => {
+  if (pagePerson !== undefined) return pagePerson
+  const last = lastPerson()
+  if (last !== undefined) {
+    pagePerson = last
+    void checkPerson(last)
+    return last
+  }
+  const me = await taxaApi.me().catch(() => undefined)
+  if (me === undefined) throw new Error("no one is known to be signed in")
+  remember(me.user.id)
+  pagePerson = me.user.id
   await forgetLapsed(me.user.id)
   return me.user.id
+}
+
+/**
+ * Whether the person last here is still who's signed in. If someone else
+ * is, `last`'s session lapsed: their copy's cleared, theirs alone, and the
+ * page starts again as the one signed in.
+ */
+const checkPerson = async (last: string): Promise<void> => {
+  const me = await taxaApi.me().catch(() => undefined)
+  if (me === undefined) return
+  if (me.user.id === last) {
+    await forgetLapsed(last)
+    return
+  }
+  closeLocalDb()
+  await leftBehind(last)
+  remember(me.user.id)
+  location.reload()
 }
 
 /** People whose session lapsed here while someone else signed in, and when: their unsent changes are kept for them. */

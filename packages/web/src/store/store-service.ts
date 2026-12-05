@@ -302,6 +302,8 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
 
   async #bringUpToDate(): Promise<void> {
     if (!this.#replica) await this.#loadKept()
+    // What other tabs have queued, sent or taken back since.
+    else await this.#outbox.load()
     try {
       // Changes made here first: they exist nowhere else. Till they're all in, the feed would only show them undone.
       if (!(await this.#outbox.send())) return

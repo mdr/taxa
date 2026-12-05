@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb"
+import { reopenedOnce } from "./reopened.ts"
 import { realClock } from "@taxa/shared/clock"
 import type { QueuedOp } from "../store/outbox/queued-op.ts"
 import type { DraftStore } from "./drafts.ts"
@@ -44,12 +45,15 @@ export const openLocalDb = (userId: string, blocking: () => void = () => undefin
   })
 
 /** Drafts in the person's database, opened when first needed. */
-export const localDraftStore = (database: () => Promise<IDBPDatabase<LocalDb>>): DraftStore => ({
-  get: async (key) => (await (await database()).get("drafts", key))?.text,
-  put: async (key, text) => {
+export const localDraftStore = (
+  database: () => Promise<IDBPDatabase<LocalDb>>,
+  reopen: () => void = () => undefined
+): DraftStore => ({
+  get: reopenedOnce(async (key: string) => (await (await database()).get("drafts", key))?.text, reopen),
+  put: reopenedOnce(async (key: string, text: string) => {
     await (await database()).put("drafts", { key, text, keptAt: realClock.now() })
-  },
-  delete: async (key) => {
+  }, reopen),
+  delete: reopenedOnce(async (key: string) => {
     await (await database()).delete("drafts", key)
-  }
+  }, reopen)
 })

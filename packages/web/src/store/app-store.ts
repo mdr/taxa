@@ -73,3 +73,7 @@ export const appStore = new StoreService(taxaApi, appLogger, storage, appConnect
 
 // Back online, as the browser sees it: what's waiting goes at once, not at the next retry.
 globalThis.addEventListener("online", () => void appStore.pull())
+// Back in view: caught up, with what other tabs queued, rather than waiting on the live stream, which iOS drops while it's hidden.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void appStore.pull()
+})

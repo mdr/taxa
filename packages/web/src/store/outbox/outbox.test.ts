@@ -237,6 +237,7 @@ describe("changes made on the device", () => {
     api.offline = true
     const store = await started(api)
     await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.pull()
     api.offline = false
     api.respond = takesTitles(tap)
     await store.pull()
@@ -258,5 +259,37 @@ describe("changes made on the device", () => {
     expect(store.state.notice).toBe(
       "A change to H-1 Fix the tap wasn't sent: it's been deleted for good, or you can no longer see it."
     )
+  })
+
+  it("queued in another tab are taken in, and sent; taken back there, aren't sent from here", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const storage = new MemoryReplicaStorage()
+    const [here, there] = [await started(api, storage), await started(api, storage)]
+    const rename = await there.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await here.pull()
+    expect(here.state.queue.map(({ id }) => id)).toEqual([rename.id])
+
+    expect(there.cancel(rename.id)).toBeDefined()
+    await Promise.resolve()
+    api.offline = false
+    api.respond = takesTitles(tap)
+    await here.pull()
+    expect(api.sent).toEqual([])
+    expect(here.state.queue).toEqual([])
+  })
+
+  it("that can't be kept on the device aren't made", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const storage = new MemoryReplicaStorage()
+    const store = await started(api, storage)
+    storage.broken = true
+    await expect(
+      store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    ).rejects.toThrow("broken")
+    expect(store.state.queue).toEqual([])
+    expect(shown(store)?.title).toBe("Fix the tap")
   })
 })

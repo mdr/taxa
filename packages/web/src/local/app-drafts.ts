@@ -1,7 +1,7 @@
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
 import { Drafts, memoryDraftStore, type DraftStore } from "./drafts.ts"
-import { appLocalDb } from "./app-local-db.ts"
+import { appLocalDb, closeLocalDb } from "./app-local-db.ts"
 import { localDraftStore } from "./local-db.ts"
 
 /** The device's database, or, where it can't be opened (some private windows), this page's memory. */
@@ -9,8 +9,9 @@ const draftStore = (): DraftStore & { open: () => Promise<unknown> } => {
   const memory = memoryDraftStore()
   let chosen: Promise<DraftStore> | undefined
   const store = (): Promise<DraftStore> =>
+    // Opened each time it's needed: it's closed as the page hides or freezes, and opened afresh after.
     (chosen ??= appLocalDb()
-      .then((db) => localDraftStore(() => Promise.resolve(db)))
+      .then(() => localDraftStore(appLocalDb, closeLocalDb))
       .catch((error: unknown) => {
         appLogger.warn(LOG_CODES.local.unavailable, "drafts are kept for this page only", { error: String(error) })
         return memory

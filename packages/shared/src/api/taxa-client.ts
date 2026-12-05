@@ -33,7 +33,7 @@ import {
   type Comment,
   type EditCommentRequest
 } from "../comments/comment.ts"
-import type { Version } from "../units.ts"
+import type { Ms, Version } from "../units.ts"
 import { z } from "zod"
 import { ActivitySchema, TIMELINE_PATH, type Activity } from "../activity/activity.ts"
 import type { KindName } from "../kinds/kind.ts"
@@ -87,6 +87,8 @@ export interface TaxaClientOptions {
   fetch?: typeof fetch
   /** Given what each change made answers with, as it answers: the web app notes the versions it made itself. */
   changed?: (result: unknown) => void
+  /** How long a request may take before it's given up as unanswered: a stalled connection mustn't hold everything behind it. */
+  timeout?: Ms
 }
 
 /** The API answered with a problem, or not at all. */
@@ -379,7 +381,7 @@ export class TaxaClient {
     path: string,
     { method = "GET", body, ifMatch, idempotencyKey }: RequestOptions = {}
   ): Promise<z.infer<T>> {
-    const { baseUrl, apiKey, agentContext, timeZone, client, fetch: fetchFn = fetch } = this.#options
+    const { baseUrl, apiKey, agentContext, timeZone, client, fetch: fetchFn = fetch, timeout } = this.#options
     const headers: Record<string, string> = {}
     if (body !== undefined) headers["content-type"] = "application/json"
     if (apiKey) headers["authorization"] = `Bearer ${apiKey}`
@@ -392,6 +394,7 @@ export class TaxaClient {
       method,
       headers,
       credentials: "include",
+      signal: timeout === undefined ? undefined : AbortSignal.timeout(timeout),
       body: body === undefined ? undefined : JSON.stringify(body)
     })
     const json: unknown = await response.json().catch(() => undefined)

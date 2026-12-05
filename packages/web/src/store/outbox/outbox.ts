@@ -5,7 +5,7 @@ import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import { problemMessage } from "../../api/problem-message.ts"
 import { LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
-import type { ReplicaStorage } from "../replica-storage.ts"
+import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 import { queuedKind } from "../kinds/client-kinds.ts"
 import type { QueuedOp } from "./queued-op.ts"
 import { GONE, holdsWriting, opText } from "./queued-op-text.ts"
@@ -66,6 +66,14 @@ const textBase = ({ changes, type }: QueuedOp): Record<string, string> | undefin
   return text.length > 0 ? Object.fromEntries(text) : undefined
 }
 
+/** The same changes, in the same order and state: nothing to show again. */
+const sameQueue = (a: readonly QueuedOp[], b: readonly QueuedOp[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (op, index) =>
+      op.id === b[index]?.id && op.attempts === b[index].attempts && op.parked?.message === b[index].parked?.message
+  )
+
 /** A record gone, for a change with nothing in it worth keeping (a tick, an undo): moot, not parked. */
 const goneFor = (op: QueuedOp, error: unknown): boolean =>
   error instanceof TaxaApiError && error.fromTaxa && error.problem.type === ProblemType.NOT_FOUND && !holdsWriting(op)
@@ -96,6 +104,10 @@ export class Outbox {
   #sentAfterAway = 0
   #away = false
   #stopped = false
+  /** Changes being kept as they're added: not yet on the device for other tabs to see. */
+  readonly #adding = new Set<string>()
+  /** Changes this tab has sent, taken back or discarded: not taken in again from the device while it catches up. */
+  readonly #gone = new Set<string>()
 
   constructor(
     api: OutboxApi,
@@ -116,18 +128,34 @@ export class Outbox {
     return this.#queue
   }
 
-  /** What was queued on an earlier visit. */
+  /**
+   * The queue as it's kept on the device, which other tabs share: what they
+   * queued is taken in, and what they've sent or taken back is let go. Read
+   * as the page starts, and before each catch-up.
+   */
   async load(): Promise<void> {
-    const kept = await (await this.#storage()).queued().catch((error: unknown) => {
+    const storage = await this.#storage()
+    if (storage === NO_STORAGE) return
+    let kept: QueuedOp[]
+    try {
+      kept = await storage.queued()
+    } catch (error) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't read the changes kept on this device", {
         error: String(error)
       })
-      return []
-    })
-    if (kept.length === 0) return
-    const queued = new Set(this.#queue.map(({ id }) => id))
-    this.#queue = [...kept.filter(({ id }) => !queued.has(id)), ...this.#queue].sort((a, b) => a.seq - b.seq)
-    this.#seq = Math.max(this.#seq, ...this.#queue.map(({ seq }) => seq))
+      return
+    }
+    const stored = new Map(kept.filter(({ id }) => !this.#gone.has(id)).map((op) => [op.id, op]))
+    // Being added or sent here, they're this tab's to settle.
+    const ours = this.#queue.filter(({ id }) => this.#adding.has(id) || this.#sending === id)
+    for (const op of this.#queue)
+      if (!stored.has(op.id) && !ours.includes(op))
+        this.#settle(op.id, (waiting) => waiting.reject(new Error("sent or taken back in another tab")))
+    for (const op of ours) stored.set(op.id, op)
+    const next = [...stored.values()].sort((a, b) => a.seq - b.seq)
+    if (sameQueue(next, this.#queue)) return
+    this.#queue = next
+    this.#seq = Math.max(this.#seq, ...next.map(({ seq }) => seq))
     this.#host.changed()
   }
 
@@ -137,8 +165,19 @@ export class Outbox {
     const needs = [...new Set([op.record, ...namedIn(op.request)])].filter((id) => made.has(id))
     const queued: QueuedOp = { ...op, seq: this.#nextSeq(), needs }
     this.#queue = [...this.#queue, queued]
+    this.#adding.add(queued.id)
     this.#host.changed()
-    await this.#keep(queued)
+    try {
+      await (await this.#storage()).queue(queued)
+    } catch (error) {
+      // Not kept, so not made: it'd be lost with the page, while it looked safe.
+      this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep a change on this device", { error: String(error) })
+      this.#queue = this.#queue.filter(({ id }) => id !== queued.id)
+      this.#host.changed()
+      throw error
+    } finally {
+      this.#adding.delete(queued.id)
+    }
     return queued
   }
 
@@ -227,6 +266,13 @@ export class Outbox {
   /** Whether to go on to the next. */
   async #sendOne(op: QueuedOp): Promise<boolean> {
     const kind = queuedKind(op.kind)
+    // Another tab may have sent it, or taken it back, since it was read.
+    if (!(await this.#stillKept(op.id))) {
+      this.#let(op.id, new Error("sent or taken back in another tab"))
+      return true
+    }
+    // Taken back here meanwhile: sending's left to go on to the next.
+    if (!this.#queue.some(({ id }) => id === op.id)) return true
     this.#sending = op.id
     try {
       const answer = await this.#api.op({
@@ -242,6 +288,7 @@ export class Outbox {
       this.#host.reached()
       if (this.#away) this.#sentAfterAway++
       // Out of the queue as its answer goes into the copy, in one step, so what's shown doesn't apply it twice.
+      this.#gone.add(op.id)
       this.#queue = this.#queue.filter(({ id }) => id !== op.id)
       await this.#host.answered(op, answer)
       this.#settle(op.id, (waiting) => waiting.resolve(answer))
@@ -319,14 +366,39 @@ export class Outbox {
     this.#waiting.delete(id)
   }
 
-  #replace(id: string, change: (op: QueuedOp) => QueuedOp): Promise<void> {
+  /** A change tried or parked, kept so; let go if another tab's sent or taken it back meanwhile. */
+  async #replace(id: string, change: (op: QueuedOp) => QueuedOp): Promise<void> {
     let changed: QueuedOp | undefined
     this.#queue = this.#queue.map((op) => (op.id === id ? (changed = change(op)) : op))
     this.#host.changed()
-    return changed ? this.#keep(changed) : Promise.resolve()
+    if (!changed) return
+    try {
+      if (!(await (await this.#storage()).requeue(changed)))
+        this.#let(id, new Error("sent or taken back in another tab"))
+    } catch (error) {
+      this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep a change on this device", { error: String(error) })
+    }
+  }
+
+  async #stillKept(id: string): Promise<boolean> {
+    try {
+      return await (await this.#storage()).has(id)
+    } catch {
+      // Can't tell: sent, as the server does nothing twice.
+      return true
+    }
+  }
+
+  /** Lets go of a change another tab's dealt with: out of the queue here, and whoever waits on it told. */
+  #let(id: string, error: Error): void {
+    this.#gone.add(id)
+    this.#queue = this.#queue.filter((op) => op.id !== id)
+    this.#host.changed()
+    this.#settle(id, (waiting) => waiting.reject(error))
   }
 
   async #remove(op: QueuedOp, error: unknown): Promise<void> {
+    this.#gone.add(op.id)
     this.#queue = this.#queue.filter(({ id }) => id !== op.id)
     this.#host.changed()
     this.#settle(op.id, (waiting) => waiting.reject(error))
@@ -334,14 +406,6 @@ export class Outbox {
       await (await this.#storage()).answered(op.id, undefined)
     } catch (failed) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't drop a change kept on this device", { error: String(failed) })
-    }
-  }
-
-  async #keep(op: QueuedOp): Promise<void> {
-    try {
-      await (await this.#storage()).queue(op)
-    } catch (error) {
-      this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep a change on this device", { error: String(error) })
     }
   }
 }

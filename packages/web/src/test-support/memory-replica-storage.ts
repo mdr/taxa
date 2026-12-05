@@ -55,6 +55,18 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     return Promise.resolve()
   }
 
+  requeue(op: QueuedOp): Promise<boolean> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    if (!this.outbox.has(op.id)) return Promise.resolve(false)
+    this.outbox.set(op.id, structuredClone(op))
+    return Promise.resolve(true)
+  }
+
+  has(id: string): Promise<boolean> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    return Promise.resolve(this.outbox.has(id))
+  }
+
   answered(id: string, record: StoredRecord | undefined): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
     if (record) this.#records.set(`${record.kind}/${record.id}`, record)

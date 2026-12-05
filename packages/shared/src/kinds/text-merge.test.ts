@@ -41,7 +41,7 @@ describe("mergeText", () => {
   })
 
   it("merges into notes that were empty", () => {
-    expect(mergeText("", "Theirs", "Ours")).toEqual({ text: "Ours", overlapped: true })
+    expect(mergeText("", "Theirs", "Ours")).toEqual({ text: notes("Theirs", "Ours"), overlapped: false })
     expect(mergeText("", "", "Ours")).toEqual({ text: "Ours", overlapped: false })
   })
 

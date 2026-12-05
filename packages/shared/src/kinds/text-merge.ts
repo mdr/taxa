@@ -9,7 +9,7 @@ export interface MergedText {
  * apart, headings. Joined again with one, they give back the text exactly,
  * extra blank lines (in a code block, say) included.
  */
-const blocksOf = (text: string): string[] => text.split("\n\n")
+const blocksOf = (text: string): string[] => (text === "" ? [] : text.split("\n\n"))
 
 /** Index pairs of the longest run of blocks two lists share, in order. */
 const commonPairs = (a: readonly string[], b: readonly string[]): [number, number][] => {
