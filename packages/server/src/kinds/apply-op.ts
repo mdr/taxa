@@ -15,6 +15,7 @@ import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
 import { claimed, keep, keyOf } from "./op-idempotency.ts"
+import { mergedText } from "./op-text-merge.ts"
 import { replacedSince } from "./op-replaced.ts"
 import { checked, ruled, sentenceOf } from "./op-request.ts"
 import { undone } from "./op-undo.ts"
@@ -163,7 +164,14 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const { kind } = serverKind
   const target = await targetOf(run, serverKind, op, unseen)
   const { id, held } = target
-  const { outcome, activity, code, request, reverts, undoesVersion } = await planned(run, serverKind, op, target)
+  const plan = await planned(run, serverKind, op, target)
+  const { activity, code, request, reverts, undoesVersion } = plan
+  const entity = serverKind.entityOf?.(id)
+  // Text set whole by someone who hadn't seen the latest is merged with it.
+  const { outcome, clean } =
+    held && entity !== undefined && op.seen !== undefined && coreOpOf(op.type) === undefined
+      ? await mergedText(tx, caller, entity, op.seen, kind.fields, plan.outcome)
+      : { outcome: plan.outcome, clean: new Set<string>() }
   const { state, changes } = outcome
   // A change that matches the record as it is has no effect: no new version, and nothing to log.
   if (Object.keys(changes).length === 0) {
@@ -188,10 +196,11 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
   run.committed.push((log) => line.write(log))
   await serverKind.effects(run, { type: op.type, id, before: held, outcome, version, request, reverts }, serverKind)
-  const entity = serverKind.entityOf?.(id)
   const replaced =
     held && entity !== undefined && op.seen !== undefined
-      ? await replacedSince(tx, caller, entity, op.seen, kind.fields, changes)
+      ? (await replacedSince(tx, caller, entity, op.seen, kind.fields, changes)).filter(
+          ({ field }) => !clean.has(field)
+        )
       : []
   const type = outcome.activity ?? activity
   if (type !== undefined && entity !== undefined)

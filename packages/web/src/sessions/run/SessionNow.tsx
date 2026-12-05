@@ -1,4 +1,5 @@
 import { SessionOutcome, type Session } from "@taxa/shared/sessions/session"
+import { taskPath } from "../../tasks/task-path.ts"
 import { appStore } from "../../store/app-store.ts"
 import { storeSessions } from "../session-api.ts"
 import { sessionTimeline, SlotState, type Slot, type Timeline } from "@taxa/shared/sessions/session-timeline"
@@ -56,7 +57,7 @@ const NowCard = ({ slot, busy, finish, moreTime }: NowCardProps) => {
         <StatusIcon status={TaskStatus.IN_PROGRESS} /> Now · {item.task.ref}
       </span>
       <h2 className={styles.currentTitle} data-testid={sessionPageTestIds.currentTitle}>
-        <Link href={`/tasks/${item.task.ref}`}>{item.task.title}</Link>
+        <Link href={taskPath(item.task)}>{item.task.title}</Link>
       </h2>
       <div className={styles.clock}>
         <span
@@ -126,7 +127,7 @@ const NextCard = ({ slot, busy, start }: { slot: Slot | undefined; busy: boolean
       <>
         <span className={styles.now}>Up next · {slot.item.task.ref}</span>
         <h2 className={styles.currentTitle}>
-          <Link href={`/tasks/${slot.item.task.ref}`}>{slot.item.task.title}</Link>
+          <Link href={taskPath(slot.item.task)}>{slot.item.task.title}</Link>
         </h2>
         <div className={styles.actions}>
           <button
@@ -169,7 +170,7 @@ const SlotList = ({ timeline, endsAt }: { timeline: Timeline; endsAt: Instant })
           className={`${styles.slotTitle} ${slot.state === SlotState.DONE ? styles.slotDone : ""}`}
           data-testid={sessionPageTestIds.slotTitle}
         >
-          <Link href={`/tasks/${slot.item.task.ref}`}>{slot.item.task.title}</Link>
+          <Link href={taskPath(slot.item.task)}>{slot.item.task.title}</Link>
         </span>
         <span className={styles.slotNote} data-testid={sessionPageTestIds.slotNote}>
           {slotNote(slot)}

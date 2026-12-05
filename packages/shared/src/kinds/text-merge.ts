@@ -1,0 +1,118 @@
+/** Text merged three ways, and whether both sides changed the same part, so the later's version of it was kept. */
+export interface MergedText {
+  text: string
+  overlapped: boolean
+}
+
+/** Markdown's blocks: paragraphs, list items, headings, split where a line starts one or a blank line ends one. */
+const blocksOf = (text: string): string[] => text.split(/\n{2,}/).filter((block) => block.trim() !== "")
+
+/** Index pairs of the longest run of blocks two lists share, in order. */
+const commonPairs = (a: readonly string[], b: readonly string[]): [number, number][] => {
+  const lengths = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      lengths[i]![j] = a[i] === b[j] ? lengths[i + 1]![j + 1]! + 1 : Math.max(lengths[i + 1]![j]!, lengths[i]![j + 1]!)
+  const pairs: [number, number][] = []
+  let i = 0
+  let j = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      pairs.push([i, j])
+      i++
+      j++
+    } else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) i++
+    else j++
+  }
+  return pairs
+}
+
+/** A stretch of the base one side replaced: blocks `start` to `end` (not included), now `blocks`. */
+interface Hunk {
+  start: number
+  end: number
+  blocks: readonly string[]
+  ours: boolean
+}
+
+/** Where a side differs from the base, stretch by stretch. */
+const hunksOf = (base: readonly string[], side: readonly string[], ours: boolean): Hunk[] => {
+  const hunks: Hunk[] = []
+  let last: [number, number] = [-1, -1]
+  for (const pair of [...commonPairs(base, side), [base.length, side.length] as [number, number]]) {
+    if (pair[0] > last[0] + 1 || pair[1] > last[1] + 1)
+      hunks.push({ start: last[0] + 1, end: pair[0], blocks: side.slice(last[1] + 1, pair[1]), ours })
+    last = pair
+  }
+  return hunks
+}
+
+const overlap = (a: Hunk, b: { start: number; end: number }): boolean =>
+  a.start === b.start || (a.start < b.end && b.start < a.end)
+
+const same = (a: Hunk, b: Hunk): boolean =>
+  a.start === b.start && a.end === b.end && a.blocks.join("\n\n") === b.blocks.join("\n\n")
+
+interface Span {
+  start: number
+  end: number
+}
+
+/** The hunks from `index` that overlap one another, as one stretch of the base. */
+const groupFrom = (hunks: readonly Hunk[], index: number): { group: Hunk[]; span: Span } => {
+  const group = [hunks[index]!]
+  const span = { start: hunks[index]!.start, end: hunks[index]!.end }
+  for (let next = index + 1; next < hunks.length && overlap(hunks[next]!, span); next++) {
+    group.push(hunks[next]!)
+    span.end = Math.max(span.end, hunks[next]!.end)
+  }
+  return { group, span }
+}
+
+/** A stretch both changed differently: ours over the whole of it, the base where ours left it. */
+const oursOver = (base: readonly string[], group: readonly Hunk[], span: Span): string[] => {
+  const blocks: string[] = []
+  let from = span.start
+  for (const hunk of group.filter(({ ours }) => ours)) {
+    blocks.push(...base.slice(from, hunk.start), ...hunk.blocks)
+    from = hunk.end
+  }
+  return [...blocks, ...base.slice(from, span.end)]
+}
+
+/** A stretch merged: one side's change, or both sides' if they agree; else ours, and it overlapped. */
+const resolved = (base: readonly string[], group: readonly Hunk[], span: Span): MergedText & { blocks: string[] } => {
+  if (new Set(group.map(({ ours }) => ours)).size === 1)
+    return { blocks: group.flatMap(({ blocks }) => blocks), text: "", overlapped: false }
+  if (group.length === 2 && same(group[0]!, group[1]!))
+    return { blocks: [...group[0]!.blocks], text: "", overlapped: false }
+  return { blocks: oursOver(base, group, span), text: "", overlapped: true }
+}
+
+/**
+ * Merges what's there now (`theirs`) and what's arriving (`ours`), both
+ * changed from `base`, by block: changes to different blocks are both kept;
+ * where both changed the same stretch differently, ours is kept there. Never
+ * writes conflict markers.
+ */
+export const mergeText = (base: string, theirs: string, ours: string): MergedText => {
+  if (ours === base || ours === theirs) return { text: theirs, overlapped: false }
+  if (theirs === base) return { text: ours, overlapped: false }
+  const b = blocksOf(base)
+  const hunks = [...hunksOf(b, blocksOf(theirs), false), ...hunksOf(b, blocksOf(ours), true)].sort(
+    (x, y) => x.start - y.start || x.end - y.end
+  )
+  const merged: string[] = []
+  let overlapped = false
+  let at = 0
+  for (let index = 0; index < hunks.length;) {
+    const { group, span } = groupFrom(hunks, index)
+    const stretch = resolved(b, group, span)
+    merged.push(...b.slice(at, span.start), ...stretch.blocks)
+    overlapped ||= stretch.overlapped
+    at = span.end
+    index += group.length
+  }
+  merged.push(...b.slice(at))
+  return { text: merged.join("\n\n"), overlapped }
+}

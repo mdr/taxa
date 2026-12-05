@@ -1760,9 +1760,46 @@ them on.
 
 **Unlocks:** the app behaves the same with or without a connection.
 
+_As built (Stages 3 and 4, built together):_
+
+- **Every operation of every kind is `offline`**, sessions included, so
+  everything the web app changes goes through `StoreService.change`
+  (`packages/web/src/store/store-service.ts`): applied on the device by the
+  kind's own `apply` (`store/kinds/local-apply.ts`), queued in IndexedDB
+  (`store/outbox/`), and sent to `POST /api/ops` first in, first out. Only
+  an undo of a change the page doesn't know (from the timeline) needs a
+  connection, as does deleting for good and emptying the bin, which aren't
+  operations.
+- **Kinds on the device** are `ClientKind`s (`store/kinds/`): how the
+  record is held and shown, how a request names things by id (`said`), and,
+  for sessions, the tasks an operation moves on (`effects`), applied to
+  what's shown as the server's effects will be.
+- **Pending refs:** a task made here shows as `H-…` until answered, and is
+  linked by id meanwhile (`tasks/task-path.ts`). Undo labels take the
+  number once it's known.
+- **Retries and parking** follow the table (`store/outbox/send-outcome.ts`).
+  The browser's `online` event sends at once. Parked operations are listed
+  under "Couldn't be sent" (`app/SyncNotices.tsx`) with Try again, Copy and
+  Discard; each keeps what its record was called (`named`) for when the
+  record's gone.
+- **An undo refused here** for a change since, or a record gone, is asked
+  of the server when it can be reached, so the notice can say who changed
+  it; offline, the device's own wording is used. One the server refuses
+  later is taken off the history and its reason shown.
+- **The text merge** is `mergeText` in `packages/shared/src/kinds/text-merge.ts`,
+  a three-way merge by block (paragraphs split at blank lines), applied by
+  `mergedText` (`packages/server/src/kinds/op-text-merge.ts`) to each `TEXT`
+  field an operation sets whole when it says what it had `seen`. The base is
+  the field's `from` in the first activity entry after that version. A merge
+  without overlap records nothing as replaced.
+- **TanStack Query's mutations** run with `networkMode: "always"`: the store
+  queues them, so they're never held back offline.
+- **Not yet:** merging queued operations; the "deleted with a change the
+  deleter hadn't seen" line; the out-of-space notice; Save without the link.
+
 ### Later
 
-Sessions offline; Yjs for a text field, if wanted; merging queued
+Yjs for a text field, if wanted; merging queued
 operations; settings as a
 kind; pruning the change log; batches on `/api/ops`.
 

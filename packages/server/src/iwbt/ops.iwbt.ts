@@ -127,6 +127,52 @@ describe("the operations route, which the web app sends what it queued to", () =
     expect(answer.replaced.map(({ field }) => field)).toEqual(["title"])
   })
 
+  it("merges notes set whole with what someone else changed since, by block, saying only of overlaps", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H", notes: "Washer size 15mm\n\nRing the plumber" })
+    const agent = await matt.agent("Claude")
+    await agent.changeTask(tap.id, { notes: "Washer size 15mm\n\nRing the plumber on Monday" })
+    const setNotes = (notes: string, seen: number): ReturnType<typeof matt.client.op> =>
+      matt.client.op({
+        id: uuidv7(Date.now()),
+        kind: KindName.TASK,
+        type: "UPDATE",
+        record: tap.id,
+        request: { set: { notes } },
+        seen
+      })
+
+    const merged = await setNotes("Washer size 22mm\n\nRing the plumber", tap.version)
+    expect((merged.record as Task).notes).toBe("Washer size 22mm\n\nRing the plumber on Monday")
+    expect(merged.replaced).toEqual([])
+
+    const before = (merged.record as Task).version
+    await agent.changeTask(tap.id, { notes: "Washer size 18mm\n\nRing the plumber on Monday" })
+    const overlapped = await setNotes("Washer size 25mm\n\nRing the plumber on Monday", before)
+    expect((overlapped.record as Task).notes).toBe("Washer size 25mm\n\nRing the plumber on Monday")
+    expect(overlapped.replaced.map(({ field }) => field)).toEqual(["notes"])
+  })
+
+  it("doesn't merge text with the sender's own changes since, made on what it had seen", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H", notes: "Washer size 15mm" })
+    const setNotes = (notes: string): ReturnType<typeof matt.client.op> =>
+      matt.client.op({
+        id: uuidv7(Date.now()),
+        kind: KindName.TASK,
+        type: "UPDATE",
+        record: tap.id,
+        request: { set: { notes } },
+        seen: tap.version
+      })
+    await setNotes("Washer size 22mm")
+    expect(((await setNotes("Washer size 15mm")).record as Task).notes).toBe("Washer size 15mm")
+  })
+
   it("refuses what its kind's rules refuse", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Home", "H")

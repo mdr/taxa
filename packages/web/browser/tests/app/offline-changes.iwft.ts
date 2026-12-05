@@ -1,4 +1,4 @@
-import { TaskStatus } from "@taxa/shared/tasks/task"
+import { Priority, TaskStatus } from "@taxa/shared/tasks/task"
 import { test } from "../../fixtures/taxa-fixture.ts"
 
 test("changes made with no connection show at once, are kept, and are sent when it's back", async ({ taxa }) => {
@@ -14,13 +14,18 @@ test("changes made with no connection show at once, are kept, and are sent when 
   await tab.sync.expectOffline("2 changes to send")
   await home.expectTasks(["✓ H-1 Fix the tap", "H-… Put the bins out"])
   await taxa.expectTask("H-1", { status: TaskStatus.OPEN })
+  // One still waiting for its number opens, and changes, all the same.
+  const bins = await home.openTask("Put the bins out")
+  await bins.expectRef("H-…")
+  await bins.setPriority(Priority.HIGH)
+  await bins.expectPriority(Priority.HIGH)
 
   await tab.goOnline()
-  await tab.sync.expectSays("2 changes sent")
+  await tab.sync.expectSays("3 changes sent")
   await tab.sync.expectOnline()
-  await home.expectTasks(["✓ H-1 Fix the tap", "H-2 Put the bins out"])
+  await bins.expectRef("H-2")
   await taxa.expectTask("H-1", { status: TaskStatus.DONE })
-  await taxa.expectTask("H-2", { title: "Put the bins out" })
+  await taxa.expectTask("H-2", { title: "Put the bins out", priority: Priority.HIGH })
 })
 
 test("a change the server won't take is kept under Couldn't be sent, till it's discarded", async ({ taxa }) => {

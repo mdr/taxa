@@ -1,4 +1,5 @@
 import type { Task } from "@taxa/shared/tasks/task"
+import { taskPath } from "../task-path.ts"
 import type { TaskId } from "@taxa/shared/ids"
 import { Search } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
@@ -260,7 +261,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
       {
         open: (task) => {
           session.rememberOpened(task)
-          navigate(`/tasks/${task.ref}`)
+          navigate(taskPath(task))
         },
         followOn: startFollowOn,
         remove,

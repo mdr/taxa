@@ -1,4 +1,5 @@
 import { SessionOutcome, type Session, type SessionItem } from "@taxa/shared/sessions/session"
+import { taskPath } from "../../tasks/task-path.ts"
 import { appStore } from "../../store/app-store.ts"
 import { storeSessions } from "../session-api.ts"
 import { useState } from "react"
@@ -84,7 +85,7 @@ const Summary = ({ session }: { session: Session }) => {
               {session.items.map((item) => (
                 <tr key={item.task.id} data-testid={sessionPageTestIds.summaryRow}>
                   <td data-testid={sessionPageTestIds.summaryTask}>
-                    <Link href={`/tasks/${item.task.ref}`}>{item.task.title}</Link>
+                    <Link href={taskPath(item.task)}>{item.task.title}</Link>
                   </td>
                   <td data-testid={sessionPageTestIds.summaryPlanned}>{minutesText(item.minutes)}</td>
                   <td
