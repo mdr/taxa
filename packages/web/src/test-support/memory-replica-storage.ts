@@ -1,5 +1,5 @@
 import { dependsOn, type QueuedOp } from "../store/outbox/queued-op.ts"
-import type { ReplicaStorage, Saved, StoredRecord } from "../store/replica-storage.ts"
+import { replaces, type ReplicaStorage, type Saved, type StoredRecord } from "../store/replica-storage.ts"
 
 /** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
 export class MemoryReplicaStorage implements ReplicaStorage {
@@ -28,7 +28,9 @@ export class MemoryReplicaStorage implements ReplicaStorage {
 
   save({ put, dropped, feedId, cursor }: Parameters<ReplicaStorage["save"]>[0]): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    for (const record of put) this.#records.set(`${record.kind}/${record.id}`, record)
+    for (const record of put)
+      if (replaces(record, this.#records.get(`${record.kind}/${record.id}`)))
+        this.#records.set(`${record.kind}/${record.id}`, record)
     for (const { kind, id } of dropped) this.#records.delete(`${kind}/${id}`)
     this.feedId = feedId
     this.cursor = cursor
@@ -96,7 +98,8 @@ export class MemoryReplicaStorage implements ReplicaStorage {
 
   answered(id: string, record: StoredRecord | undefined): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    if (record) this.#records.set(`${record.kind}/${record.id}`, record)
+    if (record && replaces(record, this.#records.get(`${record.kind}/${record.id}`)))
+      this.#records.set(`${record.kind}/${record.id}`, record)
     this.outbox.delete(id)
     return Promise.resolve()
   }

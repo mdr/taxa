@@ -155,6 +155,60 @@ describe("the store", () => {
       expect(titles(await started(api, kept))).toEqual(["Fix the tap"])
     })
 
+    it("keeps what's left and joined again on one page", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap), put(KindName.TASK, report)]]
+      api.domains.set(WORK, [put(KindName.TASK, report)])
+      const storage = new MemoryReplicaStorage()
+      const store = await started(api, storage)
+
+      api.change([
+        { type: FeedRecordType.SCOPE, domainId: WORK, member: false },
+        { type: FeedRecordType.SCOPE, domainId: WORK, member: true }
+      ])
+      await store.pull()
+
+      expect(titles(store)).toEqual(["Fix the tap", "Write the report"])
+      expect(storage.records.map(({ id }) => id).sort()).toEqual([tap.id, report.id].sort())
+      expect(storage.cursor).toBe(api.head)
+    })
+
+    it("once a page can't be kept, keeps no later cursor, and copies everything again next time", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap)]]
+      const storage = new MemoryReplicaStorage()
+      const store = await started(api, storage)
+
+      storage.broken = true
+      api.change([put(KindName.TASK, radiators)])
+      await store.pull()
+      storage.broken = false
+      api.change([put(KindName.TASK, report)])
+      api.calls.length = 0
+      await store.pull()
+
+      expect(api.calls[0]).toBe("snapshot")
+      expect(storage.cursor).toBe(api.head)
+      expect(storage.records.map(({ id }) => id)).toContain(tap.id)
+    })
+
+    it("reads on past records it can't read, keeping them on the device for a build that can", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap)]]
+      const storage = new MemoryReplicaStorage()
+      const store = await started(api, storage)
+
+      api.change([
+        { type: FeedRecordType.PUT, kind: "HABIT", id: "h-1", value: { name: "Stretch" } },
+        { type: FeedRecordType.PUT, kind: KindName.TASK, id: "t-x", value: { title: 7 } },
+        put(KindName.TASK, radiators)
+      ])
+      await store.pull()
+
+      expect(titles(store)).toEqual(["Fix the tap", "Bleed the radiators"])
+      expect(storage.records.map(({ id }) => id).sort()).toEqual([tap.id, radiators.id, "h-1", "t-x"].sort())
+    })
+
     it("still works from the server when the device's database fails", async () => {
       const api = new FakeStoreApi()
       api.pages = [[put(KindName.TASK, tap)]]

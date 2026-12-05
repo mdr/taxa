@@ -94,6 +94,8 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   #replica: Records | undefined
   readonly #settling = new Settling()
   #people: Omit<LocalContext, "records"> | undefined
+  /** A page of the feed couldn't be kept on the device: nothing more is, till the whole copy's kept again. */
+  #copyBroken = false
   readonly #outbox: Outbox
   readonly #build: string
 
@@ -311,7 +313,8 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     try {
       // Changes made here first: they exist nowhere else. Till they're all in, the feed would only show them undone.
       if (!(await this.#outbox.send())) return
-      if (this.#feedId === undefined) await this.#copyEverything()
+      // A page that couldn't be kept leaves the copy on the device behind its cursor: it's copied whole again.
+      if (this.#feedId === undefined || this.#copyBroken) await this.#copyEverything()
       else await this.#readFeed()
       // Effects held till now are let go: what's shown is the server's copy again.
       if (this.#settling.caughtUp()) this.#show()
@@ -347,10 +350,12 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
 
   /** Keeps what changed on the device, with the cursor it brings the copy to. Not kept, it's fetched again next time. */
   async #keep(change: RecordsChange): Promise<void> {
-    if (this.#feedId === undefined) return
+    // Once a page wasn't kept, none after it is, or the cursor kept would say more's kept than is.
+    if (this.#feedId === undefined || this.#copyBroken) return
     try {
       await (await this.#storage()).save({ ...change.saved, feedId: this.#feedId, cursor: this.#cursor })
     } catch (error) {
+      this.#copyBroken = true
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep the copy on this device", { error: String(error) })
     }
   }
@@ -361,13 +366,24 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       const change = new RecordsChange(this.#replica ?? NO_RECORDS)
       const joined = applyFeed(change, page.records, this.#unreadable)
       if (change.changed) this.#setReplica(change.records)
-      // Copied before the cursor's kept past where it was joined, or a failure would leave its records out for good.
-      for (const domain of joined) await this.#copyDomain(domain)
-      const moved = page.cursor !== this.#cursor
-      this.#cursor = page.cursor
-      if (change.changed || moved) await this.#keep(change)
+      if (joined.length > 0) await this.#joinedOn(change, joined, page.cursor)
+      else {
+        const moved = page.cursor !== this.#cursor
+        this.#cursor = page.cursor
+        if (change.changed || moved) await this.#keep(change)
+      }
       if (!page.more) return
     }
+  }
+
+  /** A page that joined domains: kept, then the domains copied, then the cursor moved past it. */
+  async #joinedOn(change: RecordsChange, joined: readonly string[], cursor: number): Promise<void> {
+    // The page kept first, at the cursor before it, so what's left and joined again isn't then dropped from the device.
+    if (change.changed) await this.#keep(change)
+    // Copied before the cursor's kept past where it was joined, or a failure would leave its records out for good.
+    for (const domain of joined) await this.#copyDomain(domain)
+    this.#cursor = cursor
+    await this.#keep(new RecordsChange(this.#replica ?? NO_RECORDS))
   }
 
   /** Every page of a snapshot, and the first page's cursor and feed. */
@@ -399,7 +415,9 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     })
     try {
       await (await this.#storage()).replace({ records: change.saved.put, feedId: first.feedId, cursor: first.cursor })
+      this.#copyBroken = false
     } catch (error) {
+      this.#copyBroken = true
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep the copy on this device", { error: String(error) })
     }
     // Anything changed while it was paging comes again from the feed.

@@ -29,9 +29,12 @@ export enum FeedRecordType {
   SCOPE = "SCOPE"
 }
 
+/** A kind's name: one a newer server has, that this build doesn't know, is passed on as it came, not refused. */
+const FeedKindSchema = z.string()
+
 const FeedRecordSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal(FeedRecordType.PUT), kind: z.enum(KindName), id: z.string(), value: z.unknown() }),
-  z.object({ type: z.literal(FeedRecordType.GONE), kind: z.enum(KindName), id: z.string() }),
+  z.object({ type: z.literal(FeedRecordType.PUT), kind: FeedKindSchema, id: z.string(), value: z.unknown() }),
+  z.object({ type: z.literal(FeedRecordType.GONE), kind: FeedKindSchema, id: z.string() }),
   z.object({ type: z.literal(FeedRecordType.SCOPE), domainId: z.string(), member: z.boolean() })
 ])
 

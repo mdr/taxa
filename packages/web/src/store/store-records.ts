@@ -82,6 +82,22 @@ export class RecordsChange {
     this.#written.set(`${kind}/${id}`, { kind, id, value: received })
   }
 
+  /**
+   * Keeps a record this build can't read, as it came, on the device alone:
+   * it's not shown, and a newer build reads it from there, though the feed's
+   * gone on past it.
+   */
+  keepUnread(kind: string, id: string, received: unknown): void {
+    this.#dropped.delete(`${kind}/${id}`)
+    this.#written.set(`${kind}/${id}`, { kind, id, value: received })
+  }
+
+  /** Drops a record this build doesn't know the kind of, from the device. */
+  dropUnread(kind: string, id: string): void {
+    this.#written.delete(`${kind}/${id}`)
+    this.#dropped.set(`${kind}/${id}`, { kind, id })
+  }
+
   /** Drops a record, and a task's comments with it. */
   drop(kind: KindName, id: string): void {
     if (this.#current(kind).has(id)) this.#kind(kind).delete(id)
@@ -114,6 +130,24 @@ export class RecordsChange {
   }
 }
 
+/** A record put or gone. One of a kind this build doesn't know, or can't read, is kept on the device as it came, for a build that can. */
+const applyRecord = (
+  change: RecordsChange,
+  record: Exclude<FeedRecord, { type: FeedRecordType.SCOPE }>,
+  unreadable: (kind: KindName, id: string) => void
+): void => {
+  if (!isKindName(record.kind)) {
+    if (record.type === FeedRecordType.GONE) change.dropUnread(record.kind, record.id)
+    else change.keepUnread(record.kind, record.id, record.value)
+    return
+  }
+  if (record.type === FeedRecordType.GONE) return change.drop(record.kind, record.id)
+  const value = readValue(record.kind, record.value)
+  if (value !== undefined) return change.put(record.kind, record.id, value, record.value)
+  unreadable(record.kind, record.id)
+  change.keepUnread(record.kind, record.id, record.value)
+}
+
 /** Applies a page of the feed; says which domains were joined, to fetch. */
 export const applyFeed = (
   change: RecordsChange,
@@ -125,12 +159,7 @@ export const applyFeed = (
     if (record.type === FeedRecordType.SCOPE) {
       if (record.member) joined.push(record.domainId)
       else change.leave(record.domainId)
-    } else if (record.type === FeedRecordType.GONE) change.drop(record.kind, record.id)
-    else {
-      const value = readValue(record.kind, record.value)
-      if (value === undefined) unreadable(record.kind, record.id)
-      else change.put(record.kind, record.id, value, record.value)
-    }
+    } else applyRecord(change, record, unreadable)
   }
   return joined
 }

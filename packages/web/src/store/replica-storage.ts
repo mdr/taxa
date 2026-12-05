@@ -96,6 +96,12 @@ const retriedOnce = (storage: ReplicaStorage, reopen: () => void): ReplicaStorag
   }
 }
 
+const versionOf = (value: unknown): number => (value as { version?: number } | undefined)?.version ?? 0
+
+/** Whether a record arriving may replace what's kept: not if what's kept is newer, written meanwhile by another tab. */
+export const replaces = (arriving: StoredRecord, kept: StoredRecord | undefined): boolean =>
+  kept === undefined || versionOf(kept.value) <= versionOf(arriving.value)
+
 /** Changes that exist nowhere else are written to disk before they're taken as kept, not just to the browser's cache. */
 const STRICT = { durability: "strict" } as const
 
@@ -123,8 +129,9 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
     const tx = db.transaction(["records", "meta"], "readwrite")
     const records = tx.objectStore("records")
     const meta = tx.objectStore("meta")
+    const kept = await Promise.all(put.map((record) => records.get([record.kind, record.id])))
     await Promise.all([
-      ...put.map((record) => records.put(record)),
+      ...put.filter((record, index) => replaces(record, kept[index])).map((record) => records.put(record)),
       ...dropped.map(({ kind, id }) => records.delete([kind, id])),
       meta.put({ name: FEED_ID, value: feedId }),
       meta.put({ name: CURSOR, value: cursor }),
@@ -186,8 +193,9 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
   answered: async (id, record) => {
     const db = await database()
     const tx = db.transaction(["records", "outbox"], "readwrite", STRICT)
+    const kept = record ? await tx.objectStore("records").get([record.kind, record.id]) : undefined
     await Promise.all([
-      ...(record ? [tx.objectStore("records").put(record)] : []),
+      ...(record && replaces(record, kept) ? [tx.objectStore("records").put(record)] : []),
       tx.objectStore("outbox").delete(id),
       tx.done
     ])
