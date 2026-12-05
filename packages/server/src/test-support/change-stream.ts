@@ -1,4 +1,4 @@
-import { CHANGED_EVENT, CHANGES_STREAM_PATH } from "@taxa/shared/api/changes"
+import { CHANGED_EVENT, CHANGES_STREAM_PATH, HELLO_EVENT } from "@taxa/shared/api/changes"
 
 /** Following the changes someone can see, as a browser does, counting those told of. */
 export class ChangeStream {
@@ -29,6 +29,12 @@ export class ChangeStream {
   /** How many changes it's been told of so far. */
   get heard(): number {
     return this.#sent.split(`event: ${CHANGED_EVENT}\n`).length - 1
+  }
+
+  /** What the server said first: its build and the log's head. */
+  get hello(): unknown {
+    const data = new RegExp(`event: ${HELLO_EVENT}\ndata: (.*)\n`).exec(this.#sent)?.[1]
+    return data === undefined ? undefined : (JSON.parse(data) as unknown)
   }
 
   close(): void {

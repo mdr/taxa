@@ -2,13 +2,14 @@ import { eq, inArray } from "drizzle-orm"
 import { createMiddleware } from "hono/factory"
 import { streamSSE } from "hono/streaming"
 import type { MiddlewareHandler } from "hono"
-import { CHANGED_EVENT, CHANGES_STREAM_PATH } from "@taxa/shared/api/changes"
+import { CHANGED_EVENT, CHANGES_STREAM_PATH, HELLO_EVENT } from "@taxa/shared/api/changes"
 import type { UserId } from "@taxa/shared/ids"
 import type { Db } from "../database/database.ts"
 import { domainMembers } from "../database/schema.ts"
 import type { TaxaApp, TaxaEnv } from "../http/taxa-hono.ts"
 import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
 import type { ChangeFeed } from "./change-feed.ts"
+import { headOf } from "./feed.ts"
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
@@ -43,7 +44,7 @@ export const announceChanges = (db: Db, feed: ChangeFeed, logger: ServerLogger):
     const caller = context.get("caller") as TaxaEnv["Variables"]["caller"] | undefined
     if (SAFE_METHODS.has(context.req.method) || context.res.status >= 400 || !caller) return
     try {
-      await feed.announce({ audience: await audienceOf(db, caller.user.id) })
+      await feed.announce({ audience: await audienceOf(db, caller.user.id), head: await headOf(db) })
     } catch (error) {
       logger.warn(LOG_CODES.changes.announceFailed, "couldn't announce a change", {
         err: String(error),
@@ -53,17 +54,21 @@ export const announceChanges = (db: Db, feed: ChangeFeed, logger: ServerLogger):
     }
   })
 
-/** A stream of the changes its caller can see, as server-sent events, for as long as it's open. */
-export const changeRoutes = (app: TaxaApp, feed: ChangeFeed): void => {
+/**
+ * A stream of the changes its caller can see, as server-sent events, for as
+ * long as it's open: first `hello`, with the server's build and the log's
+ * head, then `changed` with the head after each change.
+ */
+export const changeRoutes = (app: TaxaApp, feed: ChangeFeed, db: Db, build: string): void => {
   app.get(CHANGES_STREAM_PATH, (context) => {
     const me = context.get("caller").user.id
     return streamSSE(context, async (stream) => {
-      const stop = feed.listen(({ audience }) => {
-        if (audience.includes(me)) stream.writeSSE({ event: CHANGED_EVENT, data: "{}" }).catch(stop)
+      const stop = feed.listen(({ audience, head }) => {
+        if (audience.includes(me)) stream.writeSSE({ event: CHANGED_EVENT, data: JSON.stringify({ head }) }).catch(stop)
       })
       stream.onAbort(stop)
-      // Sent at once, so the browser knows it's following.
-      await stream.write(": following\n\n")
+      // Sent at once, so the browser knows it's following, and from where.
+      await stream.writeSSE({ event: HELLO_EVENT, data: JSON.stringify({ build, head: await headOf(db) }) })
       while (!stream.aborted && !stream.closed) {
         await stream.sleep(STILL_HERE_EVERY_MS)
         await stream.write(": still here\n\n")

@@ -39,6 +39,11 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
   idOf: commentId,
   entityOf: (id) => id,
   domainOf: async (tx, { taskId }) => (await findAnyTask(tx, { type: "ID", id: taskId })).row.domainId,
+  // Whoever sees its task: the task's domain, narrowed to one person while it's in their Inbox.
+  audience: async (tx, { taskId }) => {
+    const { row } = await findAnyTask(tx, { type: "ID", id: taskId })
+    return { domainId: row.domainId, userId: row.inboxUserId ?? undefined }
+  },
   find: async (tx, viewer, record) => {
     const row = await findComment(tx, viewer, record, true)
     return { id: row.id, held: heldOf(row) }

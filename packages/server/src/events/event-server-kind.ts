@@ -38,6 +38,7 @@ export const EVENT_SERVER_KIND: EventServerKind = {
   idOf: eventId,
   entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
+  audience: (_tx, { domainId }) => Promise.resolve({ domainId }),
   find: async (tx, viewer, record) => {
     const row = await findEvent(tx, viewer, record, true)
     return { id: row.id, held: heldOf(row) }

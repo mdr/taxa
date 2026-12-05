@@ -684,6 +684,32 @@ On iOS, a stream open when the app was backgrounded can come back dead,
 with no `error` and `readyState` still open [28]. So whenever the app
 becomes visible, the leader opens a new stream and pulls.
 
+_As built (Stage 2a):_
+
+- **The log** is `change_log` (migration `0021`), written by
+  `writeChanges` in `changes/change-log.ts`. The core collects rows in
+  `OpRun.changed` and writes them in `inTransaction` before commit. Each
+  server kind's `audience` says who sees a record: tasks their domain,
+  narrowed to the Inbox's person; events their domain; comments their
+  task's audience; day plans and sessions their person. A kind's
+  `children` (a task's comments) get a row when its audience changes.
+  Purging writes rows itself, with no actor. So do creating and deleting a
+  domain (a `MEMBERSHIP` row per member) and `shareDomain` in tests, as no
+  API shares a domain yet. `client_id` waits for the web app (2b).
+- **The feed id** is `server_meta.feed_id`, made by the migration.
+- **Reading** is `changes/feed.ts`, in a repeatable-read transaction, with
+  each kind's reader in `changes/feed-kinds.ts`: `read` through the kind's
+  own visibility, `page` for the snapshot. A day plan's id in the feed is
+  its key, `userId/date`. Snapshot pages go task, event, comment, day plan,
+  session; each page carries `next`, and `?domain=` leaves out day plans
+  and sessions. `taxa changes [--since N]` reads the feed.
+- **Not yet:** the floor (nothing is pruned, so there's no floor to check),
+  and announcing from the log's rows. `announceChanges` still tells
+  everyone sharing a domain with the caller after each API change, now
+  with the head; the nightly clear-out still isn't announced. Both matter
+  once the client pulls on `changed` (2b), and only cost extra pulls until
+  then.
+
 ## 5. The client's generic core
 
 One store service, app-wide, as design.md plans. It owns the replica, the

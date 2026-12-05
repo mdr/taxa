@@ -9,6 +9,7 @@ import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import type { Instant, Version } from "@taxa/shared/units"
 import { recordActivity } from "../activity/activity-store.ts"
 import type { Caller } from "../auth/caller.ts"
+import { audienceChanged, changeRow, writeChanges } from "../changes/change-log.ts"
 import type { Db } from "../database/database.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
@@ -157,6 +158,17 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const version = (held?.version ?? 0) + 1
   if (held) await serverKind.save(tx, id, { outcome, version, now })
   else await serverKind.insert(tx, id, state, { caller, now })
+  const audience = await serverKind.audience(tx, state)
+  const before = held && (await serverKind.audience(tx, held.state))
+  run.changed.push(
+    changeRow({ kind: kind.name, recordId: id, version, fields: Object.keys(changes) }, audience, before)
+  )
+  // What's under it is seen by whoever sees it: when that changes, so does theirs, though they didn't change.
+  if (audienceChanged(audience, before))
+    for (const child of (await serverKind.children?.(tx, id)) ?? [])
+      run.changed.push(
+        changeRow({ kind: child.kind, recordId: child.id, version: child.version, fields: [] }, audience, before)
+      )
   // Its own line first, then those of what it sets off.
   const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
   run.committed.push((log) => line.write(log))
@@ -203,6 +215,7 @@ export const applyOp = async <State extends object, Shown, Id extends string>(
   const key = keyOf(op.id)
   const asked = key === undefined ? undefined : { key, kind: serverKind.kind.name, type: op.type }
   return inTransaction(core, caller, now, async (run) => {
+    run.opId = op.id
     const kept = asked && (await claimed(run.tx, caller, asked, now))
     if (kept) return kept as OpAnswer<Shown>
     const applied = await applyWithin(run, serverKind, op)
@@ -219,7 +232,12 @@ export const inTransaction = async <Result>(
   work: (run: OpRun) => Promise<Result>
 ): Promise<Result> => {
   const committed: ((log: ServerLogger) => void)[] = []
-  const result = await db.transaction((tx) => work({ tx, caller, now, committed }))
+  const result = await db.transaction(async (tx) => {
+    const run: OpRun = { tx, caller, now, committed, changed: [] }
+    const done = await work(run)
+    await writeChanges(tx, run.changed, { caller, now, opId: run.opId })
+    return done
+  })
   for (const write of committed) write(log)
   return result
 }

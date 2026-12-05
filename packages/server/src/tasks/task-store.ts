@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { DomainPrefix } from "@taxa/shared/domains/domain"
 import type { DomainId, TaskId, UserId } from "@taxa/shared/ids"
@@ -90,3 +90,22 @@ export const findTasksWithIds = async (db: Db, userId: UserId, ids: readonly Tas
   ids.length === 0
     ? []
     : (await selectVisible(db, userId, and(isNull(tasks.deletedAt), inArray(tasks.id, [...ids])))).map(foundOf)
+
+/** A page of the tasks this person can see, deleted or not, by id: for a snapshot. */
+export const visibleTasksAfter = async (
+  db: Db,
+  userId: UserId,
+  { after, limit, domainId }: { after: TaskId | undefined; limit: number; domainId: DomainId | undefined }
+): Promise<FoundTask[]> =>
+  (
+    await selectVisible(
+      db,
+      userId,
+      and(
+        after === undefined ? undefined : gt(tasks.id, after),
+        domainId === undefined ? undefined : eq(tasks.domainId, domainId)
+      )
+    )
+      .orderBy(asc(tasks.id))
+      .limit(limit)
+  ).map(foundOf)

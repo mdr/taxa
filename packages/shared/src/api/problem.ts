@@ -8,7 +8,9 @@ export enum ProblemType {
   VERSION_CONFLICT = "VERSION_CONFLICT",
   PREFIX_TAKEN = "PREFIX_TAKEN",
   SESSION_OPEN = "SESSION_OPEN",
-  CLIENT_TOO_OLD = "CLIENT_TOO_OLD"
+  CLIENT_TOO_OLD = "CLIENT_TOO_OLD",
+  /** The feed can't go on from where the caller was: start again from a snapshot. */
+  CURSOR_TOO_OLD = "CURSOR_TOO_OLD"
 }
 
 /** What the API answers when it can't do what was asked. */

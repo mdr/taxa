@@ -14,6 +14,7 @@ import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
 import { purgeUncreated } from "../tasks/purging.ts"
+import { membership, writeChanges } from "../changes/change-log.ts"
 
 type DomainRow = typeof domains.$inferSelect
 
@@ -71,6 +72,7 @@ export const createDomain = async (
       .returning()
     const domain = domainOf(row!)
     await tx.insert(domainMembers).values({ domainId: domain.id, userId: caller.user.id })
+    await writeChanges(tx, [membership(domain.id, caller.user.id, 1)], { caller, now })
     await recordActivity(tx, caller, now, {
       type: ActivityType.DOMAIN_CREATED,
       entityId: domain.id,
@@ -122,6 +124,16 @@ export const deleteDomain = async (
       .update(domains)
       .set({ deletedAt: new Date(now), updatedAt: new Date(now), version })
       .where(eq(domains.id, domain.id))
+    // Gone for everyone in it: their copies drop it.
+    const members = await tx
+      .select({ userId: domainMembers.userId })
+      .from(domainMembers)
+      .where(eq(domainMembers.domainId, domain.id))
+    await writeChanges(
+      tx,
+      members.map(({ userId }) => membership(domain.id, userId, version)),
+      { caller, now }
+    )
     await recordActivity(tx, caller, now, {
       type: ActivityType.DOMAIN_DELETED,
       entityId: domain.id,

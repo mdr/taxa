@@ -57,7 +57,12 @@ taxa show H-142                     # readable, with what it came from and led t
 taxa comment list H-142            # what's happened on it, oldest first, each with its ref (H-142/3)
 taxa log H-142                      # every change, with who made it
 taxa domain list --json
+taxa changes --since 4812 --json     # what's changed since a point, each record once, ending with where to read on from
 ```
+
+To keep track of what changes over a long piece of work, note the point
+`taxa changes` ends with and ask again from there later, instead of
+listing everything again.
 
 A task is named by its reference (`H-142`), its number alone (`142`) or
 its id. The number never changes, so `H-142` still works after it moves.

@@ -32,6 +32,7 @@ import type { EntityId } from "../activity/entity-id.ts"
 import { applyOp } from "../kinds/apply-op.ts"
 import type { ServerKind } from "../kinds/server-kind.ts"
 import { timeZone as zoneNamed, type TimeZone } from "@taxa/shared/dates/plain-date"
+import { membership, writeChanges } from "../changes/change-log.ts"
 
 const LONDON = zoneNamed("Europe/London")
 
@@ -184,7 +185,10 @@ export class InProcessServer {
     const {
       user: { id: userId }
     } = await user.client.me()
-    await this.#database.db.insert(domainMembers).values({ domainId, userId })
+    await this.#database.db.transaction(async (tx) => {
+      await tx.insert(domainMembers).values({ domainId, userId })
+      await writeChanges(tx, [membership(domainId, userId, 1)], { caller: undefined, now: this.clock.now() })
+    })
   }
 
   /** Asks the core for an operation directly, as a door would for this caller. */

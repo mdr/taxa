@@ -1,3 +1,11 @@
+import {
+  CHANGES_PATH,
+  FeedPageSchema,
+  SNAPSHOT_PATH,
+  SnapshotPageSchema,
+  type FeedPage,
+  type SnapshotPage
+} from "./changes.ts"
 import type { ChecklistRequest } from "../tasks/checklist.ts"
 import {
   DAY_PLANS_PATH,
@@ -116,6 +124,17 @@ export class TaxaClient {
 
   me(): Promise<Me> {
     return this.#request(MeSchema, ME_PATH)
+  }
+
+  /** What's changed since a point in the change log, for a client keeping its own copy. */
+  changes(since: number, feedId?: string): Promise<FeedPage> {
+    const query = new URLSearchParams(definedFields({ since: String(since), feedId }))
+    return this.#request(FeedPageSchema, `${CHANGES_PATH}?${query}`)
+  }
+
+  /** A page of everything its caller can see, or of one domain's: ask again with `next` until there isn't one. */
+  snapshot(page: { kind?: KindName; after?: string; domain?: string } = {}): Promise<SnapshotPage> {
+    return this.#request(SnapshotPageSchema, `${SNAPSHOT_PATH}?${new URLSearchParams(definedFields(page))}`)
   }
 
   async domains(): Promise<Domain[]> {

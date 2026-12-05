@@ -7,6 +7,8 @@ import type { UserId } from "@taxa/shared/ids"
 export interface Change {
   /** Everyone who can see what changed, who should hear of it. */
   audience: UserId[]
+  /** The change log's head after it. */
+  head: number
 }
 
 type ChangeListener = (change: Change) => void

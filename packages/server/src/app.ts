@@ -27,6 +27,7 @@ import { signInRoutes } from "./auth/sign-in-routes.ts"
 import { clientMinimum } from "./http/client-minimum.ts"
 import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import { announceChanges, changeRoutes } from "./changes/change-routes.ts"
+import { feedRoutes } from "./changes/feed-routes.ts"
 import { inProcessChangeFeed, type ChangeFeed } from "./changes/change-feed.ts"
 
 export const OPENAPI_PATH = "/api/openapi.json"
@@ -98,7 +99,8 @@ export const createApp = async ({
   app.use("/api/*", authenticate(db, logger, devUser, signIn && { cookies: signInCookies(signIn), clock }))
   app.use("/api/*", announceChanges(db, changes, logger))
   if (signIn) signInRoutes(app, db, logger, clock, signIn)
-  changeRoutes(app, changes)
+  changeRoutes(app, changes, db, build)
+  feedRoutes(app, db)
   agentRoutes(app, db, logger, clock)
   domainRoutes(app, db, logger, clock)
   taskRoutes(app, db, logger, clock)

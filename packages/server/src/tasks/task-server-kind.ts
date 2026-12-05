@@ -3,7 +3,7 @@ import { taskId, uuidv7 } from "@taxa/shared/ids"
 import { ChecklistChangeType } from "@taxa/shared/tasks/checklist"
 import { TASK_KIND } from "@taxa/shared/tasks/kind/task-kind"
 import { TASK_OPERATIONS, TaskOp } from "@taxa/shared/tasks/kind/task-operations"
-import { tasks } from "../database/schema.ts"
+import { comments, tasks } from "../database/schema.ts"
 import { domainForNewTask, findDomain } from "../domains/domain-store.ts"
 import { asAsked, bound } from "../kinds/server-kind.ts"
 import { LOG_CODES } from "../telemetry/log.ts"
@@ -14,6 +14,7 @@ import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.t
 import { findAnyTask, findTask, taskIdExists } from "./task-store.ts"
 import { lookupOf } from "./task-lookup.ts"
 import { taskFrom } from "./tasks-shown.ts"
+import { KindName } from "@taxa/shared/kinds/kind"
 
 const operations: TaskServerKind["operations"] = {
   [TaskOp.CREATE]: bound({
@@ -73,6 +74,11 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   idOf: taskId,
   entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
+  audience: (_tx, { domainId, inboxUserId }) => Promise.resolve({ domainId, userId: inboxUserId }),
+  children: async (tx, id) =>
+    (await tx.select({ id: comments.id, version: comments.version }).from(comments).where(eq(comments.taskId, id))).map(
+      (comment) => ({ kind: KindName.COMMENT, ...comment })
+    ),
   find: async (tx, viewer, record) => {
     const lookup = lookupOf(record)
     const found = viewer ? await findTask(tx, viewer.user.id, lookup, true) : await findAnyTask(tx, lookup, true)

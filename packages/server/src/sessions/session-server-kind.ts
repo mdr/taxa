@@ -96,6 +96,7 @@ export const SESSION_SERVER_KIND: ServerKind<SessionState, Session, SessionId> =
   },
   idOf: sessionId,
   domainOf: () => Promise.resolve(undefined),
+  audience: (_tx, { userId }) => Promise.resolve({ userId }),
   find: async (tx, viewer, record) => {
     if (!viewer) throw new Error("a session is only found for its person")
     const { id, version, state } = await findSession(tx, viewer, record, true)
