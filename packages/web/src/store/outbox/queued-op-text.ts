@@ -15,6 +15,9 @@ const writtenIn = (value: unknown, found: string[] = []): string[] => {
   return found
 }
 
+/** Whether a change holds anything someone wrote or made, that'd be lost if it were dropped: not a tick or an undo. */
+export const holdsWriting = (op: QueuedOp): boolean => isOp(op.type, "CREATE") || writtenIn(op.request).length > 0
+
 /** What someone wrote in a change, to copy before it's discarded: its text, or the request as it was if it has none. */
 export const writtenText = (op: QueuedOp): string => {
   const written = writtenIn(op.request)
@@ -57,6 +60,7 @@ export const opText = (op: QueuedOp, records: Records | undefined): string => {
 
 /** Why the server wouldn't take it, said plainly where its own words name things by id. */
 export const parkedWhy = (op: QueuedOp): string =>
-  op.parked?.type === ProblemType.NOT_FOUND
-    ? "It's been deleted for good, or you can no longer see it."
-    : (op.parked?.message ?? "")
+  op.parked?.type === ProblemType.NOT_FOUND ? `It's ${GONE}` : (op.parked?.message ?? "")
+
+/** Said of a record a change can't reach. */
+export const GONE = "been deleted for good, or you can no longer see it."

@@ -5,7 +5,12 @@ import type { Ms, Version } from "@taxa/shared/units"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import { CoreOp, KindName } from "@taxa/shared/kinds/kind"
 import type { LoggedChange } from "@taxa/shared/kinds/revert"
-import type { Made, StoreChanges } from "../store/store-service.ts"
+import type { QueuedOp } from "../store/outbox/queued-op.ts"
+import type { KindValues } from "../store/store-records.ts"
+import type { Made, StoreChanges, StoreService } from "../store/store-service.ts"
+
+/** What undo needs of the store: to change, hear answers, and take back or queue again what's unsent. */
+type UndoStore = StoreChanges & Pick<StoreService, "cancel" | "again" | "state">
 import { problemMessage } from "../api/problem-message.ts"
 import { AbstractService } from "../services/abstract-service.ts"
 import type { Scheduler } from "../services/scheduler.ts"
@@ -32,6 +37,8 @@ enum StepType {
 interface StepOp {
   id: string | undefined
   undoes: LoggedChange | undefined
+  /** Taken back before it was sent, so never made: queued again to redo it. */
+  taken?: QueuedOp
 }
 
 const opOf = ({ id, changes, activity }: Made<KindName>): StepOp => ({
@@ -165,7 +172,7 @@ interface Taken {
  * unless they changed what's being undone.
  */
 export class UndoService extends AbstractService<UndoState> implements UndoActions {
-  readonly #store: StoreChanges
+  readonly #store: UndoStore
   readonly #analytics: Analytics
   readonly #scheduler: Scheduler
   readonly #order: ChangeOrder
@@ -173,7 +180,7 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
   /** The changes made so far by changes being made together. */
   #gathering: TaskStep[] | undefined
 
-  constructor(store: StoreChanges, analytics: Analytics, scheduler: Scheduler, order: ChangeOrder) {
+  constructor(store: UndoStore, analytics: Analytics, scheduler: Scheduler, order: ChangeOrder) {
     super({ undoable: [], redoable: [], notice: undefined })
     this.#store = store
     this.#order = order
@@ -289,6 +296,7 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
         const { version, op } = await this.#takeTask(each, undoing)
         taken.unshift({ ...each, version, op })
         this.#corrected({ ...each, version, op })
+        this.#watch({ ...each, version, op })
       } catch (error) {
         refused.push(problemMessage(error))
       }
@@ -333,38 +341,53 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
 
   readonly dispose = (): void => this.#cancelNotice?.()
 
-  /** The undo of a step's change, queued: by its operation if it's known, else by the version it made. */
-  #undoOf<K extends KindName.TASK | KindName.COMMENT>(
+  /**
+   * Undoes a step's change: taken back from the queue if the server hasn't
+   * heard of it; queued again if that's how it was undone; else an undo
+   * queued, by its operation if it's known, or by the version it made. What
+   * it then is, if it still is, and the operation to undo this in turn.
+   */
+  async #undoOf<K extends KindName.TASK | KindName.COMMENT>(
     kind: K,
     record: string,
     step: TaskStep | CommentStep
-  ): Promise<Made<K>> {
-    const request = step.op.id === undefined ? { version: step.version } : { op: step.op.id }
-    return this.#store.change(kind, CoreOp.UNDO, record, request, { undoes: step.op.undoes })
+  ): Promise<{ value: KindValues[K] | undefined; op: StepOp }> {
+    const { op } = step
+    if (op.taken) {
+      const made = await this.#store.again<K>(op.taken)
+      return { value: made.value, op: opOf(made) }
+    }
+    const taken = op.id === undefined ? undefined : this.#store.cancel(op.id)
+    if (taken)
+      return {
+        value: this.#store.state.records?.[kind].get(record),
+        op: { id: undefined, undoes: undefined, taken }
+      }
+    const request = op.id === undefined ? { version: step.version } : { op: op.id }
+    const made = await this.#store.change(kind, CoreOp.UNDO, record, request, { undoes: op.undoes })
+    return { value: made.value, op: opOf(made) }
   }
 
   /** Undoes the change a step made to a task: the version that brings it to, the undo's own operation, and the task. */
   async #takeTask(step: TaskStep, undoing: boolean): Promise<{ version: Version; op: StepOp; taken: Taken }> {
-    const made = await this.#undoOf(KindName.TASK, step.taskId, step)
-    const task = made.value
+    const { value: task, op } = await this.#undoOf(KindName.TASK, step.taskId, step)
     this.#analytics.track(
       undoing ? ANALYTICS_CODES.task.undone : ANALYTICS_CODES.task.redone,
-      `${undoing ? "undid" : "redid"} a change to ${task.ref}`,
-      { taskId: task.id, taskRef: task.ref }
+      `${undoing ? "undid" : "redid"} a change to ${task?.ref ?? "a task"}`,
+      { taskId: step.taskId, taskRef: task?.ref ?? "" }
     )
-    return { version: task.version, op: opOf(made), taken: { task } }
+    return { version: task?.version ?? step.version, op, taken: { task } }
   }
 
   /** As #takeTask, for a comment. */
   async #takeComment(step: CommentStep, undoing: boolean): Promise<{ version: Version; op: StepOp; taken: Taken }> {
-    const made = await this.#undoOf(KindName.COMMENT, step.commentId, step)
-    const comment = made.value
+    const { value: comment, op } = await this.#undoOf(KindName.COMMENT, step.commentId, step)
     this.#analytics.track(
       undoing ? ANALYTICS_CODES.comment.undone : ANALYTICS_CODES.comment.redone,
       `${undoing ? "undid" : "redid"} a change to a comment`,
-      { taskId: comment.taskId, commentId: comment.id }
+      { taskId: step.taskId, commentId: step.commentId }
     )
-    return { version: comment.version, op: opOf(made), taken: { task: undefined } }
+    return { version: comment?.version ?? step.version, op, taken: { task: undefined } }
   }
 
   /**
@@ -414,7 +437,11 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
     this.#store.answer(id).catch((error: unknown) => {
       if (!(error instanceof TaxaApiError)) return
       const without = (steps: readonly Step[]): Step[] =>
-        steps.filter((other) => other.type === StepType.GROUP || other.op.id !== id)
+        steps.flatMap((other): Step[] => {
+          if (other.type !== StepType.GROUP) return other.op.id === id ? [] : [other]
+          const kept = other.steps.filter((each) => each.op.id !== id)
+          return kept.length === 0 ? [] : [{ ...other, steps: kept }]
+        })
       this.setState({ undoable: without(this.state.undoable), redoable: without(this.state.redoable) })
       // The server says what it couldn't do, and why.
       this.#notify({ type: NoticeType.REFUSED, text: problemMessage(error) })

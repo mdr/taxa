@@ -23,7 +23,8 @@ export const MOST_FAILURES = 5
 const GATEWAY = new Set([502, 503, 504])
 
 export const sendOutcomeOf = (error: unknown): SendOutcome => {
-  if (!(error instanceof TaxaApiError) || GATEWAY.has(error.status)) return SendOutcome.UNREACHABLE
+  // Not Taxa's answer (a proxy's page, say) is as good as none.
+  if (!(error instanceof TaxaApiError) || !error.fromTaxa || GATEWAY.has(error.status)) return SendOutcome.UNREACHABLE
   if (error.status >= 500) return SendOutcome.FAILED
   switch (error.problem.type) {
     case ProblemType.UNAUTHENTICATED:

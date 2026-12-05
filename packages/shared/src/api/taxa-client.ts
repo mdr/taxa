@@ -93,11 +93,14 @@ export interface TaxaClientOptions {
 export class TaxaApiError extends Error {
   readonly status: number
   readonly problem: Problem
+  /** Whether Taxa itself answered, with its own problem; not, say, a proxy's error page. */
+  readonly fromTaxa: boolean
 
-  constructor(status: number, problem: Problem) {
+  constructor(status: number, problem: Problem, fromTaxa = true) {
     super(problem.message)
     this.status = status
     this.problem = problem
+    this.fromTaxa = fromTaxa
   }
 }
 
@@ -402,7 +405,8 @@ export class TaxaClient {
       response.status,
       problem.success
         ? problem.data
-        : { type: ProblemType.INVALID_REQUEST, message: `The server answered ${response.status}.` }
+        : { type: ProblemType.INVALID_REQUEST, message: `The server answered ${response.status}.` },
+      problem.success
     )
   }
 }

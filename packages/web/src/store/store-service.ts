@@ -58,6 +58,8 @@ export type StoreChanges = Pick<StoreService, "change" | "answer">
 export interface ChangeOptions {
   /** For an undo of a change still queued: that change, so taking it back can be shown. */
   undoes?: LoggedChange
+  /** The request says what it means already, as a queued one does: see `ClientKind.said`. */
+  said?: boolean
 }
 
 const isCursorTooOld = (error: unknown): boolean =>
@@ -131,7 +133,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     type: string,
     record: string,
     request: unknown,
-    { undoes }: ChangeOptions = {}
+    { undoes, said }: ChangeOptions = {}
   ): Promise<Made<K>> => {
     const queued = queuedKind(kind)
     const people = this.#people
@@ -143,7 +145,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     try {
       made = newOp(
         queued,
-        { kind, type, record, request, undoes },
+        { kind, type, record, request, undoes, said },
         { ...people, records: this.state.records ?? NO_RECORDS },
         { now: this.#clock.now(), seen: this.#replica?.[kind].get(record)?.version, build: this.#build }
       )
@@ -180,7 +182,11 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   /** The server's answer once it's taken a queued change; rejects if it's refused. */
   readonly answer = (id: string): Promise<OpAnswerBody> => this.#outbox.answer(id)
   /** Takes back a queued change the server hasn't heard of, if it can: see `Outbox.cancel`. */
-  readonly cancel = (id: string): boolean => this.#outbox.cancel(id)
+  readonly cancel = (id: string): QueuedOp | undefined => this.#outbox.cancel(id)
+
+  /** Queues again a change taken back before it was sent, as it was asked: a redo of it. */
+  readonly again = <K extends KindName>(taken: QueuedOp): Promise<Made<K>> =>
+    this.change(taken.kind as K, taken.type, taken.record, taken.request, { said: true })
   readonly retry = (id: string): void => this.#outbox.retry(id)
   readonly discard = (id: string): void => this.#outbox.discard(id)
   readonly dismissNotice = (): void => this.setState({ notice: undefined })
@@ -199,8 +205,10 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     const queued = queuedKind(op.kind)
     const id = queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : op.record
     const change = this.#putAnswer(op.kind, id, answer.record)
+    // The operation's left the queue: shown again even if the copy had this version already.
+    if (!change) this.#show()
     try {
-      await (await this.#storage()).answered(op.seq, change?.saved.put[0])
+      await (await this.#storage()).answered(op.id, change?.saved.put[0])
     } catch (error) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep an answer on this device", { error: String(error) })
     }
@@ -295,7 +303,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
       this.setState({ caughtUpAt: this.#clock.now() })
     } catch (error) {
       // No answer at all, or not Taxa's: the server can't be reached.
-      if (!(error instanceof TaxaApiError)) this.#connection?.unreachable()
+      if (!(error instanceof TaxaApiError) || !error.fromTaxa) this.#connection?.unreachable()
       if (!isCursorTooOld(error)) {
         this.#logger.warn(LOG_CODES.sync.pullFailed, "couldn't bring the copy up to date", {
           problem: error instanceof TaxaApiError ? error.problem.type : String(error)

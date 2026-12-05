@@ -36,13 +36,14 @@ test("a change the server won't take is kept under Couldn't be sent, till it's d
   await home.expectTasks(["H-1 Fix the tap"])
 
   await tab.goOffline()
-  await home.complete("Fix the tap")
+  await home.keyboard.press("j")
+  await home.keyboard.renameRow("Fix the kitchen tap")
   await tab.sync.expectOffline("1 change to send")
   // Gone for good elsewhere meanwhile.
   await taxa.matt.client.deleteTask("H-1")
   await taxa.matt.client.purgeTask("H-1")
   await tab.goOnline()
-  await tab.sync.expectParked(["A change to H-1 Fix the tap: deleted for good"])
+  await tab.sync.expectParked(["A change to H-1 Fix the kitchen tap: deleted for good"])
   await tab.sync.discard()
   await tab.sync.expectParked([])
 })

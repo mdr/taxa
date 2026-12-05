@@ -34,12 +34,13 @@ export interface Asked {
   record: string
   request: unknown
   undoes: LoggedChange | undefined
+  said?: boolean
 }
 
 /** A new operation, ready to queue, and what it shows: applied here by its kind's rules, refused as the server would refuse it. */
 export const newOp = (
   queued: QueuedKind,
-  { kind, type, record, request, undoes }: Asked,
+  { kind, type, record, request, undoes, said: already }: Asked,
   context: LocalContext,
   { now, seen, build }: { now: Instant; seen: Version | undefined; build: string }
 ): {
@@ -61,7 +62,7 @@ export const newOp = (
       madeBy: build,
       attempts: 0
     }
-    const said = queued.said(type, request, record, context, () => uuidv7(now))
+    const said = already ? request : queued.said(type, request, record, context, () => uuidv7(now))
     const { value, outcome } = queued.apply(
       { ...made, request: said, changes: {}, activity: undefined, needs: [], seq: 0 },
       context

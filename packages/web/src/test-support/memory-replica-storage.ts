@@ -6,8 +6,8 @@ export class MemoryReplicaStorage implements ReplicaStorage {
   readonly #records = new Map<string, StoredRecord>()
   feedId: string | undefined
   cursor = 0
-  /** The outbox, by place in the queue. */
-  readonly outbox = new Map<number, QueuedOp>()
+  /** The outbox, by each change's id. */
+  readonly outbox = new Map<string, QueuedOp>()
   /** Set to make every read and write fail, as a full or broken database does. */
   broken = false
 
@@ -51,14 +51,14 @@ export class MemoryReplicaStorage implements ReplicaStorage {
 
   queue(op: QueuedOp): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    this.outbox.set(op.seq, structuredClone(op))
+    this.outbox.set(op.id, structuredClone(op))
     return Promise.resolve()
   }
 
-  answered(seq: number, record: StoredRecord | undefined): Promise<void> {
+  answered(id: string, record: StoredRecord | undefined): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
     if (record) this.#records.set(`${record.kind}/${record.id}`, record)
-    this.outbox.delete(seq)
+    this.outbox.delete(id)
     return Promise.resolve()
   }
 }

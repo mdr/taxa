@@ -35,7 +35,7 @@ export interface ReplicaStorage {
   /** Keeps a change, new or changed (tried, parked). */
   queue(op: QueuedOp): Promise<void>
   /** A change answered: the record as the server answered, kept as it leaves the outbox, together. */
-  answered(seq: number, record: StoredRecord | undefined): Promise<void>
+  answered(id: string, record: StoredRecord | undefined): Promise<void>
 }
 
 /** Kept nowhere: each visit starts from a snapshot. For tests, and where the device's database won't open. */
@@ -95,16 +95,16 @@ export const idbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): Repl
       tx.done
     ])
   },
-  queued: async () => (await database()).getAll("outbox"),
+  queued: async () => (await (await database()).getAll("outbox")).sort((a, b) => a.seq - b.seq),
   queue: async (op) => {
     await (await database()).put("outbox", op)
   },
-  answered: async (seq, record) => {
+  answered: async (id, record) => {
     const db = await database()
     const tx = db.transaction(["records", "outbox"], "readwrite")
     await Promise.all([
       ...(record ? [tx.objectStore("records").put(record)] : []),
-      tx.objectStore("outbox").delete(seq),
+      tx.objectStore("outbox").delete(id),
       tx.done
     ])
   }

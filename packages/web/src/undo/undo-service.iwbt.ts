@@ -156,6 +156,30 @@ describe("UndoService", () => {
     expect(undo.state.redoable).toEqual([])
   })
 
+  it("takes back a change the server hasn't heard of without sending it, and makes it again to redo", async ({
+    server
+  }) => {
+    const { matt, api, store, undo, addTask } = await makeUndoService(server)
+    await addTask("Fix the tap")
+    api.unreachable = true
+    await undo.add(() =>
+      store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000bb", { title: "Put the bins out" })
+    )
+    await undo.undo()
+    expect(store.state.queue).toEqual([])
+    expect(undo.state.notice?.text).toBe("Undid: Added H-…")
+    await undo.redo()
+    expect(store.state.queue.map(({ type }) => type)).toEqual(["CREATE"])
+
+    api.unreachable = false
+    await store.pull()
+    // Sent once, so it takes the next number.
+    expect((await matt.client.tasks({})).map(({ ref, title }) => `${ref} ${title}`)).toEqual([
+      "H-1 Fix the tap",
+      "H-2 Put the bins out"
+    ])
+  })
+
   it("undoes a change on offer wherever it is in the history", async ({ server }) => {
     const { undo, changes, addTask } = await makeUndoService(server)
     const tap = await addTask("Fix the tap")

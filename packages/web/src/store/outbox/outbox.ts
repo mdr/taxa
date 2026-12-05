@@ -1,4 +1,5 @@
 import type { OpAnswerBody, OpBody } from "@taxa/shared/api/ops"
+import { ProblemType } from "@taxa/shared/api/problem"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import { problemMessage } from "../../api/problem-message.ts"
@@ -6,6 +7,7 @@ import { LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
 import type { ReplicaStorage } from "../replica-storage.ts"
 import { queuedKind } from "../kinds/client-kinds.ts"
 import type { QueuedOp } from "./queued-op.ts"
+import { GONE, holdsWriting, opText } from "./queued-op-text.ts"
 import { MOST_FAILURES, SendOutcome, sendOutcomeOf } from "./send-outcome.ts"
 
 export interface OutboxApi {
@@ -54,6 +56,10 @@ interface Waiting {
   reject: (error: unknown) => void
 }
 
+/** A record gone, for a change with nothing in it worth keeping (a tick, an undo): moot, not parked. */
+const goneFor = (op: QueuedOp, error: unknown): boolean =>
+  error instanceof TaxaApiError && error.fromTaxa && error.problem.type === ProblemType.NOT_FOUND && !holdsWriting(op)
+
 const counted = (count: number): string => `${count} change${count === 1 ? "" : "s"}`
 
 /**
@@ -74,7 +80,8 @@ export class Outbox {
   #sending: string | undefined
   #retryMs = FIRST_RETRY_MS
   #retry: unknown
-  readonly #waiting = new Map<string, Waiting>()
+  /** Whoever's waiting for each change's answer. */
+  readonly #waiting = new Map<string, Waiting[]>()
   /** Changes sent since the server was last found unreachable: said once the queue's empty. */
   #sentAfterAway = 0
   #away = false
@@ -118,11 +125,21 @@ export class Outbox {
   async add(op: Omit<QueuedOp, "seq" | "needs">): Promise<QueuedOp> {
     const made = new Set(this.#queue.filter(({ type, kind }) => this.#creates(kind, type)).map(({ record }) => record))
     const needs = [...new Set([op.record, ...namedIn(op.request)])].filter((id) => made.has(id))
-    const queued: QueuedOp = { ...op, seq: ++this.#seq, needs }
+    const queued: QueuedOp = { ...op, seq: this.#nextSeq(), needs }
     this.#queue = [...this.#queue, queued]
     this.#host.changed()
     await this.#keep(queued)
     return queued
+  }
+
+  /**
+   * The next place in the queue: from the clock, in microseconds, so places
+   * from two tabs interleave by when they were made, and still each one on
+   * from the last here if the clock's gone back.
+   */
+  #nextSeq(): number {
+    this.#seq = Math.max(Date.now() * 1000, this.#seq + 1)
+    return this.#seq
   }
 
   #creates(kind: QueuedOp["kind"], type: string): boolean {
@@ -133,17 +150,23 @@ export class Outbox {
   readonly answer = (id: string): Promise<OpAnswerBody> =>
     new Promise((resolve, reject) => {
       if (!this.#queue.some((op) => op.id === id)) reject(new Error("not queued"))
-      else this.#waiting.set(id, { resolve, reject })
+      else this.#waiting.set(id, [...(this.#waiting.get(id) ?? []), { resolve, reject }])
     })
 
-  /** Takes back a change the server hasn't heard of: not being sent, and the last for its record. */
-  readonly cancel = (id: string): boolean => {
+  /**
+   * Takes back a change the server hasn't heard of: not being sent, and
+   * nothing after it changing the same record or relying on it. The change
+   * taken back, or undefined if it can't be.
+   */
+  readonly cancel = (id: string): QueuedOp | undefined => {
     const op = this.#queue.find((each) => each.id === id)
-    if (!op || op.parked || this.#sending === id) return false
-    const later = this.#queue.filter(({ seq, record, parked }) => seq > op.seq && record === op.record && !parked)
-    if (later.length > 0) return false
+    if (!op || op.parked || this.#sending === id) return undefined
+    const later = this.#queue.filter(
+      ({ seq, record, needs, parked }) => seq > op.seq && !parked && (record === op.record || needs.includes(op.record))
+    )
+    if (later.length > 0) return undefined
     void this.#remove(op, new Error("cancelled"))
-    return true
+    return op
   }
 
   /** Tries a parked change again. */
@@ -152,14 +175,15 @@ export class Outbox {
     this.#host.wake()
   }
 
-  /** Throws away a parked change, and any that relied on it. */
+  /** Throws away a parked change, and, if it would have made something, any that relied on that. */
   readonly discard = (id: string): void => {
-    for (const op of this.#queue.filter((each) => each.id === id || each.needs.includes(this.#recordOf(id))))
-      void this.#remove(op, new Error("discarded"))
-  }
-
-  #recordOf(id: string): string {
-    return this.#queue.find((op) => op.id === id)?.record ?? ""
+    const op = this.#queue.find((each) => each.id === id)
+    if (!op) return
+    const made = this.#creates(op.kind, op.type) ? op.record : undefined
+    for (const each of this.#queue.filter(
+      (other) => other.id === id || (made !== undefined && other.needs.includes(made))
+    ))
+      void this.#remove(each, new Error("discarded"))
   }
 
   /** Sending can go again: they've signed in, or updated. */
@@ -186,6 +210,7 @@ export class Outbox {
     this.#retryMs = FIRST_RETRY_MS
     if (this.#sentAfterAway > 0) this.#host.notice(`${counted(this.#sentAfterAway)} sent`)
     this.#sentAfterAway = 0
+    this.#away = false
     return true
   }
 
@@ -205,10 +230,10 @@ export class Outbox {
       })
       this.#host.reached()
       if (this.#away) this.#sentAfterAway++
+      // Out of the queue as its answer goes into the copy, in one step, so what's shown doesn't apply it twice.
+      this.#queue = this.#queue.filter(({ id }) => id !== op.id)
       await this.#host.answered(op, answer)
-      await this.#forget(op)
-      this.#waiting.get(op.id)?.resolve(answer)
-      this.#waiting.delete(op.id)
+      this.#settle(op.id, (waiting) => waiting.resolve(answer))
       return true
     } catch (error) {
       return await this.#refused(op, error)
@@ -218,7 +243,7 @@ export class Outbox {
   }
 
   async #refused(op: QueuedOp, error: unknown): Promise<boolean> {
-    const outcome = sendOutcomeOf(error)
+    const outcome = goneFor(op, error) ? SendOutcome.MOOT : sendOutcomeOf(error)
     this.#logger.warn(LOG_CODES.sync.opRefused, "a queued change wasn't taken", {
       kind: op.kind,
       type: op.type,
@@ -245,7 +270,9 @@ export class Outbox {
         this.#host.stopped(outcome)
         return false
       case SendOutcome.MOOT:
-        this.#host.notice(problemMessage(error))
+        this.#host.notice(
+          goneFor(op, error) ? `${opText(op, undefined)} wasn't sent: it's ${GONE}` : problemMessage(error)
+        )
         await this.#remove(op, error)
         return true
       case SendOutcome.PARK:
@@ -272,8 +299,13 @@ export class Outbox {
     for (const each of this.#queue)
       if (each.id === op.id || (relying !== undefined && each.needs.includes(relying)))
         await this.#replace(each.id, (queued) => ({ ...queued, parked }))
-    this.#waiting.get(op.id)?.reject(error)
-    this.#waiting.delete(op.id)
+    this.#settle(op.id, (waiting) => waiting.reject(error))
+  }
+
+  /** Tells everyone waiting for a change's answer, once. */
+  #settle(id: string, tell: (waiting: Waiting) => void): void {
+    for (const waiting of this.#waiting.get(id) ?? []) tell(waiting)
+    this.#waiting.delete(id)
   }
 
   #replace(id: string, change: (op: QueuedOp) => QueuedOp): Promise<void> {
@@ -283,20 +315,12 @@ export class Outbox {
     return changed ? this.#keep(changed) : Promise.resolve()
   }
 
-  /** An answered change, gone from the queue; the store's kept it, with its record, already. */
-  #forget(op: QueuedOp): Promise<void> {
-    this.#queue = this.#queue.filter(({ id }) => id !== op.id)
-    this.#host.changed()
-    return Promise.resolve()
-  }
-
   async #remove(op: QueuedOp, error: unknown): Promise<void> {
     this.#queue = this.#queue.filter(({ id }) => id !== op.id)
     this.#host.changed()
-    this.#waiting.get(op.id)?.reject(error)
-    this.#waiting.delete(op.id)
+    this.#settle(op.id, (waiting) => waiting.reject(error))
     try {
-      await (await this.#storage()).answered(op.seq, undefined)
+      await (await this.#storage()).answered(op.id, undefined)
     } catch (failed) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't drop a change kept on this device", { error: String(failed) })
     }

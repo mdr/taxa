@@ -188,9 +188,75 @@ describe("changes made on the device", () => {
     // Not while it's being sent.
     await store.pull()
 
-    expect(store.cancel(rename.id)).toBe(false)
-    expect(store.cancel(done.id)).toBe(true)
-    expect(store.cancel(rename.id)).toBe(true)
+    expect(store.cancel(rename.id)).toBeUndefined()
+    expect(store.cancel(done.id)?.type).toBe("STATUS")
+    expect(store.cancel(rename.id)?.type).toBe("UPDATE")
     expect(shown(store)).toEqual(tap)
+  })
+
+  it("from two tabs at once are both kept, neither overwriting the other's", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const storage = new MemoryReplicaStorage()
+    const [first, second] = [await started(api, storage), await started(api, storage)]
+    await first.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await second.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    expect([...storage.outbox.values()].map(({ type }) => type).sort()).toEqual(["STATUS", "UPDATE"])
+  })
+
+  it("tell everyone waiting for the server's answer", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const store = await started(api)
+    const made = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    const answers = [store.answer(made.id), store.answer(made.id)]
+    api.offline = false
+    api.respond = takesTitles(tap)
+    await store.pull()
+    expect((await Promise.all(answers)).map(({ changed }) => changed)).toEqual([true, true])
+  })
+
+  it("discarded take with them only what relied on something the discarded one would have made", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.respond = refusing(404, ProblemType.NOT_FOUND)
+    const store = await started(api)
+    const rename = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.change(KindName.TASK, "UPDATE", tap.id, { appendNotes: "Washer's in the drawer" })
+    await store.pull()
+    expect(store.state.queue.map(({ parked }) => parked !== undefined)).toEqual([true, true])
+    store.discard(rename.id)
+    expect(store.state.queue.map(({ request }) => Object.keys(request as object))).toEqual([["appendNotes"]])
+  })
+
+  it("say they've been sent only after a spell away", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const store = await started(api)
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    api.offline = false
+    api.respond = takesTitles(tap)
+    await store.pull()
+    expect(store.state.notice).toBe("1 change sent")
+    store.dismissNotice()
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the bathroom tap" } })
+    await store.pull()
+    expect(store.state.notice).toBeUndefined()
+  })
+
+  it("with nothing written in them, for something gone, are dropped, saying so", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.respond = refusing(404, ProblemType.NOT_FOUND)
+    const store = await started(api)
+    await store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    await store.pull()
+    expect(store.state.queue).toEqual([])
+    expect(store.state.notice).toBe(
+      "A change to H-1 Fix the tap wasn't sent: it's been deleted for good, or you can no longer see it."
+    )
   })
 })

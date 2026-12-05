@@ -142,9 +142,14 @@ export class Tab extends PageObject {
     await this.#page.route(
       (url) => url.origin !== app && (url.hostname === "localhost" || url.hostname === "127.0.0.1"),
       async (route) => {
+        // Read in full before the wait: a fetched response doesn't outlast its page.
         const response = await route.fetch()
+        const answer = { status: response.status(), headers: response.headers(), body: await response.body() }
         await new Promise((resolve) => setTimeout(resolve, delay))
-        await route.fulfill({ response })
+        await route.fulfill(answer).catch((error: unknown) => {
+          // The test's done and the page closed while the answer was held: nothing's waiting for it.
+          if (!this.#page.isClosed()) throw error
+        })
       }
     )
   }

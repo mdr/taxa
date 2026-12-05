@@ -147,12 +147,12 @@ describe("TaskChangesService", () => {
     expect(store.state.records?.[KindName.TASK].get(task.id)).toMatchObject({ priority: Priority.URGENT })
   })
 
-  it("says why the server wouldn't take a change it couldn't foresee, keeping it to try again", async ({ server }) => {
+  it("says why the server wouldn't take a change it couldn't foresee, keeping what was written", async ({ server }) => {
     const { matt, task, store, service } = await makeTaskChangesService(server)
     await matt.client.deleteTask(task.id)
     await matt.client.purgeTask(task.id)
 
-    await service.change(task, prioritise(Priority.HIGH))
+    await service.change(task, rename("Fix the kitchen tap"))
     await store.pull()
     expect(service.state.problems[task.id]).toBeDefined()
     expect(store.state.queue.map(({ parked }) => parked?.type)).toEqual([ProblemType.NOT_FOUND])
