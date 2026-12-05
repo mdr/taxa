@@ -24,6 +24,8 @@ import { countSignInable, ensurePeople, ensureUserNamed, userById } from "./user
 import type { SignInOptions } from "./auth/sign-in-config.ts"
 import { signInCookies } from "./auth/sign-in-cookies.ts"
 import { signInRoutes } from "./auth/sign-in-routes.ts"
+import { clientMinimum } from "./http/client-minimum.ts"
+import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import { announceChanges, changeRoutes } from "./changes/change-routes.ts"
 import { inProcessChangeFeed, type ChangeFeed } from "./changes/change-feed.ts"
 
@@ -51,6 +53,8 @@ export interface AppOptions {
   signIn?: SignInOptions
   /** Where changes are told of, for browsers to follow; this process's own if not given. */
   changes?: ChangeFeed
+  /** The oldest version of each kind of client allowed to call; none if not given. */
+  minimumClients?: ClientMinimums
 }
 
 export const createApp = async ({
@@ -62,7 +66,8 @@ export const createApp = async ({
   devLogin,
   webRoot,
   signIn,
-  changes = inProcessChangeFeed()
+  changes = inProcessChangeFeed(),
+  minimumClients = {}
 }: AppOptions): Promise<TaxaApp> => {
   const { db } = database
   const devUserId = devLogin && (await ensureUserNamed(db, logger, devLogin.name, devLogin.timeZone, clock.now())).id
@@ -89,6 +94,7 @@ export const createApp = async ({
     openapi: "3.1.0",
     info: { title: "Taxa", version: build, description: "Tasks for people and their agents." }
   })
+  app.use("/api/*", clientMinimum(minimumClients, logger))
   app.use("/api/*", authenticate(db, logger, devUser, signIn && { cookies: signInCookies(signIn), clock }))
   app.use("/api/*", announceChanges(db, changes, logger))
   if (signIn) signInRoutes(app, db, logger, clock, signIn)

@@ -8,6 +8,7 @@ import { serve, type ServerType } from "@hono/node-server"
 import { HEALTH_PATH, HealthSchema, type Health } from "@taxa/shared/api/health"
 import { FakeClock } from "@taxa/shared/test-support/fake-clock"
 import type { Instant, Ms } from "@taxa/shared/units"
+import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import { createKey } from "../agents/agent-store.ts"
 import { createApp, type DevLogin } from "../app.ts"
 import { eq, sql } from "drizzle-orm"
@@ -48,6 +49,8 @@ export interface InProcessOptions {
   webRoot?: string
   /** People sign in, given where the server's reached, which is known only once it's listening. */
   signIn?: (publicUrl: URL) => SignInOptions
+  /** The oldest version of each kind of client allowed to call. */
+  minimumClients?: ClientMinimums
 }
 
 const listen = (server: ServerType): Promise<number> =>
@@ -91,7 +94,8 @@ export class InProcessServer {
     corsOrigins,
     devLogin,
     webRoot,
-    signIn
+    signIn,
+    minimumClients
   }: InProcessOptions = {}): Promise<InProcessServer> {
     const clock = new FakeClock(startAt)
     const database = await pgliteDatabase()
@@ -127,7 +131,8 @@ export class InProcessServer {
       webRoot,
       logger,
       signIn: signIn?.(new URL(`http://127.0.0.1:${port}`)),
-      changes
+      changes,
+      minimumClients
     })
     return new InProcessServer(server, database, clock, port, logs, logger, devLogin, announcing)
   }

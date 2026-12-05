@@ -2,12 +2,15 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
+import { appUpdate, isClientTooOld } from "../update/update-service.ts"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 
-const requestFailed = (error: Error): void =>
+const requestFailed = (error: Error): void => {
+  appUpdate.noteFailure(error)
   appLogger.warn(LOG_CODES.api.requestFailed, "a request to the API failed", {
     problem: error instanceof TaxaApiError ? error.problem.type : error instanceof Error ? error.name : typeof error
   })
+}
 
 const kept = import.meta.hot?.data as { queryClient?: QueryClient } | undefined
 
@@ -20,7 +23,9 @@ export const queryClient: QueryClient =
   kept?.queryClient ??
   new QueryClient({
     // Once more if it failed, unless for not being signed in: that's for the sign-in page, at once.
-    defaultOptions: { queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) } },
+    defaultOptions: {
+      queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) && !isClientTooOld(error) }
+    },
     queryCache: new QueryCache({ onError: requestFailed }),
     mutationCache: new MutationCache({ onError: requestFailed })
   })

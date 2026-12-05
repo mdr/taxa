@@ -31,6 +31,7 @@ const SOMEDAY_LIST: TaskList = { type: ListType.SOMEDAY }
 const DEADLINES_LIST: TaskList = { type: ListType.DEADLINES }
 import { useDomains } from "../domains/domain-queries.ts"
 import { Onboarding } from "../onboarding/Onboarding.tsx"
+import { UpdateNotice } from "../update/UpdateNotice.tsx"
 import { SignInPage } from "../sign-in/SignInPage.tsx"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 import { problemMessage } from "../api/problem-message.ts"
@@ -174,7 +175,11 @@ const Layout = () => {
       {listsOpen && <ListsScrim onClose={closeLists} />}
       <main className={styles.main}>
         {domains.isSuccess && <Pages />}
-        {domains.isError && <p role="alert">{problemMessage(domains.error)}</p>}
+        {domains.isError && (
+          <p role="alert" data-testid={appTestIds.problem}>
+            {problemMessage(domains.error)}
+          </p>
+        )}
       </main>
       {helpOpen && <ShortcutsHelp />}
       {settingsOpen && <SettingsDialog />}
@@ -220,6 +225,7 @@ export const App = () => {
             <ShortcutContext.Provider value={shortcuts}>
               <FollowOnContext.Provider value={followOn}>
                 <Layout />
+                <UpdateNotice />
               </FollowOnContext.Provider>
             </ShortcutContext.Provider>
           </SessionPlanContext.Provider>

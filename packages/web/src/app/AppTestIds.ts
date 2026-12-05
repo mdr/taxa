@@ -1,3 +1,4 @@
 export const appTestIds = {
-  notFound: "App.notFound"
+  notFound: "App.notFound",
+  problem: "App.problem"
 }

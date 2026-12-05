@@ -12,6 +12,7 @@ const PROBLEM_EXIT: Partial<Record<ProblemType, ExitCode>> = {
 const PROBLEM_HINT: Partial<Record<ProblemType, string>> = {
   [ProblemType.UNAUTHENTICATED]:
     "Set TAXA_API_KEY to an API key from taxa key add, or put it in the credentials file (taxa --help).",
+  [ProblemType.CLIENT_TOO_OLD]: "Upgrade taxa, then run the command again.",
   [ProblemType.VERSION_CONFLICT]: "Run taxa show to see it as it is now, then try again.",
   [ProblemType.NOT_FOUND]: "taxa task list finds tasks; taxa task list --search WORDS, by what they say."
 }

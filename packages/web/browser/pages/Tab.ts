@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import type { Instant, Ms } from "@taxa/shared/units"
+import { AppProblemPage } from "./AppProblemPage.ts"
 import { OnboardingPage } from "./OnboardingPage.ts"
 import { PageObject } from "./steps.ts"
 import { SignInPage } from "./SignInPage.ts"
@@ -97,6 +98,12 @@ export class Tab extends PageObject {
   async openSignedOut(path: string): Promise<SignInPage> {
     await this.#page.goto(`${this.#baseUrl}${path}`)
     return new SignInPage(this.#page)
+  }
+
+  /** The app's front page, which can't be used as things are: the server is down, or turned this build away. */
+  async openUnusable(): Promise<AppProblemPage> {
+    await this.#page.goto(`${this.#baseUrl}/`)
+    return new AppProblemPage(this.#page)
   }
 
   async openTask(ref: string): Promise<TaskDetailPage> {

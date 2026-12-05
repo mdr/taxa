@@ -60,6 +60,7 @@ import {
   type Session,
   type UpdateSessionRequest
 } from "../sessions/session.ts"
+import { CLIENT_HEADER, clientHeader, type ClientId } from "./client-version.ts"
 import { HEALTH_PATH, HealthSchema, type Health } from "./health.ts"
 import { definedFields } from "../objects.ts"
 import { IDEMPOTENCY_KEY_HEADER, ProblemSchema, ProblemType, type Problem } from "./problem.ts"
@@ -72,6 +73,8 @@ export interface TaxaClientOptions {
   agentContext?: string
   /** The time zone the caller is in now, sent with each request so a person's stays up to date as they travel. */
   timeZone?: () => TimeZone
+  /** What this client is, sent with each request so the server can turn away one that's too old. */
+  client?: ClientId
   fetch?: typeof fetch
   /** Given what each change made answers with, as it answers: the web app notes the versions it made itself. */
   changed?: (result: unknown) => void
@@ -348,12 +351,13 @@ export class TaxaClient {
     path: string,
     { method = "GET", body, ifMatch, idempotencyKey }: RequestOptions = {}
   ): Promise<z.infer<T>> {
-    const { baseUrl, apiKey, agentContext, timeZone, fetch: fetchFn = fetch } = this.#options
+    const { baseUrl, apiKey, agentContext, timeZone, client, fetch: fetchFn = fetch } = this.#options
     const headers: Record<string, string> = {}
     if (body !== undefined) headers["content-type"] = "application/json"
     if (apiKey) headers["authorization"] = `Bearer ${apiKey}`
     if (agentContext) headers[AGENT_CONTEXT_HEADER] = agentContext
     if (timeZone) headers[TIME_ZONE_HEADER] = timeZone()
+    if (client) headers[CLIENT_HEADER] = clientHeader(client)
     if (ifMatch !== undefined) headers["if-match"] = `"${ifMatch}"`
     if (idempotencyKey) headers[IDEMPOTENCY_KEY_HEADER] = idempotencyKey
     const response = await fetchFn(`${baseUrl}${path}`, {

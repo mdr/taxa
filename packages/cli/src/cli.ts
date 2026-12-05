@@ -1,4 +1,6 @@
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util"
+import { ClientName } from "@taxa/shared/api/client-version"
+import cliPackage from "../package.json" with { type: "json" }
 import { TaxaApiError, TaxaClient } from "@taxa/shared/api/taxa-client"
 import { dateIn } from "@taxa/shared/dates/plain-date"
 import { DEFAULT_SERVER, DEFAULT_WEB, ExitCode, type CliIo } from "./cli-io.ts"
@@ -122,7 +124,8 @@ const runCommand = async (
     baseUrl: server,
     apiKey,
     agentContext: io.env["TAXA_AGENT_CONTEXT"],
-    timeZone: () => io.timeZone
+    timeZone: () => io.timeZone,
+    client: { name: ClientName.CLI, version: cliPackage.version }
   })
   try {
     return await command.run(

@@ -1,9 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test"
-import { PageObject } from "./steps.ts"
-import { expectAccessible } from "./accessibility.ts"
+import { PageObject } from "../steps.ts"
+import { expectAccessible } from "../accessibility.ts"
 import { SessionPlannerPage } from "./SessionPlannerPage.ts"
-import { Sidebar } from "./Sidebar.ts"
-import { sessionPageTestIds } from "../../src/sessions/SessionPageTestIds.ts"
+import { Sidebar } from "../Sidebar.ts"
+import { sessionPageTestIds } from "../../../src/sessions/SessionPageTestIds.ts"
 
 /** The start of planning a session: how long it's for. */
 export class SessionSetupPage extends PageObject {

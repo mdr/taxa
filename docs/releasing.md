@@ -63,6 +63,16 @@ that makes it, under `### New`, `### Changed` or `### Fixed`.
 `0.1.0+26109f9`. Between releases, `main` still carries the last release's
 version, so a build of `main` reports that version with a later commit.
 
+## Raising the minimum client
+
+`TAXA_MIN_CLIENT` is the oldest client the server answers, per kind:
+`web/0.17.0, cli/0.16.0`. Unset, any is let through. A client older than its
+kind's minimum gets `426` with problem `CLIENT_TOO_OLD`; the web app then
+offers to update, and the CLI says to upgrade. Raise it in the release that
+makes a change old clients can't read (a new enum value, say) and deploy the
+new web build with it. Callers that don't send `X-Taxa-Client` (curl, older
+agents) are never turned away.
+
 ## The cache
 
 `mdr-taxa` on Cachix is public; CI pushes to it with the `CACHIX_AUTH_TOKEN`

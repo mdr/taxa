@@ -9,7 +9,8 @@ export const LOG_CODES = {
     databaseDown: "health.databaseDown"
   },
   request: {
-    failed: "request.failed"
+    failed: "request.failed",
+    clientTooOld: "request.clientTooOld"
   },
   changes: {
     announceFailed: "changes.announceFailed"

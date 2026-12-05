@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { sessionId, type SessionId } from "@taxa/shared/ids"
-import { PageObject } from "./steps.ts"
-import { expectAccessible } from "./accessibility.ts"
-import { Sidebar } from "./Sidebar.ts"
-import { TaskListPage } from "./TaskListPage.ts"
-import { sessionPageTestIds } from "../../src/sessions/SessionPageTestIds.ts"
+import { PageObject } from "../steps.ts"
+import { expectAccessible } from "../accessibility.ts"
+import { Sidebar } from "../Sidebar.ts"
+import { TaskListPage } from "../TaskListPage.ts"
+import { sessionPageTestIds } from "../../../src/sessions/SessionPageTestIds.ts"
 
 /** How a session went, once it's ended. */
 export class SessionSummaryPage extends PageObject {

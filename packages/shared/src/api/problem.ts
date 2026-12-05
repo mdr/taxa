@@ -7,7 +7,8 @@ export enum ProblemType {
   NOT_FOUND = "NOT_FOUND",
   VERSION_CONFLICT = "VERSION_CONFLICT",
   PREFIX_TAKEN = "PREFIX_TAKEN",
-  SESSION_OPEN = "SESSION_OPEN"
+  SESSION_OPEN = "SESSION_OPEN",
+  CLIENT_TOO_OLD = "CLIENT_TOO_OLD"
 }
 
 /** What the API answers when it can't do what was asked. */

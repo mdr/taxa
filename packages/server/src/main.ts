@@ -35,6 +35,7 @@ const app = await createApp({
   devLogin: config.TAXA_DEV_USER ? { name: config.TAXA_DEV_USER, timeZone: config.TAXA_TIME_ZONE } : undefined,
   webRoot: config.TAXA_WEB_ROOT,
   signIn,
+  minimumClients: config.TAXA_MIN_CLIENT,
   // One server: it tells only itself. More would share theirs over Postgres's LISTEN/NOTIFY.
   changes: inProcessChangeFeed()
 })

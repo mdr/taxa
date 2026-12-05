@@ -9,7 +9,8 @@ describe("configFrom", () => {
       DATABASE_URL: "postgres://localhost/taxa",
       TAXA_BUILD: "dev",
       TAXA_TIME_ZONE: "Europe/London",
-      TAXA_OIDC_ISSUER: "https://accounts.google.com"
+      TAXA_OIDC_ISSUER: "https://accounts.google.com",
+      TAXA_MIN_CLIENT: {}
     })
   })
 
@@ -20,6 +21,15 @@ describe("configFrom", () => {
 
   it("reads the port as a number", () => {
     expect(configFrom({ DATABASE_URL: "postgres://localhost/taxa", PORT: "9000" }).PORT).toBe(9000)
+  })
+})
+
+describe("configFrom's minimum clients", () => {
+  it("reads them per client, and refuses what isn't one", () => {
+    expect(configFrom({ DATABASE_URL: "postgres://x", TAXA_MIN_CLIENT: "web/0.17.0" }).TAXA_MIN_CLIENT).toEqual({
+      web: "0.17.0"
+    })
+    expect(() => configFrom({ DATABASE_URL: "postgres://x", TAXA_MIN_CLIENT: "web/soon" })).toThrow()
   })
 })
 

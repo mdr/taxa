@@ -1,9 +1,9 @@
 # Offline
 
 Status: **Agreed** (4 December 2026): the pattern and decisions 1–9 below,
-and Stage 0 first. Stage 0's first three slices are built: the contract,
-`applyOp`, and tasks, comments, events, day plans and sessions moved onto
-it. Notes marked _As built_ say where the code differs from the design.
+and Stage 0 first. Stage 0 is built: the contract,
+`applyOp`, tasks, comments, events, day plans and sessions on it, and
+version handling. Notes marked _As built_ say where the code differs from the design.
 Nothing else is built yet. It fills in
 "Concurrency, sync and offline" in [design.md](design.md) and Stage 5 of
 [plan.md](plan.md); where it departs from either, it says so, and those
@@ -1397,6 +1397,36 @@ tables still agree with, iOS shows it in an in-app browser and returns to
 the app [29]. The flow's state is in a cookie, as that account says it must
 be. Not tested.
 
+_As built (slice 4):_
+
+- **The header** is `X-Taxa-Client: web/0.16.0` or `cli/0.16.0`, from
+  `packages/shared/src/api/client-version.ts`; `TaxaClient` sends it when
+  given a `client`. The web app sends its `package.json` version, plus
+  `+build` if `VITE_TAXA_BUILD` is set when it's built (the Nix build
+  doesn't set it yet, so the build id is empty for now). The server compares
+  major, minor and patch only.
+- **The minimum** is `TAXA_MIN_CLIENT=web/0.17.0, cli/0.16.0` (per kind;
+  unset means none; a malformed value stops the server starting). It's an
+  environment variable, not derived from the server's own build, so a deploy
+  never turns tabs away unasked: raise it in a release that needs to
+  (`docs/releasing.md`). Middleware in `http/client-minimum.ts` runs before
+  authentication, so a too-old client gets `426` whether signed in or not.
+  A missing, malformed or unknown-kind header is let through, as are
+  `/auth/*` and the web app's files.
+- **426** is problem `CLIENT_TOO_OLD`, its message saying the version needed
+  and what to do ("Reload the page…", "Upgrade taxa."). The CLI prints it
+  with the hint "Upgrade taxa, then run the command again." and exits 1. The
+  web app (`packages/web/src/update/`) shows "A new version of Taxa is
+  ready" with an Update button that reloads; there's no service worker yet,
+  so a reload is the update, and the prompt rather than an automatic reload
+  is because an unsaved editor can't be saved before then. Stage 1's worker
+  takes over the applying.
+- **Unreachable and signed out:** `isSignedOut` now needs Taxa's own
+  `UNAUTHENTICATED` as well as the 401, so a proxy's 401 is an error
+  message ("Can't reach the server"), not the sign-in page. A network
+  failure never was a 401. Keeping the last person's data on screen while
+  unreachable is the replica's job (Stage 2).
+
 ## 13. Gaps between kinds
 
 What today's code does differently per kind, and what bringing it into
@@ -1572,8 +1602,8 @@ Each ships alone. S is days, M a week or two, L several weeks.
 
 In slices: **1 (built)** the contract, `applyOp`, tasks on it, and the
 kit; **2 (built)** comments and events; **3 (built)** day plans, checklists
-(ids, anchors, positions) and sessions; 4 version handling
-(`X-Taxa-Client`, 426).
+(ids, anchors, positions) and sessions; **4 (built)** version handling
+(`X-Taxa-Client`, 426). Stage 0 is complete.
 
 **Unlocks:** everything after. At once: safe retries for agents and the
 CLI on every call, and kinds that behave alike.

@@ -1,9 +1,11 @@
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
+import { ProblemType } from "@taxa/shared/api/problem"
 import { SIGN_IN_OUTCOME_PARAM, SIGN_IN_PATH, SIGN_OUT_PATH, SignInOutcome } from "@taxa/shared/identity/sign-in"
 import { apiBase } from "../api/api-base.ts"
 
-/** The API turned the page away for not being signed in. */
-export const isSignedOut = (error: unknown): boolean => error instanceof TaxaApiError && error.status === 401
+/** Taxa itself turned the page away for not being signed in. A 401 from anything else, a proxy say, means Taxa can't be reached, not that this person is signed out. */
+export const isSignedOut = (error: unknown): boolean =>
+  error instanceof TaxaApiError && error.status === 401 && error.problem.type === ProblemType.UNAUTHENTICATED
 
 /** Where to start signing in, to come back to this page, without what the last try said. */
 export const signInHref = (path: string, search: string): string => {

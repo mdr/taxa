@@ -1,12 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test"
-import { PageObject } from "./steps.ts"
-import { expectAccessible } from "./accessibility.ts"
-import { PlanEditor } from "./PlanEditor.ts"
+import { PageObject } from "../steps.ts"
+import { expectAccessible } from "../accessibility.ts"
+import { PlanEditor } from "../PlanEditor.ts"
 import { RunningSessionPage } from "./RunningSessionPage.ts"
-import { Sidebar } from "./Sidebar.ts"
-import { Keyboard } from "./Keyboard.ts"
-import { UndoNotice } from "./UndoNotice.ts"
-import { sessionPageTestIds } from "../../src/sessions/SessionPageTestIds.ts"
+import { Sidebar } from "../Sidebar.ts"
+import { Keyboard } from "../Keyboard.ts"
+import { UndoNotice } from "../UndoNotice.ts"
+import { sessionPageTestIds } from "../../../src/sessions/SessionPageTestIds.ts"
 
 /** Choosing a session's tasks, before it starts. */
 export class SessionPlannerPage extends PageObject {

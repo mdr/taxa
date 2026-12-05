@@ -10,8 +10,8 @@ import { phoneBarTestIds } from "../../src/app/PhoneBarTestIds.ts"
 import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { BinPage } from "./BinPage.ts"
-import { SessionPlannerPage } from "./SessionPlannerPage.ts"
-import { SessionSetupPage } from "./SessionSetupPage.ts"
+import { SessionPlannerPage } from "./sessions/SessionPlannerPage.ts"
+import { SessionSetupPage } from "./sessions/SessionSetupPage.ts"
 
 /** The lists of what's meant for when. */
 type WhenList = "Today" | "Soon" | "Someday"

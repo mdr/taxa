@@ -26,4 +26,8 @@ describe("isSignedOut", () => {
     expect(isSignedOut(new TaxaApiError(403, { type: ProblemType.FORBIDDEN, message: "" }))).toBe(false)
     expect(isSignedOut(new Error("offline"))).toBe(false)
   })
+
+  it("is not a 401 that isn't Taxa's, such as a proxy's", () => {
+    expect(isSignedOut(new TaxaApiError(401, { type: ProblemType.INVALID_REQUEST, message: "" }))).toBe(false)
+  })
 })

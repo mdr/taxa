@@ -5,6 +5,7 @@ import { timeZone } from "@taxa/shared/dates/plain-date"
  * whose app talks to it, and sets up and checks what the server holds.
  */
 import { expect, test as base, type Browser } from "@playwright/test"
+import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import type { SessionId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
 import { InProcessServer } from "../../../server/src/test-support/in-process-server.ts"
@@ -114,12 +115,14 @@ export class TestTaxa {
 }
 
 /** `signedOut`: a server with no development login, as when people sign in, so a tab isn't anyone. */
-export const test = base.extend<{ signedOut: boolean; taxa: TestTaxa }>({
+export const test = base.extend<{ signedOut: boolean; minimumClients: ClientMinimums; taxa: TestTaxa }>({
   signedOut: [false, { option: true }],
-  taxa: async ({ browser, baseURL, signedOut }, use) => {
+  minimumClients: [{}, { option: true }],
+  taxa: async ({ browser, baseURL, signedOut, minimumClients }, use) => {
     const server = await InProcessServer.start({
       corsOrigins: baseURL ? [new URL(baseURL).origin] : [],
-      devLogin: signedOut ? undefined : PERSON
+      devLogin: signedOut ? undefined : PERSON,
+      minimumClients
     })
     try {
       const matt = signedOut ? await server.user(PERSON.name) : await server.devLoginUser()
