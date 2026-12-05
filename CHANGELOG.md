@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.17.0 (2026-12-05)
+
 ### New
 
 - **Events and comments have short references.** An event is named `H-E7` (its domain's prefix, `E`, its number), in a series of its own, separate from task numbers; a comment is named by its task and its number there, `H-142/3` for the third comment on H-142. Refs are shown in the CLI's listings and on the event page, appear as `ref` in the API, and are accepted wherever an id is: in the API's paths, in the CLI, and in the timeline. Existing events and comments are numbered in the order they were made, and ids still work everywhere. `GET /api/comments/{id}` shows one comment.
