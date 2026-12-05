@@ -44,15 +44,16 @@ export const EVENT_SERVER_KIND: EventServerKind = {
     return { id: row.id, held: heldOf(row) }
   },
   exists: eventIdExists,
-  insert: async (tx, id, state, { caller, now }) => {
+  insert: async (tx, id, state, { caller, now, madeAt }) => {
     const at = new Date(now)
+    const made = new Date(madeAt)
     await tx.insert(events).values({
       id,
       ...valuesOf(state),
       userId: caller.user.id,
       agentId: caller.agent?.id,
       agentContext: caller.agentContext,
-      createdAt: at,
+      createdAt: made,
       updatedAt: at,
       version: 1
     })

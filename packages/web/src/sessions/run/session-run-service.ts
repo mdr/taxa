@@ -98,7 +98,7 @@ export class SessionRunService extends AbstractService<SessionRunState> {
     if (!current) return
     const sent = await this.#send(
       session,
-      { finish: outcome, start: nextAfter(session, current.task.id) },
+      { finish: outcome, finishing: current.task.id, start: nextAfter(session, current.task.id) },
       ANALYTICS_CODES.session.taskFinished,
       outcome === SessionOutcome.DONE ? "finished a session's task" : "stopped a session's task",
       { outcome }

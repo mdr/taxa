@@ -148,6 +148,28 @@ describe("sessions", () => {
     expect(await matt.client.occurrences(anki.ref)).toEqual([])
   })
 
+  it("refuse to finish a task that's no longer the one under way, leaving it as it is", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    const tap = await matt.addTask("Fix the tap")
+    const radiators = await matt.addTask("Bleed the radiators")
+    const session = await matt.client.createSession({
+      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
+      items: [
+        { taskId: tap.id, minutes: 15 },
+        { taskId: radiators.id, minutes: 30 }
+      ],
+      start: tap.id
+    })
+    // Moved on, on another device.
+    await matt.client.updateSession(session.id, { finish: SessionOutcome.STOPPED, start: radiators.id })
+
+    await expect(
+      matt.client.updateSession(session.id, { finish: SessionOutcome.DONE, finishing: tap.id })
+    ).rejects.toMatchObject({ problem: { type: ProblemType.VERSION_CONFLICT } })
+    expect(await matt.client.task(radiators.ref)).toMatchObject({ status: TaskStatus.IN_PROGRESS })
+  })
+
   it("stop a task deleted while under way, and keep its place for when it's restored", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

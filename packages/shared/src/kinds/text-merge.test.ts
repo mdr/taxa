@@ -64,4 +64,15 @@ describe("mergeText", () => {
       overlapped: false
     })
   })
+
+  it("keeps their change to one paragraph where both changed a stretch, and ours to another", () => {
+    expect(mergeText(notes("A", "B"), notes("A1", "B1"), notes("A", "B2"))).toEqual({
+      text: notes("A1", "B2"),
+      overlapped: true
+    })
+    expect(mergeText(notes("A", "B", "C"), notes("A1", "B", "C1"), notes("A", "B2", "C"))).toEqual({
+      text: notes("A1", "B2", "C1"),
+      overlapped: false
+    })
+  })
 })

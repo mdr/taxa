@@ -4,19 +4,44 @@ import type { QueuedOp } from "./queued-op.ts"
 import type { Records } from "../store-records.ts"
 
 /** The text a request carries that someone wrote, wherever it is in it. */
-const WRITTEN = ["title", "notes", "appendNotes", "body", "note", "place", "text"]
+const WRITTEN = [
+  "title",
+  "notes",
+  "appendNotes",
+  "body",
+  "note",
+  "place",
+  "text",
+  "texts",
+  "reason",
+  "waitingOn",
+  "comment"
+]
 
 const writtenIn = (value: unknown, found: string[] = []): string[] => {
   if (typeof value !== "object" || !value) return found
   for (const [key, inner] of Object.entries(value)) {
     if (typeof inner === "string" && WRITTEN.includes(key) && inner.trim()) found.push(inner)
+    else if (Array.isArray(inner) && WRITTEN.includes(key))
+      found.push(...inner.filter((each): each is string => typeof each === "string" && each.trim() !== ""))
     else if (typeof inner === "object") writtenIn(inner, found)
   }
   return found
 }
 
-/** Whether a change holds anything someone wrote or made, that'd be lost if it were dropped: not a tick or an undo. */
-export const holdsWriting = (op: QueuedOp): boolean => isOp(op.type, "CREATE") || writtenIn(op.request).length > 0
+/** What a request may carry and still hold nothing anyone wrote: a status, a date, which change to undo. */
+const UNWRITTEN = new Set(["status", "date", "op", "version"])
+
+/**
+ * Whether a change holds anything someone wrote or made, that'd be lost if
+ * it were dropped. Only those known to hold nothing are taken not to: an
+ * undo, a delete or restore, or a tick (a status, perhaps for a date).
+ */
+export const holdsWriting = (op: QueuedOp): boolean => {
+  if (isOp(op.type, CoreOp.UNDO) || isOp(op.type, CoreOp.DELETE) || isOp(op.type, CoreOp.RESTORE)) return false
+  const request = op.request
+  return !(typeof request === "object" && request && Object.keys(request).every((key) => UNWRITTEN.has(key)))
+}
 
 /** What someone wrote in a change, to copy before it's discarded: its text, or the request as it was if it has none. */
 export const writtenText = (op: QueuedOp): string => {

@@ -173,8 +173,13 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const entity = serverKind.entityOf?.(id)
   // Text changed by someone who hadn't seen the latest is merged with it.
   const { outcome, clean } =
-    held && entity !== undefined && mergesText(op)
-      ? await mergedText(tx, { entityId: entity, caller, seen: op.seen, base: op.base }, kind.fields, plan.outcome)
+    held && mergesText(op)
+      ? await mergedText(
+          tx,
+          { entityId: entity, caller, request: op.request, seen: op.seen, base: op.base },
+          kind.fields,
+          plan.outcome
+        )
       : { outcome: plan.outcome, clean: new Set<string>() }
   const { state, changes } = outcome
   // A change that matches the record as it is has no effect: no new version, and nothing to log.
@@ -184,7 +189,7 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   }
   const version = (held?.version ?? 0) + 1
   if (held) await serverKind.save(tx, id, { outcome, version, now })
-  else await serverKind.insert(tx, id, state, { caller, now })
+  else await serverKind.insert(tx, id, state, { caller, now, madeAt: run.madeAt ?? now })
   const audience = await serverKind.audience(tx, state)
   const before = held && (await serverKind.audience(tx, held.state))
   run.changed.push(

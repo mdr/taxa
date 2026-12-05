@@ -63,6 +63,18 @@ describe("the operations route, which the web app sends what it queued to", () =
       madeAt: "2099-01-01T00:00:00.000Z"
     })
     expect((future.record as Task).completedAt).toBe(new Date(server.clock.now()).toISOString())
+
+    // Made offline, it was created then; it changed when it arrived.
+    const bins = await matt.client.op({
+      id: uuidv7(Date.now()),
+      kind: KindName.TASK,
+      type: "CREATE",
+      record: uuidv7(Date.now()),
+      request: { title: "Put the bins out", domain: "H" },
+      madeAt
+    })
+    expect((bins.record as Task).createdAt).toBe(madeAt)
+    expect((bins.record as Task).updatedAt).toBe(new Date(server.clock.now()).toISOString())
   })
 
   it("takes a time made long ago as 60 days ago, and an agent's not at all", async ({ server }) => {
@@ -201,6 +213,51 @@ describe("the operations route, which the web app sends what it queued to", () =
     )
     expect((second.record as Task).notes).toBe("Washer size 22mm\n\nRing the plumber on Monday\n\nBudget £300")
     expect(second.replaced).toEqual([])
+  })
+
+  it("undoes an operation only on the record it changed", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const [tap, shed] = [
+      await matt.addTask("Fix the tap", { domain: "H" }),
+      await matt.addTask("Clear the shed", { domain: "H" })
+    ]
+    const rename = uuidv7(Date.now())
+    const op = (
+      record: string,
+      type: string,
+      request: unknown,
+      id = uuidv7(Date.now())
+    ): ReturnType<typeof matt.client.op> => matt.client.op({ id, kind: KindName.TASK, type, record, request })
+    await op(tap.id, "UPDATE", { set: { title: "Fix the kitchen tap" } }, rename)
+    await op(shed.id, "UPDATE", { set: { title: "Clear the garden shed" } })
+
+    await expect(op(shed.id, "UNDO", { op: rename })).rejects.toMatchObject({
+      problem: { type: ProblemType.NOT_FOUND }
+    })
+    expect((await matt.client.task(shed.id)).title).toBe("Clear the garden shed")
+    expect(((await op(tap.id, "UNDO", { op: rename })).record as Task).title).toBe("Fix the tap")
+  })
+
+  it("adds to notes as asked, without merging what's added again, and merges a stale set by what it set", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H", notes: "A" })
+    const agent = await matt.agent("Claude")
+    await agent.changeTask(tap.id, { notes: "A\n\nX" })
+    const op = (request: unknown, extra: object = {}): ReturnType<typeof matt.client.op> =>
+      matt.client.op({ id: uuidv7(Date.now()), kind: KindName.TASK, type: "UPDATE", record: tap.id, request, ...extra })
+
+    const appended = await op({ appendNotes: "Y" }, { seen: tap.version, base: { notes: "A" } })
+    expect((appended.record as Task).notes).toBe("A\n\nX\n\nY")
+
+    // Someone took Y out; a set made before that, adding Z, doesn't bring it back.
+    const before = (appended.record as Task).version
+    await agent.changeTask(tap.id, { notes: "A\n\nX" })
+    const set = await op({ set: { notes: "A\n\nX\n\nY\n\nZ" } }, { seen: before })
+    expect((set.record as Task).notes).toBe("A\n\nX\n\nZ")
   })
 
   it("refuses what its kind's rules refuse", async ({ server }) => {

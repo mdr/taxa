@@ -322,4 +322,33 @@ describe("changes made on the device", () => {
     await store.pull()
     expect(store.state.stopped).toBeUndefined()
   })
+
+  it("with something written in them, for something gone, are parked to copy, not dropped", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.respond = refusing(404, ProblemType.NOT_FOUND)
+    const store = await started(api)
+    await store.change(KindName.TASK, "CHECKLIST", tap.id, {
+      type: "ADD",
+      texts: ["Buy a washer", "Turn off the water"]
+    })
+    await store.pull()
+    expect(store.state.queue.map(({ parked }) => parked?.type)).toEqual([ProblemType.NOT_FOUND])
+  })
+
+  it("parked tell whoever waits on them, and on what relied on them, at once", async () => {
+    const api = new FakeStoreApi()
+    api.offline = true
+    const store = await started(api)
+    const made = await store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000bb", {
+      title: "Put the bins out"
+    })
+    const done = await store.change(KindName.TASK, "STATUS", made.value.id, { status: TaskStatus.DONE })
+    const waiting = store.answer(done.id).catch((error: unknown) => (error as Error).message)
+    api.offline = false
+    api.respond = refusing(400, ProblemType.INVALID_REQUEST)
+    await store.pull()
+    expect(await waiting).toBe("refused: INVALID_REQUEST")
+    await expect(store.answer(done.id)).rejects.toThrow("refused: INVALID_REQUEST")
+  })
 })

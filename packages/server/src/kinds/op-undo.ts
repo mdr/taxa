@@ -38,7 +38,8 @@ export const undone = async <State extends object, Shown, Id extends string>(
 ): Promise<Undone<State>> => {
   const { kind } = serverKind
   const asked = checked(UndoRequestSchema, request)
-  const version = "version" in asked ? asked.version : await versionMadeBy(tx, caller, asked.op)
+  const version =
+    "version" in asked ? asked.version : await versionMadeBy(tx, caller, asked.op, { kind: kind.name, record: id })
   if (version === undefined)
     throw new ProblemError(ProblemType.NOT_FOUND, `${sentenceOf(held.name)} has no change by that operation to undo.`)
   const change = await changeTo(tx, id, version)

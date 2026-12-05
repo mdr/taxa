@@ -58,7 +58,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
       )
   },
   exists: commentIdExists,
-  insert: async (tx, id, { taskId, body }, { caller, now }) => {
+  insert: async (tx, id, { taskId, body }, { caller, madeAt }) => {
     await tx.insert(comments).values({
       id,
       number: sql<CommentNumber>`(select coalesce(max(${comments.number}), 0) + 1 from ${comments} where ${comments.taskId} = ${taskId})`,
@@ -67,7 +67,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
       agentId: caller.agent?.id,
       agentContext: caller.agentContext,
       body,
-      createdAt: new Date(now),
+      createdAt: new Date(madeAt),
       version: 1
     })
   },

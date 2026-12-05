@@ -52,9 +52,12 @@ export const useSession = (id: string): Loaded<Session> => {
   }, [sessions, tasks, stored, fetched.isError, fetched.error, fetched.data])
 }
 
-/** Shows a session the server has changed, and has the copy read what else changed with it (the tasks it moved on). */
-export const sessionChanged = (queryClient: QueryClient, session: Session): void => {
-  appStore.put(KindName.SESSION, session.id, session)
+/**
+ * A session's changed through the store, which shows it already, as it'll
+ * be: the copy reads what else changed with it (the tasks it moved on). Not
+ * put in the copy, which holds only what the server's said.
+ */
+export const sessionChanged = (queryClient: QueryClient, _session: Session): void => {
   void appStore.pull()
   void queryClient.invalidateQueries({ queryKey: queryKeys.allActivity })
 }

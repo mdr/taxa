@@ -3,7 +3,8 @@ import { CoreOp, KindName } from "@taxa/shared/kinds/kind"
 import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import type { TaskId } from "@taxa/shared/ids"
 import type { ChangeStatusRequest, RecordOccurrenceRequest, UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
-import type { Task } from "@taxa/shared/tasks/task"
+import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
 import type { ChecklistRequest } from "@taxa/shared/tasks/checklist"
 import type { ChangeOrder } from "./change-order.ts"
 import type { TaskCache } from "./task-cache.ts"
@@ -163,6 +164,13 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
       case TaskChangeType.UPDATE:
         return make(TaskOp.UPDATE, change.request)
       case TaskChangeType.STATUS:
+        // Done, a repeating task's done for the date this tab saw, so a tick sent late can't do the next one too.
+        if (task.repeat && change.request.status === TaskStatus.DONE)
+          return make(TaskOp.OCCURRENCE, {
+            outcome: OccurrenceOutcome.DONE,
+            date: task.scheduled,
+            ...(change.request.comment !== undefined && { comment: change.request.comment })
+          })
         return make(TaskOp.STATUS, change.request)
       case TaskChangeType.DELETE:
         return make(CoreOp.DELETE)

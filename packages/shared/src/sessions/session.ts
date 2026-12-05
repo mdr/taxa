@@ -81,6 +81,12 @@ export type CreateSessionRequest = z.input<typeof CreateSessionRequestSchema>
 export const UpdateSessionRequestSchema = z.object({
   /** Moves on from the current task: DONE ticks it off, STOPPED leaves it open. */
   finish: z.enum(SessionOutcome).optional(),
+  /**
+   * With `finish`: the task its sender saw under way. If the session's moved
+   * on to another since (from another device, say), the finish is refused as
+   * a conflict, rather than finishing a task they didn't mean.
+   */
+  finishing: TaskIdSchema.optional(),
   set: z
     .object({
       endsAt: z.iso.datetime().optional(),

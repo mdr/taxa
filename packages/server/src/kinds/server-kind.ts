@@ -68,6 +68,8 @@ export interface BoundOperation<State, Id, Request, Resolved> {
 interface Made {
   caller: Caller
   now: Instant
+  /** When the person made it, clamped (docs/offline.md, "Time"): a record made offline was created then, not when it arrived. */
+  madeAt: Instant
 }
 
 interface Saved<State> {

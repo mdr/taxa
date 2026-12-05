@@ -1,5 +1,4 @@
 import { asc, and, eq, gt } from "drizzle-orm"
-import type { FieldChange } from "@taxa/shared/activity/activity"
 import { MergeRule, type FieldRule } from "@taxa/shared/kinds/kind"
 import type { Outcome } from "@taxa/shared/kinds/operation"
 import { mergeText } from "@taxa/shared/kinds/text-merge"
@@ -17,8 +16,11 @@ export interface TextMerged<State> {
 
 /** What a text merge needs to know of the operation. */
 export interface MergeAsked {
-  entityId: EntityId
+  /** Its record, where the activity log has it: what was seen is read from there, if the sender didn't say. */
+  entityId: EntityId | undefined
   caller: Caller
+  /** What it asks: only text it sets whole is merged, not text it adds to. */
+  request: unknown
   /** The version its sender last saw. */
   seen: Version | undefined
   /** Each text field as its sender had it when they changed it, if they said. */
@@ -27,9 +29,11 @@ export interface MergeAsked {
 
 const isText = (value: unknown): value is string => typeof value === "string"
 
-/** Sets the whole of a text field, rather than adding to its end, which needs no merge. */
-const setsWhole = ({ from, to }: FieldChange): boolean =>
-  isText(to) && !(isText(from) ? to.startsWith(from) : from === undefined)
+/** Whether the request sets the whole of a text field (`set.notes`, a comment's `body`), rather than adding to it. */
+const setsWhole = (request: unknown, field: string): boolean => {
+  const asked = request as ({ set?: Record<string, unknown> } & Record<string, unknown>) | undefined
+  return isText(asked?.set?.[field]) || isText(asked?.[field])
+}
 
 /** Without the sender's base: the field before the first change to it by someone else since `seen`. */
 const basesFromActivity = async (
@@ -37,7 +41,7 @@ const basesFromActivity = async (
   { entityId, caller, seen }: MergeAsked,
   fields: readonly string[]
 ): Promise<Record<string, string>> => {
-  if (seen === undefined) return {}
+  if (seen === undefined || entityId === undefined || fields.length === 0) return {}
   const later = await tx
     .select({ changes: activity.changes, userId: activity.userId, agentId: activity.agentId })
     .from(activity)
@@ -71,19 +75,15 @@ export const mergedText = async <State extends object>(
   outcome: Outcome<State>
 ): Promise<TextMerged<State>> => {
   const text = Object.entries(outcome.changes).filter(
-    ([field, change]) =>
-      fields[field]?.rule === MergeRule.TEXT &&
-      isText(change.to) &&
-      (asked.base?.[field] !== undefined || setsWhole(change))
+    ([field, change]) => fields[field]?.rule === MergeRule.TEXT && isText(change.to) && setsWhole(asked.request, field)
   )
   if (text.length === 0) return { outcome, clean: new Set() }
-  const read = asked.base
-    ? {}
-    : await basesFromActivity(
-        tx,
-        asked,
-        text.map(([field]) => field)
-      )
+  // What the sender didn't say it started from, field by field, from the log.
+  const read = await basesFromActivity(
+    tx,
+    asked,
+    text.map(([field]) => field).filter((field) => asked.base?.[field] === undefined)
+  )
   const state: Record<string, unknown> = { ...(outcome.state as Record<string, unknown>) }
   let changes = { ...outcome.changes }
   const clean = new Set<string>()

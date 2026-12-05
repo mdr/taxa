@@ -72,16 +72,27 @@ export const keep = async (
     .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
 }
 
-/** The version an earlier operation of the caller's brought its record to, by the operation's id; undefined if it changed nothing or isn't known. */
-export const versionMadeBy = async (tx: Db, caller: Caller, id: string): Promise<number | undefined> => {
+/**
+ * The version an earlier operation of the caller's brought `record` to, by
+ * the operation's id; undefined if it changed nothing, isn't known, or was
+ * of another kind or record.
+ */
+export const versionMadeBy = async (
+  tx: Db,
+  caller: Caller,
+  id: string,
+  target: { kind: KindName; record: string }
+): Promise<number | undefined> => {
   const key = keyOf(id)
   if (key === undefined) return undefined
   const [seen] = await tx
     .select({ body: idempotencyKeys.body })
     .from(idempotencyKeys)
     .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
-  const answer = (seen?.body as Partial<Kept> | undefined)?.answer
-  if (!answer?.changed) return undefined
-  const { version } = answer.record as { version?: unknown }
+  const kept = seen?.body as Partial<Kept> | undefined
+  const answer = kept?.answer
+  if (!answer?.changed || kept?.kind !== target.kind) return undefined
+  const { version, id: record } = answer.record as { version?: unknown; id?: unknown }
+  if (record !== target.record) return undefined
   return typeof version === "number" ? version : undefined
 }

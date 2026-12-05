@@ -85,14 +85,13 @@ export const TASK_SERVER_KIND: TaskServerKind = {
     return { id: found.row.id, held: heldOf(found) }
   },
   exists: taskIdExists,
-  insert: async (tx, id, state, { now }) => {
-    const at = new Date(now)
+  insert: async (tx, id, state, { now, madeAt }) => {
     await tx.insert(tasks).values({
       id,
       ...valuesOf(state),
       horizonSetAt: horizonSetAtFor(state, now),
-      createdAt: at,
-      updatedAt: at,
+      createdAt: new Date(madeAt),
+      updatedAt: new Date(now),
       version: 1
     })
   },

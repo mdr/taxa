@@ -1,4 +1,5 @@
 import { Priority, TaskStatus } from "@taxa/shared/tasks/task"
+import { OccurrenceOutcome, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import type { Task } from "@taxa/shared/tasks/task"
 import { describe, expect } from "vite-plus/test"
 import type { InProcessServer } from "../../../../server/src/test-support/in-process-server.ts"
@@ -156,6 +157,24 @@ describe("TaskChangesService", () => {
     await store.pull()
     expect(service.state.problems[task.id]).toBeDefined()
     expect(store.state.queue.map(({ parked }) => parked?.type)).toEqual([ProblemType.NOT_FOUND])
+  })
+
+  it("ticks a repeating task for the day it was seen at, so a late tick can't do the next one too", async ({
+    server
+  }) => {
+    const { matt, store, service } = await makeTaskChangesService(server)
+    const anki = await matt.addTask("Revise Anki cards", {
+      domain: "H",
+      repeat: { every: 1, unit: RepeatUnit.DAY, from: RepeatFrom.SCHEDULE }
+    })
+    await store.pull()
+    const seen = store.state.records?.[KindName.TASK].get(anki.id) ?? anki
+    // Done elsewhere first, before this page hears of it.
+    await matt.client.recordOccurrence(anki.id, { outcome: OccurrenceOutcome.DONE })
+
+    await service.change(seen, { type: TaskChangeType.STATUS, request: { status: TaskStatus.DONE } })
+    await store.pull()
+    expect(await matt.client.occurrences(anki.id)).toHaveLength(1)
   })
 
   it("says why the server refused a change, and goes on with the next", async ({ server }) => {

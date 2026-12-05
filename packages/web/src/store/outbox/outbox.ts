@@ -66,6 +66,16 @@ const textBase = ({ changes, type }: QueuedOp): Record<string, string> | undefin
   return text.length > 0 ? Object.fromEntries(text) : undefined
 }
 
+/** A change that's parked, with why: what's waiting on its answer won't get one till it's tried again. */
+class ParkedError extends Error {
+  readonly type: ProblemType | undefined
+
+  constructor(type: ProblemType | undefined, message: string) {
+    super(message)
+    this.type = type
+  }
+}
+
 /** The same changes, in the same order and state: nothing to show again. */
 const sameQueue = (a: readonly QueuedOp[], b: readonly QueuedOp[]): boolean =>
   a.length === b.length &&
@@ -152,6 +162,10 @@ export class Outbox {
       if (!stored.has(op.id) && !ours.includes(op))
         this.#settle(op.id, (waiting) => waiting.reject(new Error("sent or taken back in another tab")))
     for (const op of ours) stored.set(op.id, op)
+    // Parked in another tab: whoever waits here is told.
+    for (const op of stored.values())
+      if (op.parked)
+        this.#settle(op.id, (waiting) => waiting.reject(new ParkedError(op.parked?.type, op.parked?.message ?? "")))
     const next = [...stored.values()].sort((a, b) => a.seq - b.seq)
     if (sameQueue(next, this.#queue)) return
     this.#queue = next
@@ -198,7 +212,9 @@ export class Outbox {
   /** The server's answer once it's taken the change; rejects if it's refused. Only while this page is open. */
   readonly answer = (id: string): Promise<OpAnswerBody> =>
     new Promise((resolve, reject) => {
-      if (!this.#queue.some((op) => op.id === id)) reject(new Error("not queued"))
+      const op = this.#queue.find((each) => each.id === id)
+      if (!op) reject(new Error("not queued"))
+      else if (op.parked) reject(new ParkedError(op.parked.type, op.parked.message))
       else this.#waiting.set(id, [...(this.#waiting.get(id) ?? []), { resolve, reject }])
     })
 
@@ -361,9 +377,12 @@ export class Outbox {
     }
     const relying = this.#creates(op.kind, op.type) ? op.record : undefined
     for (const each of this.#queue)
-      if (each.id === op.id || (relying !== undefined && each.needs.includes(relying)))
+      if (each.id === op.id || (relying !== undefined && each.needs.includes(relying))) {
         await this.#replace(each.id, (queued) => ({ ...queued, parked }))
-    this.#settle(op.id, (waiting) => waiting.reject(error))
+        this.#settle(each.id, (waiting) =>
+          waiting.reject(each.id === op.id ? error : new ParkedError(parked.type, parked.message))
+        )
+      }
   }
 
   /** Tells everyone waiting for a change's answer, once. */

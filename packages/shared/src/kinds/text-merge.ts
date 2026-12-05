@@ -84,6 +84,49 @@ const groupFrom = (hunks: readonly Hunk[], index: number): { group: Hunk[]; span
   return { group, span }
 }
 
+/** One side's version of a stretch of the base: its hunks applied, the base between them. */
+const sideOver = (base: readonly string[], hunks: readonly Hunk[], span: Span): string[] => {
+  const blocks: string[] = []
+  let from = span.start
+  for (const hunk of hunks) {
+    blocks.push(...base.slice(from, hunk.start), ...hunk.blocks)
+    from = hunk.end
+  }
+  return [...blocks, ...base.slice(from, span.end)]
+}
+
+/**
+ * A stretch both changed, merged paragraph by paragraph where neither side
+ * added or removed any: each takes whichever side changed it, and ours where
+ * both did. Undefined if the paragraphs don't line up.
+ */
+const byParagraph = (
+  base: readonly string[],
+  group: readonly Hunk[],
+  span: Span
+): (MergedText & { blocks: string[] }) | undefined => {
+  const original = base.slice(span.start, span.end)
+  const theirs = sideOver(
+    base,
+    group.filter(({ ours }) => !ours),
+    span
+  )
+  const ours = sideOver(
+    base,
+    group.filter(({ ours: mine }) => mine),
+    span
+  )
+  if (theirs.length !== original.length || ours.length !== original.length) return undefined
+  let overlapped = false
+  const blocks = original.map((was, index) => {
+    const [their, our] = [theirs[index]!, ours[index]!]
+    if (our === was) return their
+    if (their !== was && their !== our) overlapped = true
+    return our
+  })
+  return { blocks, text: "", overlapped }
+}
+
 /** A stretch both changed differently: ours over the whole of it, the base where ours left it. */
 const oursOver = (base: readonly string[], group: readonly Hunk[], span: Span): string[] => {
   const blocks: string[] = []
@@ -106,7 +149,7 @@ const resolved = (base: readonly string[], group: readonly Hunk[], span: Span): 
     return { blocks: group.flatMap(({ blocks }) => blocks), text: "", overlapped: false }
   if (group.length === 2 && same(group[0]!, group[1]!))
     return { blocks: [...group[0]!.blocks], text: "", overlapped: false }
-  return { blocks: oursOver(base, group, span), text: "", overlapped: true }
+  return byParagraph(base, group, span) ?? { blocks: oursOver(base, group, span), text: "", overlapped: true }
 }
 
 /**
