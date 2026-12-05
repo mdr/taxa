@@ -69,3 +69,6 @@ const choose = async (): Promise<ReplicaStorage> => {
 
 /** The page's one copy of what its person can see, kept on the device. */
 export const appStore = new StoreService(taxaApi, appLogger, storage, appConnection)
+
+// Back online, as the browser sees it: what's waiting goes at once, not at the next retry.
+globalThis.addEventListener("online", () => void appStore.pull())

@@ -21,6 +21,13 @@ const refusedAsProblem = <T>(work: () => T): T => {
   }
 }
 
+/** What a record's called, as a person would know it: its ref and title, or its title. */
+const nameOf = (value: unknown): string | undefined => {
+  const { ref, title } = (value ?? {}) as { ref?: unknown; title?: unknown }
+  if (typeof title !== "string") return undefined
+  return typeof ref === "string" ? `${ref} ${title}` : title
+}
+
 export interface Asked {
   kind: KindName
   type: string
@@ -60,8 +67,9 @@ export const newOp = (
       context
     )
     const activity = outcome.activity ?? queued.activity(type)
+    const named = nameOf(value)
     return {
-      op: { ...made, request: said, changes: outcome.changes, activity },
+      op: { ...made, request: said, changes: outcome.changes, activity, ...(named && { named }) },
       value,
       changes: outcome.changes,
       activity

@@ -1,7 +1,7 @@
 import { ChevronsUpDown, Keyboard, LogOut, Settings } from "lucide-react"
 import styles from "./AppMenu.module.css"
 import { appMenuTestIds } from "./AppMenuTestIds.ts"
-import { signOut } from "../sign-in/sign-in.ts"
+import { appSignOut } from "../sign-in/app-sign-out.ts"
 import { useShortcutActions } from "../shortcuts/shortcut-service.ts"
 import { useMe } from "../tasks/task-queries.ts"
 import { OptionList, type Option } from "../ui/OptionList.tsx"
@@ -35,7 +35,7 @@ export const AppMenu = () => {
   const actions: Record<AppAction, () => void> = {
     [AppAction.SETTINGS]: openSettings,
     [AppAction.SHORTCUTS]: openHelp,
-    [AppAction.SIGN_OUT]: () => void signOut()
+    [AppAction.SIGN_OUT]: () => void appSignOut.ask()
   }
   return (
     <Popover

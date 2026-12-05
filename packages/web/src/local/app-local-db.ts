@@ -1,4 +1,4 @@
-import type { IDBPDatabase } from "idb"
+import { deleteDB, type IDBPDatabase } from "idb"
 import { taxaApi } from "../api/taxa-api.ts"
 import { openLocalDb, type LocalDb } from "./local-db.ts"
 
@@ -33,3 +33,16 @@ let opened: Promise<IDBPDatabase<LocalDb>> | undefined
 
 /** The signed-in person's database on this device, opened once; it fails where it can't be opened (some private windows). */
 export const appLocalDb = (): Promise<IDBPDatabase<LocalDb>> => (opened ??= personId().then(openLocalDb))
+
+/** Deletes the signed-in person's database on this device, as signing out does, and who was last here. */
+export const forgetLocalDb = async (): Promise<void> => {
+  const last = lastPerson()
+  ;(await opened?.catch(() => undefined))?.close()
+  opened = undefined
+  if (last !== undefined) await deleteDB(`taxa-${last}`)
+  try {
+    localStorage.removeItem(LAST_PERSON)
+  } catch {
+    // Nothing to forget.
+  }
+}

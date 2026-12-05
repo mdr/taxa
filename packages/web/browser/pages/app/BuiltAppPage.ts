@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
-import { PageObject } from "./steps.ts"
-import { AppProblemPage } from "./AppProblemPage.ts"
-import { offlineNoticeTestIds } from "../../src/app/OfflineNoticeTestIds.ts"
+import { PageObject } from "../steps.ts"
+import { AppProblemPage } from "../AppProblemPage.ts"
+import { syncNoticesTestIds } from "../../../src/app/SyncNoticesTestIds.ts"
 
 /** The built app, served with its service worker from the test's server. */
 export class BuiltAppPage extends PageObject {
@@ -56,7 +56,7 @@ export class BuiltAppPage extends PageObject {
 
   /** Says it's offline, showing what was last kept. */
   async expectOffline(): Promise<void> {
-    await expect(this.#page.getByTestId(offlineNoticeTestIds.notice)).toBeVisible()
+    await expect(this.#page.getByTestId(syncNoticesTestIds.offline)).toBeVisible()
   }
 
   async reload(): Promise<AppProblemPage> {

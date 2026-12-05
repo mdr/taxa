@@ -25,8 +25,8 @@ const PROBLEMS: Record<string, string> = {
 export const signInProblem = (search: string): string | undefined =>
   PROBLEMS[new URLSearchParams(search).get(SIGN_IN_OUTCOME_PARAM) ?? ""]
 
-/** Signs this browser out, then starts afresh. */
-export const signOut = async (): Promise<void> => {
-  await fetch(`${apiBase()}${SIGN_OUT_PATH}`, { method: "POST", credentials: "include" })
-  globalThis.location.assign("/")
+/** Ends this browser's session; rejects if the server can't be reached to end it. */
+export const endSession = async (): Promise<void> => {
+  const answer = await fetch(`${apiBase()}${SIGN_OUT_PATH}`, { method: "POST", credentials: "include" })
+  if (!answer.ok && answer.status !== 401) throw new Error(`signing out answered ${answer.status}`)
 }

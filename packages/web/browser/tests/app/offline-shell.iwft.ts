@@ -1,5 +1,5 @@
 import { test } from "../../fixtures/built-app.ts"
-import { BuiltAppPage } from "../../pages/BuiltAppPage.ts"
+import { BuiltAppPage } from "../../pages/app/BuiltAppPage.ts"
 
 test("once it's been opened, the app opens with no server, showing what was last kept", async ({ server, page }) => {
   const matt = await server.devLoginUser()

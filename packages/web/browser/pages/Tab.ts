@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test"
+import { SyncNotices } from "./app/SyncNotices.ts"
 import type { Instant, Ms } from "@taxa/shared/units"
 import { AppProblemPage } from "./AppProblemPage.ts"
 import { OnboardingPage } from "./OnboardingPage.ts"
@@ -30,6 +31,20 @@ export class Tab extends PageObject {
   /** What the page does as others change what it shows. */
   liveChanges(): LiveChanges {
     return new LiveChanges(this.#page)
+  }
+
+  /** What the page says about sending what's made on it. */
+  get sync(): SyncNotices {
+    return new SyncNotices(this.#page)
+  }
+
+  /** The connection goes, as on a train: the page stays open. */
+  async goOffline(): Promise<void> {
+    await this.#page.context().setOffline(true)
+  }
+
+  async goOnline(): Promise<void> {
+    await this.#page.context().setOffline(false)
   }
 
   async onPhone(): Promise<void> {

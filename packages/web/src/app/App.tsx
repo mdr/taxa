@@ -70,7 +70,8 @@ import {
 } from "../shortcuts/shortcut-service.ts"
 import { appStore } from "../store/app-store.ts"
 import { useStorePeople } from "../store/use-store-people.ts"
-import { OfflineNotice } from "./OfflineNotice.tsx"
+import { SyncNotices } from "./SyncNotices.tsx"
+import { SignOutDialog } from "../sign-in/SignOutDialog.tsx"
 
 const NotFound = () => (
   <section data-testid={appTestIds.notFound}>
@@ -177,7 +178,8 @@ const Layout = () => {
       <Sidebar open={listsOpen} onClose={closeLists} />
       {listsOpen && <ListsScrim onClose={closeLists} />}
       <main className={styles.main}>
-        <OfflineNotice />
+        <SyncNotices />
+        <SignOutDialog />
         {domains.isSuccess && <Pages />}
         {domains.isError && (
           <p role="alert" data-testid={appTestIds.problem}>

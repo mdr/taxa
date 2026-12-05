@@ -25,7 +25,9 @@ export const queryClient: QueryClient =
   new QueryClient({
     // Once more if it failed, unless for not being signed in: that's for the sign-in page, at once.
     defaultOptions: {
-      queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) && !isClientTooOld(error) }
+      queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) && !isClientTooOld(error) },
+      // Changes go through the store, which keeps them on the device till they can be sent: never held back offline.
+      mutations: { networkMode: "always" }
     },
     queryCache: new QueryCache({ onError: requestFailed }),
     mutationCache: new MutationCache({ onError: requestFailed })

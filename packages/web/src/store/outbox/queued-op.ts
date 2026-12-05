@@ -32,6 +32,8 @@ export interface QueuedOp {
   seen: Version | undefined
   /** What it changed, applied here when it was made: for undoing it before the server's answered. */
   changes: Record<string, FieldChange>
+  /** What its record was called when it was made, `H-12 Fix the tap`, to name it if it's gone by the time it's refused. */
+  named?: string
   /** What the activity log calls it. */
   activity: ActivityType | undefined
   /** For an undo of a change still queued: that change, to show what taking it back does. */
