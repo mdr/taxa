@@ -16,7 +16,16 @@ const keptTexts = (page: Page): Promise<string[]> =>
       reading.onerror = (): void => reject(new Error(String(reading.error)))
     })
     db.close()
-    return kept.map(({ text }) => text).sort()
+    // Notes are kept with what they began from, as JSON: their text is what was written.
+    const written = (text: string): string => {
+      try {
+        const parsed = JSON.parse(text) as { text?: unknown }
+        return typeof parsed.text === "string" ? parsed.text : text
+      } catch {
+        return text
+      }
+    }
+    return kept.map(({ text }) => written(text)).sort()
   })
 
 /** The device comes to keep these drafts, and only these: what's written and not yet saved. */

@@ -195,7 +195,9 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
           key={task.id}
           draftKey={`notes:${task.id}`}
           notes={task.notes}
-          save={(notes) => change({ type: TaskChangeType.UPDATE, request: { set: { notes } } })}
+          save={(notes, base) =>
+            changeTask(task, { type: TaskChangeType.UPDATE, request: { set: { notes } }, base: { notes: base } })
+          }
         />
         <Checklist key={`${task.id}-checklist`} task={task} change={change} />
         <ActivityList key={`${task.id}-timeline`} task={task} domains={domains.data ?? []} change={change} />

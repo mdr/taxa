@@ -28,7 +28,12 @@ export enum TaskChangeType {
 }
 
 export type TaskChange =
-  | { type: TaskChangeType.UPDATE; request: UpdateTaskRequest }
+  | {
+      type: TaskChangeType.UPDATE
+      request: UpdateTaskRequest
+      /** Text fields as the writer had them when they began: what the change is merged from. */
+      base?: Record<string, string>
+    }
   | { type: TaskChangeType.STATUS; request: ChangeStatusRequest }
   | { type: TaskChangeType.DELETE }
   | { type: TaskChangeType.RESTORE }
@@ -162,7 +167,7 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
       this.#store.change(KindName.TASK, type, task.id, request)
     switch (change.type) {
       case TaskChangeType.UPDATE:
-        return make(TaskOp.UPDATE, change.request)
+        return this.#store.change(KindName.TASK, TaskOp.UPDATE, task.id, change.request, { base: change.base })
       case TaskChangeType.STATUS:
         // Done, a repeating task's done for the date this tab saw, so a tick sent late can't do the next one too.
         if (task.repeat && change.request.status === TaskStatus.DONE)

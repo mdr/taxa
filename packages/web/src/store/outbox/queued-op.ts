@@ -32,6 +32,8 @@ export interface QueuedOp {
   seen: Version | undefined
   /** What it changed, applied here when it was made: for undoing it before the server's answered. */
   changes: Record<string, FieldChange>
+  /** Text fields as the writer had them when they began, if they said: merged from rather than what the copy had. */
+  base?: Record<string, string>
   /** What its record was called when it was made, `H-12 Fix the tap`, to name it if it's gone by the time it's refused. */
   named?: string
   /** What the activity log calls it. */
@@ -45,4 +47,10 @@ export interface QueuedOp {
   /** Tries that the server failed: five, and it's parked. */
   attempts: number
   parked?: Parked
+  /** Sending it's begun, here or in another tab: the server may have it, so it can't be taken back, only undone. */
+  claimed?: true
 }
+
+/** Whether `later`, queued after `op`, changes the same record or relies on what `op` makes: `op` can't be taken back without it. */
+export const dependsOn = (later: QueuedOp, op: QueuedOp): boolean =>
+  later.seq > op.seq && !later.parked && (later.record === op.record || later.needs.includes(op.record))

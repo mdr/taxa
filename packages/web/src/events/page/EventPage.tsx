@@ -107,7 +107,9 @@ export const EventPage = ({ id }: { id: EventId }) => {
         key={event.id}
         draftKey={`notes:${event.id}`}
         notes={event.notes}
-        save={(notes) => change({ type: EventChangeType.UPDATE, request: { set: { notes } } })}
+        save={(notes, base) =>
+          service.change(event, { type: EventChangeType.UPDATE, request: { set: { notes } }, base: { notes: base } })
+        }
       />
       <EventTimeline event={event} domains={domains.data ?? []} change={change} />
     </article>

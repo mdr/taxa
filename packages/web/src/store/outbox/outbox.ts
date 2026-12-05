@@ -7,7 +7,7 @@ import { problemMessage } from "../../api/problem-message.ts"
 import { LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
 import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 import { queuedKind } from "../kinds/client-kinds.ts"
-import type { QueuedOp } from "./queued-op.ts"
+import { dependsOn, type QueuedOp } from "./queued-op.ts"
 import { GONE, holdsWriting, opText } from "./queued-op-text.ts"
 import { MOST_FAILURES, SendOutcome, sendOutcomeOf } from "./send-outcome.ts"
 
@@ -58,10 +58,10 @@ interface Waiting {
 }
 
 /** The text a change started from, field by field: what the server merges from. None for an undo, which merges nothing. */
-const textBase = ({ changes, type }: QueuedOp): Record<string, string> | undefined => {
+const textBase = ({ changes, type, base }: QueuedOp): Record<string, string> | undefined => {
   if (isOp(type, CoreOp.UNDO)) return undefined
   const text = Object.entries(changes).flatMap(([field, { from, to }]) =>
-    typeof to === "string" ? [[field, typeof from === "string" ? from : ""] as const] : []
+    typeof to === "string" ? [[field, base?.[field] ?? (typeof from === "string" ? from : "")] as const] : []
   )
   return text.length > 0 ? Object.fromEntries(text) : undefined
 }
@@ -223,14 +223,14 @@ export class Outbox {
    * nothing after it changing the same record or relying on it. The change
    * taken back, or undefined if it can't be.
    */
-  readonly cancel = (id: string): QueuedOp | undefined => {
+  readonly cancel = async (id: string): Promise<QueuedOp | undefined> => {
     const op = this.#queue.find((each) => each.id === id)
     if (!op || op.parked || this.#sending === id) return undefined
-    const later = this.#queue.filter(
-      ({ seq, record, needs, parked }) => seq > op.seq && !parked && (record === op.record || needs.includes(op.record))
-    )
-    if (later.length > 0) return undefined
-    void this.#remove(op, new Error("cancelled"))
+    if (this.#queue.some((later) => dependsOn(later, op))) return undefined
+    // Checked again where it's kept, in one step with taking it back: another tab may be sending it, or have queued after it.
+    const taken = await (await this.#storage()).takeBack(op).catch(() => false)
+    if (!taken || !this.#queue.some((each) => each.id === id)) return undefined
+    await this.#remove(op, new Error("cancelled"))
     return op
   }
 
@@ -287,8 +287,8 @@ export class Outbox {
   /** Whether to go on to the next. */
   async #sendOne(op: QueuedOp): Promise<boolean> {
     const kind = queuedKind(op.kind)
-    // Another tab may have sent it, or taken it back, since it was read.
-    if (!(await this.#stillKept(op.id))) {
+    // Another tab may have sent it, or taken it back, since it was read; claimed, it can't be taken back now.
+    if (!(await this.#claimed(op.id))) {
       this.#let(op.id, new Error("sent or taken back in another tab"))
       return true
     }
@@ -317,6 +317,8 @@ export class Outbox {
       this.#settle(op.id, (waiting) => waiting.resolve(answer))
       return true
     } catch (error) {
+      // The network failed before the server had it: it can be taken back again.
+      if (error instanceof TypeError) await this.#release(op.id)
       return await this.#refused(op, error)
     } finally {
       this.#sending = undefined
@@ -406,13 +408,17 @@ export class Outbox {
     }
   }
 
-  async #stillKept(id: string): Promise<boolean> {
+  async #claimed(id: string): Promise<boolean> {
     try {
-      return await (await this.#storage()).has(id)
+      return await (await this.#storage()).claim(id)
     } catch {
       // Can't tell: sent, as the server does nothing twice.
       return true
     }
+  }
+
+  async #release(id: string): Promise<void> {
+    await (await this.#storage()).release(id).catch(() => undefined)
   }
 
   /** Lets go of a change another tab's dealt with: out of the queue here, and whoever waits on it told. */

@@ -25,7 +25,8 @@ export const NotesEditor = ({
   draftKey
 }: {
   notes: string
-  save: (notes: string) => void
+  /** Saves the notes, as changed from `base`: what's returned once it's kept, or undefined if it wasn't. */
+  save: (notes: string, base: string) => Promise<unknown>
   /** What unsaved notes are kept under across a reload: `notes:<record id>`. */
   draftKey: string
 }) => {

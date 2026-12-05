@@ -1,4 +1,4 @@
-import type { QueuedOp } from "../store/outbox/queued-op.ts"
+import { dependsOn, type QueuedOp } from "../store/outbox/queued-op.ts"
 import type { ReplicaStorage, Saved, StoredRecord } from "../store/replica-storage.ts"
 
 /** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
@@ -57,9 +57,36 @@ export class MemoryReplicaStorage implements ReplicaStorage {
 
   requeue(op: QueuedOp): Promise<boolean> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    if (!this.outbox.has(op.id)) return Promise.resolve(false)
-    this.outbox.set(op.id, structuredClone(op))
+    const kept = this.outbox.get(op.id)
+    if (!kept) return Promise.resolve(false)
+    this.outbox.set(op.id, structuredClone(kept.claimed ? { ...op, claimed: true as const } : op))
     return Promise.resolve(true)
+  }
+
+  claim(id: string): Promise<boolean> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    const kept = this.outbox.get(id)
+    if (kept) this.outbox.set(id, { ...kept, claimed: true })
+    return Promise.resolve(kept !== undefined)
+  }
+
+  release(id: string): Promise<void> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    const kept = this.outbox.get(id)
+    if (kept?.claimed) {
+      const { claimed: _, ...released } = kept
+      this.outbox.set(id, released)
+    }
+    return Promise.resolve()
+  }
+
+  takeBack(op: QueuedOp): Promise<boolean> {
+    if (this.broken) return Promise.reject(new Error("broken"))
+    const kept = this.outbox.get(op.id)
+    const all = [...this.outbox.values()]
+    const can = kept !== undefined && !kept.claimed && !all.some((later) => dependsOn(later, kept))
+    if (can) this.outbox.delete(op.id)
+    return Promise.resolve(can)
   }
 
   has(id: string): Promise<boolean> {

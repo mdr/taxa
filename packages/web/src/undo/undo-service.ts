@@ -365,7 +365,7 @@ export class UndoService extends AbstractService<UndoState> implements UndoActio
       const made = await this.#store.again<K>(op.taken)
       return { value: made.value, op: opOf(made) }
     }
-    const taken = op.id === undefined ? undefined : this.#store.cancel(op.id)
+    const taken = op.id === undefined ? undefined : await this.#store.cancel(op.id)
     if (taken)
       return {
         value: this.#store.state.records?.[kind].get(record),

@@ -7,7 +7,7 @@ import { domainId, taskId, userId } from "@taxa/shared/ids"
 import { KindName } from "@taxa/shared/kinds/kind"
 import { makeTask } from "@taxa/shared/test-support/make-task"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { FakeStoreApi, put } from "../../test-support/fake-store-api.ts"
 import { MemoryReplicaStorage } from "../../test-support/memory-replica-storage.ts"
 import { testTelemetry } from "../../test-support/test-telemetry.ts"
@@ -188,9 +188,9 @@ describe("changes made on the device", () => {
     // Not while it's being sent.
     await store.pull()
 
-    expect(store.cancel(rename.id)).toBeUndefined()
-    expect(store.cancel(done.id)?.type).toBe("STATUS")
-    expect(store.cancel(rename.id)?.type).toBe("UPDATE")
+    expect(await store.cancel(rename.id)).toBeUndefined()
+    expect((await store.cancel(done.id))?.type).toBe("STATUS")
+    expect((await store.cancel(rename.id))?.type).toBe("UPDATE")
     expect(shown(store)).toEqual(tap)
   })
 
@@ -271,7 +271,7 @@ describe("changes made on the device", () => {
     await here.pull()
     expect(here.state.queue.map(({ id }) => id)).toEqual([rename.id])
 
-    expect(there.cancel(rename.id)).toBeDefined()
+    expect(await there.cancel(rename.id)).toBeDefined()
     await Promise.resolve()
     api.offline = false
     api.respond = takesTitles(tap)
@@ -359,5 +359,50 @@ describe("changes made on the device", () => {
     await store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000cc", { title: "Put the bins out" })
     await store.pull()
     expect(api.sent.map(({ person }) => person)).toEqual(["matt-id"])
+  })
+
+  it("being sent from another tab can't be taken back here; nor can one another tab queued after", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    api.offline = true
+    const storage = new MemoryReplicaStorage()
+    const [here, there] = [await started(api, storage), await started(api, storage)]
+    const rename = await there.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await here.pull()
+    // Here's sending it, and the server has it, but hasn't answered yet.
+    let answer = (): void => undefined
+    const respond = takesTitles(tap)
+    api.offline = false
+    api.respond = (body) => new Promise((resolve) => (answer = () => resolve(respond(body))))
+    const sending = here.pull()
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+
+    expect(await there.cancel(rename.id)).toBeUndefined()
+    answer()
+    await sending
+    expect(storage.outbox.size).toBe(0)
+
+    api.offline = true
+    const first = await there.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the bathroom tap" } })
+    await here.pull()
+    await here.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    expect(await there.cancel(first.id)).toBeUndefined()
+    expect([...storage.outbox.keys()]).toContain(first.id)
+  })
+
+  it("send text as merged from what the writer began with, where they said, not what the copy had by then", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const store = await started(api)
+    api.respond = takesTitles(tap)
+    await store.change(
+      KindName.TASK,
+      "UPDATE",
+      tap.id,
+      { set: { notes: "Ring the plumber on Monday" } },
+      { base: { notes: "Ring the plumber" } }
+    )
+    await store.pull()
+    expect(api.sent.map(({ base }) => base)).toEqual([{ notes: "Ring the plumber" }])
   })
 })

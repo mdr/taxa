@@ -45,15 +45,37 @@ interface NotesDraftActions {
   dispose: () => void
 }
 
-/** Where a kept draft's base is kept, beside it. */
+/** Where a kept draft's base was kept, beside it, before both were kept together. */
 const baseKey = (key: string): string => `${key}:base`
+
+/** This page, among others open on the same notes: a draft it kept, it alone forgets. */
+const PAGE = crypto.randomUUID()
+
+/** A draft as kept: what's written, what it began from, and which page wrote it. Empty notes are kept too. */
+interface KeptNotes {
+  text: string
+  base: string
+  page: string
+}
+
+const read = (kept: string | undefined, oldBase: string | undefined): KeptNotes | undefined => {
+  if (kept === undefined) return undefined
+  try {
+    const parsed = JSON.parse(kept) as Partial<KeptNotes>
+    if (typeof parsed.text === "string" && typeof parsed.base === "string")
+      return { text: parsed.text, base: parsed.base, page: parsed.page ?? "" }
+  } catch {
+    // Kept as it used to be: the text alone.
+  }
+  return { text: kept, base: oldBase ?? "", page: "" }
+}
 
 /**
  * One task's notes being written: saved as Markdown when you leave them, and
  * only if they changed, so opening notes an agent wrote never rewrites them.
  */
 export class NotesDraftService extends AbstractService<NotesDraftState> implements NotesDraftActions {
-  readonly #save: (notes: string) => void
+  readonly #save: (notes: string, base: string) => Promise<unknown>
   readonly #modes: NotesModeStore
   readonly #analytics: Analytics
   readonly #kept: KeptDraft | undefined
@@ -65,7 +87,7 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
   /** `kept`: where unsaved notes are kept across a reload; brought back and saved if they were left there. */
   constructor(
     notes: string,
-    save: (notes: string) => void,
+    save: (notes: string, base: string) => Promise<unknown>,
     modes: NotesModeStore,
     analytics: Analytics,
     kept?: KeptDraft
@@ -79,19 +101,19 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     this.#base = saved
     if (kept)
       void Promise.all([kept.drafts.recall(kept.key), kept.drafts.recall(baseKey(kept.key))]).then(([text, base]) =>
-        this.#bringBack(text, base)
+        this.#bringBack(read(text, base))
       )
   }
 
   /** Notes written and not saved before the page went: finished now, as leaving them would have, merged with changes since. */
-  readonly #bringBack = (text: string | undefined, base: string | undefined): void => {
-    if (text === undefined || this.state.writing) return
-    // None kept means they began from none: an empty draft isn't kept.
-    this.#base = normaliseNotes(base ?? "")
-    const notes = normaliseNotes(text)
+  readonly #bringBack = (kept: KeptNotes | undefined): void => {
+    if (kept === undefined || this.state.writing) return
+    this.#base = normaliseNotes(kept.base)
+    const notes = normaliseNotes(kept.text)
     this.setState({ draft: notes, source: notes, shown: { notes } })
+    // Saved now as this page's: forgotten once it's safely queued.
+    this.#keep()
     this.#saveDraft()
-    this.#forget()
   }
 
   readonly startWriting = (): void => {
@@ -161,14 +183,17 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     const draft =
       saved === this.#base ? this.state.draft : normaliseNotes(mergeText(this.#base, saved, this.state.draft).text)
     if (draft !== this.state.draft) this.setState({ draft, source: draft, shown: { notes: draft } })
+    const base = this.#base
     this.#base = draft
     if (draft === saved) {
       this.#keep()
       return
     }
     this.setState({ saved: draft })
-    this.#save(draft)
-    this.#keep()
+    // Kept till the save is queued on the device, then forgotten, unless more's been written since.
+    void this.#save(draft, base).then((made) => {
+      if (made !== undefined && this.state.draft === draft) this.#forget()
+    })
   }
 
   /** Keeps the notes while they differ from what's saved, with what they began from, and forgets them once they don't. */
@@ -177,14 +202,15 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     const { draft, saved } = this.state
     if (draft === saved) this.#forget()
     else {
-      this.#kept.drafts.keep(this.#kept.key, draft)
-      this.#kept.drafts.keep(baseKey(this.#kept.key), this.#base)
+      const kept: KeptNotes = { text: draft, base: this.#base, page: PAGE }
+      this.#kept.drafts.keep(this.#kept.key, JSON.stringify(kept))
+      this.#kept.drafts.forget(baseKey(this.#kept.key))
     }
   }
 
+  /** Forgets the kept draft if it's this page's: another page's, written meanwhile, is left for it. */
   #forget(): void {
     if (!this.#kept) return
-    this.#kept.drafts.forget(this.#kept.key)
-    this.#kept.drafts.forget(baseKey(this.#kept.key))
+    this.#kept.drafts.forgetIf(this.#kept.key, (kept) => read(kept, undefined)?.page === PAGE)
   }
 }

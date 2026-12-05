@@ -59,6 +59,17 @@ export class Drafts {
     this.#write(key, undefined)
   }
 
+  /** Forgets what's kept under `key` if `ours` says it is: not if another tab's kept its own since, or this one's written more. */
+  readonly forgetIf = (key: string, ours: (kept: string) => boolean): void => {
+    this.#writing = this.#writing.then(async () => {
+      if (this.#pending.has(key)) return
+      const kept = await this.#store.get(key).catch(() => undefined)
+      if (kept === undefined || !ours(kept)) return
+      this.#unsaved.delete(key)
+      await this.#store.delete(key).catch(() => undefined)
+    })
+  }
+
   /** What was written and not saved, perhaps before a reload. */
   readonly recall = async (key: string): Promise<string | undefined> => {
     if (this.#pending.has(key)) return this.#pending.get(key)

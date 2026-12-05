@@ -22,6 +22,8 @@ export enum EventChangeType {
 interface EventUpdate {
   type: EventChangeType.UPDATE
   request: UpdateEventRequest
+  /** Text fields as the writer had them when they began: what the change is merged from. */
+  base?: Record<string, string>
 }
 
 interface EventDeletion {
@@ -121,7 +123,7 @@ export class EventPageService extends AbstractService<EventPageState> implements
       this.#store.change(KindName.EVENT, type, event.id, request)
     switch (change.type) {
       case EventChangeType.UPDATE:
-        return make(EventOp.UPDATE, change.request)
+        return this.#store.change(KindName.EVENT, EventOp.UPDATE, event.id, change.request, { base: change.base })
       case EventChangeType.DELETE:
         return make(CoreOp.DELETE)
       case EventChangeType.RESTORE:

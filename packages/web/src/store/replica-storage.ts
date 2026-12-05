@@ -1,7 +1,7 @@
 import type { IDBPDatabase } from "idb"
 import type { LocalDb } from "../local/local-db.ts"
 import { reopenedOnce } from "../local/reopened.ts"
-import type { QueuedOp } from "./outbox/queued-op.ts"
+import { dependsOn, type QueuedOp } from "./outbox/queued-op.ts"
 
 /** A record as it's kept: its kind, its id, and its value as the server sent it. */
 export interface StoredRecord {
@@ -41,6 +41,15 @@ export interface ReplicaStorage {
   requeue(op: QueuedOp): Promise<boolean>
   /** Whether a change is still kept: not sent or taken back by another tab. */
   has(id: string): Promise<boolean>
+  /** Marks a change as being sent, in one step with finding it still kept: false if another tab's sent or taken it back. */
+  claim(id: string): Promise<boolean>
+  /** A change wasn't sent after all (the network failed before the server had it): it can be taken back again. */
+  release(id: string): Promise<void>
+  /**
+   * Takes a change back, in one step with finding it can be: still kept,
+   * not being sent, and nothing kept after it depending on it. Whether it was.
+   */
+  takeBack(op: QueuedOp): Promise<boolean>
   /** A change answered: the record as the server answered, kept as it leaves the outbox, together. */
   answered(id: string, record: StoredRecord | undefined): Promise<void>
 }
@@ -54,6 +63,9 @@ export const NO_STORAGE: ReplicaStorage = {
   queue: () => Promise.resolve(),
   requeue: () => Promise.resolve(true),
   has: () => Promise.resolve(true),
+  claim: () => Promise.resolve(true),
+  release: () => Promise.resolve(),
+  takeBack: () => Promise.resolve(true),
   answered: () => Promise.resolve()
 }
 
@@ -77,6 +89,9 @@ const retriedOnce = (storage: ReplicaStorage, reopen: () => void): ReplicaStorag
     queue: once((op: QueuedOp) => storage.queue(op)),
     requeue: once((op: QueuedOp) => storage.requeue(op)),
     has: once((id: string) => storage.has(id)),
+    claim: once((id: string) => storage.claim(id)),
+    release: once((id: string) => storage.release(id)),
+    takeBack: once((op: QueuedOp) => storage.takeBack(op)),
     answered: once((id: string, record: StoredRecord | undefined) => storage.answered(id, record))
   }
 }
@@ -136,12 +151,38 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
   },
   requeue: async (op) => {
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
-    const kept = (await tx.store.getKey(op.id)) !== undefined
-    if (kept) await tx.store.put(op)
+    const kept = await tx.store.get(op.id)
+    // Claimed by a tab sending it stays claimed.
+    if (kept) await tx.store.put(kept.claimed ? { ...op, claimed: true } : op)
     await tx.done
-    return kept
+    return kept !== undefined
   },
   has: async (id) => (await (await database()).getKey("outbox", id)) !== undefined,
+  claim: async (id) => {
+    const tx = (await database()).transaction("outbox", "readwrite", STRICT)
+    const kept = await tx.store.get(id)
+    if (kept) await tx.store.put({ ...kept, claimed: true })
+    await tx.done
+    return kept !== undefined
+  },
+  release: async (id) => {
+    const tx = (await database()).transaction("outbox", "readwrite", STRICT)
+    const kept = await tx.store.get(id)
+    if (kept?.claimed) {
+      const { claimed: _, ...released } = kept
+      await tx.store.put(released)
+    }
+    await tx.done
+  },
+  takeBack: async (op) => {
+    const tx = (await database()).transaction("outbox", "readwrite", STRICT)
+    const all = await tx.store.getAll()
+    const kept = all.find(({ id }) => id === op.id)
+    const can = kept !== undefined && !kept.claimed && !all.some((later) => dependsOn(later, kept))
+    if (can) await tx.store.delete(op.id)
+    await tx.done
+    return can
+  },
   answered: async (id, record) => {
     const db = await database()
     const tx = db.transaction(["records", "outbox"], "readwrite", STRICT)

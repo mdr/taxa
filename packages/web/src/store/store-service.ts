@@ -61,6 +61,8 @@ export interface ChangeOptions {
   undoes?: LoggedChange
   /** The request says what it means already, as a queued one does: see `ClientKind.said`. */
   said?: boolean
+  /** Text fields as the writer had them when they began: what the change is merged from. */
+  base?: Record<string, string>
 }
 
 const isCursorTooOld = (error: unknown): boolean =>
@@ -135,7 +137,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     type: string,
     record: string,
     request: unknown,
-    { undoes, said }: ChangeOptions = {}
+    { undoes, said, base }: ChangeOptions = {}
   ): Promise<Made<K>> => {
     const queued = queuedKind(kind)
     const people = this.#people
@@ -147,7 +149,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     try {
       made = newOp(
         queued,
-        { kind, type, record, request, undoes, said },
+        { kind, type, record, request, undoes, said, base },
         { ...people, records: this.state.records ?? NO_RECORDS },
         { now: this.#clock.now(), seen: this.#replica?.[kind].get(record)?.version, build: this.#build }
       )
@@ -184,7 +186,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   /** The server's answer once it's taken a queued change; rejects if it's refused. */
   readonly answer = (id: string): Promise<OpAnswerBody> => this.#outbox.answer(id)
   /** Takes back a queued change the server hasn't heard of, if it can: see `Outbox.cancel`. */
-  readonly cancel = (id: string): QueuedOp | undefined => this.#outbox.cancel(id)
+  readonly cancel = (id: string): Promise<QueuedOp | undefined> => this.#outbox.cancel(id)
 
   /** Queues again a change taken back before it was sent, as it was asked: a redo of it. */
   readonly again = <K extends KindName>(taken: QueuedOp): Promise<Made<K>> =>

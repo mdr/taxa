@@ -16,7 +16,7 @@ const makeNotesDraftService = (
     saves,
     modes,
     telemetry,
-    service: new NotesDraftService(notes, (saved) => saves.push(saved), modes, telemetry.analytics)
+    service: new NotesDraftService(notes, (saved) => Promise.resolve(saves.push(saved)), modes, telemetry.analytics)
   }
 }
 
@@ -166,20 +166,32 @@ describe("NotesDraftService, with changes from elsewhere", () => {
     const store = memoryDraftStore()
     const drafts = new Drafts(store)
     const telemetry = testTelemetry()
-    const before = new NotesDraftService("", () => undefined, new FakeModeStore(), telemetry.analytics, {
-      drafts,
-      key: "notes:H-1"
-    })
+    const before = new NotesDraftService(
+      "",
+      () => Promise.resolve(undefined),
+      new FakeModeStore(),
+      telemetry.analytics,
+      {
+        drafts,
+        key: "notes:H-1"
+      }
+    )
     before.startWriting()
     before.write("Ring the plumber")
     expect(drafts.editing).toBe(true)
     await drafts.flush()
 
     const saves: string[] = []
-    const after = new NotesDraftService("", (saved) => saves.push(saved), new FakeModeStore(), telemetry.analytics, {
-      drafts: new Drafts(store),
-      key: "notes:H-1"
-    })
+    const after = new NotesDraftService(
+      "",
+      (saved) => Promise.resolve(saves.push(saved)),
+      new FakeModeStore(),
+      telemetry.analytics,
+      {
+        drafts: new Drafts(store),
+        key: "notes:H-1"
+      }
+    )
     await expect.poll(() => saves).toEqual(["Ring the plumber"])
     expect(after.state.shown).toEqual({ notes: "Ring the plumber" })
   })
@@ -190,7 +202,7 @@ describe("NotesDraftService, with changes from elsewhere", () => {
     const telemetry = testTelemetry()
     const before = new NotesDraftService(
       "Ring the plumber",
-      () => undefined,
+      () => Promise.resolve(undefined),
       new FakeModeStore(),
       telemetry.analytics,
       {
@@ -206,11 +218,42 @@ describe("NotesDraftService, with changes from elsewhere", () => {
     const saves: string[] = []
     new NotesDraftService(
       "Washer size 15mm\n\nRing the plumber",
-      (saved) => saves.push(saved),
+      (saved) => Promise.resolve(saves.push(saved)),
       new FakeModeStore(),
       telemetry.analytics,
       { drafts: kept, key: "notes:H-1" }
     )
     await expect.poll(() => saves).toEqual(["Washer size 15mm\n\nRing the plumber on Monday"])
+  })
+
+  it("keeps what's written till the save's kept on the device, and notes cleared to nothing too", async () => {
+    const store = memoryDraftStore()
+    const drafts = new Drafts(store)
+    const telemetry = testTelemetry()
+    let queued = (): void => undefined
+    const service = new NotesDraftService(
+      "Ring the plumber",
+      () => new Promise((resolve) => (queued = () => resolve("queued"))),
+      new FakeModeStore(),
+      telemetry.analytics,
+      { drafts, key: "notes:H-1" }
+    )
+    service.startWriting()
+    service.write("")
+    service.finishWriting()
+    await drafts.flush()
+    // The page goes before the save's kept: what was written comes back, though it's nothing.
+    const saves: string[] = []
+    new NotesDraftService(
+      "Ring the plumber",
+      (saved) => Promise.resolve(saves.push(saved)),
+      new FakeModeStore(),
+      telemetry.analytics,
+      { drafts: new Drafts(store), key: "notes:H-1" }
+    )
+    await expect.poll(() => saves).toEqual([""])
+
+    queued()
+    await expect.poll(async () => await store.get("notes:H-1")).toBeUndefined()
   })
 })
