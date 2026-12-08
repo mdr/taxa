@@ -6,6 +6,7 @@ import { timeZone } from "@taxa/shared/dates/plain-date"
 import { domainId, taskId, userId } from "@taxa/shared/ids"
 import { KindName } from "@taxa/shared/kinds/kind"
 import { makeTask } from "@taxa/shared/test-support/make-task"
+import { OccurrenceOutcome, RepeatFrom, repeatOf, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { FakeStoreApi, put } from "../../test-support/fake-store-api.ts"
@@ -13,6 +14,7 @@ import { MemoryReplicaStorage } from "../../test-support/memory-replica-storage.
 import { testTelemetry } from "../../test-support/test-telemetry.ts"
 import type { Person } from "../kinds/client-kind.ts"
 import { StoreService } from "../store-service.ts"
+import { writtenText } from "./queued-op-text.ts"
 import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 
 const MATT: Person = {
@@ -156,14 +158,38 @@ describe("changes made on the device", () => {
     api.pages = [[put(KindName.TASK, tap)]]
     api.offline = true
     const store = await started(api)
-    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
 
     api.offline = false
     api.respond = refusing(409, ProblemType.VERSION_CONFLICT)
     await store.pull()
     expect(store.state.queue).toEqual([])
     expect(store.state.notice).toBe("refused: VERSION_CONFLICT")
-    expect(shown(store)?.title).toBe("Fix the tap")
+    expect(shown(store)?.status).toBe(TaskStatus.OPEN)
+  })
+
+  it("the world's moved on from are parked to copy if something's written in them, not dropped", async () => {
+    const bins = makeTask({
+      number: 2,
+      title: "Put the bins out",
+      scheduled: "2026-01-05",
+      repeat: repeatOf({ every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE }, "2026-01-05")
+    })
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, bins)]]
+    api.respond = refusing(409, ProblemType.VERSION_CONFLICT)
+    const store = await started(api)
+    const tick = { outcome: OccurrenceOutcome.DONE, date: "2026-01-05" }
+
+    await store.change(KindName.TASK, "OCCURRENCE", bins.id, tick)
+    await store.pull()
+    expect(store.state.queue).toEqual([])
+
+    await store.change(KindName.TASK, "OCCURRENCE", bins.id, { ...tick, comment: "Called Jane: Friday" })
+    await store.pull()
+    expect(store.state.queue.map((op) => [op.parked?.type, writtenText(op)])).toEqual([
+      [ProblemType.VERSION_CONFLICT, "Called Jane: Friday"]
+    ])
   })
 
   it("stop being sent once signed out, keeping everything till they sign in", async () => {

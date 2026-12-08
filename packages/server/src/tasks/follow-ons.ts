@@ -1,7 +1,8 @@
 import { ProblemType } from "@taxa/shared/api/problem"
-import type { TaskId } from "@taxa/shared/ids"
+import { taskId as taskIdOf, type TaskId } from "@taxa/shared/ids"
+import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import { parseTaskLookup } from "@taxa/shared/tasks/task-ref"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
 import { tasks } from "../database/schema.ts"
@@ -15,6 +16,36 @@ const LONGEST_TRAIL = 1000
 const earlierOf = async (db: Db, id: TaskId): Promise<TaskId | undefined> => {
   const [row] = await db.select({ followsOnId: tasks.followsOnId }).from(tasks).where(eq(tasks.id, id))
   return row?.followsOnId ?? undefined
+}
+
+/** Any number no other lock uses: whoever's linking a task to the one it follows on from holds it. */
+const FOLLOW_ONS_LOCK = 7_340_212
+
+/**
+ * Whether following on from a task would make the trail a loop. Links are
+ * checked and made one at a time, until the transaction ends: two made at
+ * once, each fine alone, could make a loop between them.
+ */
+const makesLoop = async (tx: Db, taskId: TaskId | undefined, followsOnId: TaskId): Promise<boolean> => {
+  // Saving the link locks this row too. Waiting for it while holding the lock below could be a deadlock.
+  await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, followsOnId)).for("key share")
+  await tx.execute(sql`select pg_advisory_xact_lock(${FOLLOW_ONS_LOCK})`)
+  let at: TaskId | undefined = followsOnId
+  for (let step = 0; at !== undefined && step < LONGEST_TRAIL; step++) {
+    if (at === taskId) return true
+    at = await earlierOf(tx, at)
+  }
+  return false
+}
+
+/** Refuses to put back a link to a task that's come to follow on from this one since. */
+export const refuseLoop = async (tx: Db, { changes }: LoggedChange, name: string, id: string): Promise<void> => {
+  const from = changes["followsOnId"]?.from
+  if (typeof from === "string" && (await makesLoop(tx, taskIdOf(id), taskIdOf(from))))
+    throw new ProblemError(
+      ProblemType.VERSION_CONFLICT,
+      `Can't undo that: the task ${name} followed on from now follows on from it.`
+    )
 }
 
 /**
@@ -36,14 +67,10 @@ export const followsOnIdFor = async (
     )
   const { row } = await findTask(db, caller.user.id, lookup)
   if (row.deletedAt) throw new ProblemError(ProblemType.INVALID_REQUEST, "A task can't follow on from a deleted one.")
-  let at: TaskId | undefined = row.id
-  for (let step = 0; at !== undefined && step < LONGEST_TRAIL; step++) {
-    if (at === taskId)
-      throw new ProblemError(
-        ProblemType.INVALID_REQUEST,
-        "A task can't follow on from itself, or from one that follows on from it."
-      )
-    at = await earlierOf(db, at)
-  }
+  if (await makesLoop(db, taskId, row.id))
+    throw new ProblemError(
+      ProblemType.INVALID_REQUEST,
+      "A task can't follow on from itself, or from one that follows on from it."
+    )
   return row.id
 }

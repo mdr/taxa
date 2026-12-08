@@ -25,6 +25,15 @@ them at the top of its release notes. See `docs/releasing.md`.
 - **Undo works offline.** ⌘Z takes back the last change at once, sent or not; if the server later finds it can't be undone (it's been changed elsewhere since), it says why, as before.
 - **Signing out sends what's waiting first**, asks before losing any change that can't be sent ("2 changes haven't been sent. Sign out and lose them?"), and deletes the copy kept on the device. Offline, it says it can't sign out until the server can be reached.
 
+### Fixed
+
+- **Notes changed elsewhere while you're writing aren't doubled.** Finishing your own edit could save the paragraph added elsewhere twice.
+- **A comment made with a tick isn't lost.** When a repeating task turned out to be done already, the comment sent with your tick was dropped with it; it's now kept under **Couldn't be sent**, to copy.
+- **A checklist item made a task shows ticked as soon as that task's done**, in every open tab and on every device, and its link follows when the task is moved, deleted or restored.
+- **Undoing the adding of a task, event or comment no longer takes someone else's changes with it.** If another person or an agent has changed it since, undo says so and leaves it; you can still delete it.
+- **Follow-ons can't make a loop**, even when two links are made at the same moment, or an undo puts an old one back.
+- **A task finished just as a session stops stays done.** It could be put back to open.
+
 ## 0.17.0 (2026-12-05)
 
 ### New

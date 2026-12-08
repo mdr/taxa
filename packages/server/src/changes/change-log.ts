@@ -36,7 +36,7 @@ export const membership = (domainId: DomainId, userId: UserId, version: Version)
 })
 
 /** The change log's lock, which hands out sequences one committing transaction at a time. */
-const CHANGE_LOG_LOCK = 7_340_211
+export const CHANGE_LOG_LOCK = 7_340_211
 
 /** A record's change, for the log: where it's seen now, and where it was seen before if that's somewhere else. */
 export const changeRow = (

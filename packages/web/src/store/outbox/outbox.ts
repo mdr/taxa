@@ -8,7 +8,7 @@ import { LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
 import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 import { queuedKind } from "../kinds/client-kinds.ts"
 import { dependsOn, type QueuedOp } from "./queued-op.ts"
-import { GONE, holdsWriting, opText } from "./queued-op-text.ts"
+import { GONE, hasText, holdsWriting, opText } from "./queued-op-text.ts"
 import { MOST_FAILURES, SendOutcome, sendOutcomeOf } from "./send-outcome.ts"
 
 export interface OutboxApi {
@@ -87,6 +87,13 @@ const sameQueue = (a: readonly QueuedOp[], b: readonly QueuedOp[]): boolean =>
 /** A record gone, for a change with nothing in it worth keeping (a tick, an undo): moot, not parked. */
 const goneFor = (op: QueuedOp, error: unknown): boolean =>
   error instanceof TaxaApiError && error.fromTaxa && error.problem.type === ProblemType.NOT_FOUND && !holdsWriting(op)
+
+const outcomeFor = (op: QueuedOp, error: unknown): SendOutcome => {
+  if (goneFor(op, error)) return SendOutcome.MOOT
+  const outcome = sendOutcomeOf(error)
+  // A comment with a tick someone else made first: the tick's moot, what was written isn't.
+  return outcome === SendOutcome.MOOT && hasText(op) ? SendOutcome.PARK : outcome
+}
 
 const counted = (count: number): string => `${count} change${count === 1 ? "" : "s"}`
 
@@ -331,7 +338,7 @@ export class Outbox {
   }
 
   async #refused(op: QueuedOp, error: unknown): Promise<boolean> {
-    const outcome = goneFor(op, error) ? SendOutcome.MOOT : sendOutcomeOf(error)
+    const outcome = outcomeFor(op, error)
     this.#logger.warn(LOG_CODES.sync.opRefused, "a queued change wasn't taken", {
       kind: op.kind,
       type: op.type,

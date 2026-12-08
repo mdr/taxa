@@ -1,5 +1,6 @@
 import { describe, expect } from "vite-plus/test"
 import { ActivityType } from "@taxa/shared/activity/activity"
+import { FeedRecordType } from "@taxa/shared/api/changes"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { activityText } from "@taxa/shared/activity/activity-text"
 import { ChecklistChangeType, type ChecklistRequest } from "@taxa/shared/tasks/checklist"
@@ -157,6 +158,41 @@ describe("checklists", () => {
     const log = await matt.client.activity(giving.ref)
     expect(activityText(log.at(-1)!, CONTEXT)).toBe("Matt made “Oxfam” a task of its own")
     expect(server.logs.filter(({ code }) => code === "task.created")).toHaveLength(2)
+  })
+
+  it("tells those keeping a copy of the checklist when an item's task is done, moved, deleted or restored", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Personal", "P")
+    await matt.addDomain("Work", "W")
+    const giving = await matt.addTask("Move charitable giving", { domain: "P", inbox: false, checklist: ["Oxfam"] })
+    await matt.client.changeChecklist(giving.ref, {
+      type: ChecklistChangeType.MAKE_TASK,
+      item: itemId(giving, "Oxfam")
+    })
+    const oxfam = (await matt.client.task("P-2")).id
+    let { cursor } = await matt.client.changes(0)
+    /** The checklist as the feed tells it since last asked, if it does. */
+    const told = async (): Promise<string[] | undefined> => {
+      const page = await matt.client.changes(cursor)
+      cursor = page.cursor
+      const record = page.records.find((each) => each.type === FeedRecordType.PUT && each.id === giving.id)
+      return record?.type === FeedRecordType.PUT ? shown(record.value as Task) : undefined
+    }
+
+    await matt.client.changeStatus(oxfam, { status: TaskStatus.DONE })
+    expect(await told()).toEqual(["✓ Oxfam → P-2"])
+    await matt.client.changeStatus(oxfam, { status: TaskStatus.OPEN })
+    expect(await told()).toEqual(["  Oxfam → P-2"])
+    await matt.client.updateTask(oxfam, { set: { title: "Move Oxfam to my name" } })
+    expect(await told()).toBeUndefined()
+    await matt.client.updateTask(oxfam, { set: { domain: "W" } })
+    expect(await told()).toEqual(["  Oxfam → W-2"])
+    await matt.client.deleteTask(oxfam)
+    expect(await told()).toEqual(["  Oxfam"])
+    await matt.client.restoreTask(oxfam)
+    expect(await told()).toEqual(["  Oxfam → W-2"])
   })
 
   it("undoing making an item a task takes that task back too, and redoing it brings it back", async ({ server }) => {

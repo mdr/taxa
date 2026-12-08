@@ -85,6 +85,14 @@ export const findTasks = async (
 export const taskIdExists = async (db: Db, id: TaskId): Promise<boolean> =>
   (await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id))).length > 0
 
+/** A task if it's live and this person can see it, locked until the transaction ends. */
+export const findLiveTaskForUpdate = async (tx: Db, userId: UserId, id: TaskId): Promise<FoundTask | undefined> => {
+  const [found] = await selectVisible(tx, userId, and(isNull(tasks.deletedAt), eq(tasks.id, id))).for("update", {
+    of: tasks
+  })
+  return found && foundOf(found)
+}
+
 /** The live tasks among these that this person can see. */
 export const findTasksWithIds = async (db: Db, userId: UserId, ids: readonly TaskId[]): Promise<FoundTask[]> =>
   ids.length === 0

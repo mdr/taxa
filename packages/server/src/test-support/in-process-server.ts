@@ -52,6 +52,8 @@ export interface InProcessOptions {
   signIn?: (publicUrl: URL) => SignInOptions
   /** The oldest version of each kind of client allowed to call. */
   minimumClients?: ClientMinimums
+  /** Its database, closed with it, instead of a fresh PGlite one. */
+  database?: Database
 }
 
 const listen = (server: ServerType): Promise<number> =>
@@ -96,10 +98,11 @@ export class InProcessServer {
     devLogin,
     webRoot,
     signIn,
-    minimumClients
+    minimumClients,
+    database: given
   }: InProcessOptions = {}): Promise<InProcessServer> {
     const clock = new FakeClock(startAt)
-    const database = await pgliteDatabase()
+    const database = given ?? (await pgliteDatabase())
     const logs: LogRecord[] = []
     const logger = createLogger<ServerLogCode>(clock, [(record) => logs.push(record)])
     // Sign-in needs the server's address, known only once it's listening: the app comes after.

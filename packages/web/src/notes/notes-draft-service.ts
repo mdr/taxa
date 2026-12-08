@@ -183,7 +183,6 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     const draft =
       saved === this.#base ? this.state.draft : normaliseNotes(mergeText(this.#base, saved, this.state.draft).text)
     if (draft !== this.state.draft) this.setState({ draft, source: draft, shown: { notes: draft } })
-    const base = this.#base
     this.#base = draft
     if (draft === saved) {
       this.#keep()
@@ -191,7 +190,8 @@ export class NotesDraftService extends AbstractService<NotesDraftState> implemen
     }
     this.setState({ saved: draft })
     // Kept till the save is queued on the device, then forgotten, unless more's been written since.
-    void this.#save(draft, base).then((made) => {
+    // Begun from what's saved, which the draft now includes: from any earlier, the server would merge that in again.
+    void this.#save(draft, saved).then((made) => {
       if (made !== undefined && this.state.draft === draft) this.#forget()
     })
   }

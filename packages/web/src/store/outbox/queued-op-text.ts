@@ -29,6 +29,9 @@ const writtenIn = (value: unknown, found: string[] = []): string[] => {
   return found
 }
 
+/** Whether a change carries text someone wrote. */
+export const hasText = (op: QueuedOp): boolean => writtenIn(op.request).length > 0
+
 /** What a request may carry and still hold nothing anyone wrote: a status, a date, which change to undo. */
 const UNWRITTEN = new Set(["status", "date", "op", "version"])
 

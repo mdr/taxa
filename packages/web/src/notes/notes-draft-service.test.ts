@@ -95,6 +95,21 @@ describe("NotesDraftService", () => {
     expect(service.state.shown).toEqual({ notes: "Washer size 22mm\n\nRing the plumber\n\nBudget £300" })
   })
 
+  it("saves merged writing as begun from what it was merged with, so the server doesn't merge that in twice", () => {
+    const saves: [string, string][] = []
+    const service = new NotesDraftService(
+      "Ring the plumber",
+      (notes, base) => Promise.resolve(saves.push([notes, base])),
+      new FakeModeStore(),
+      testTelemetry().analytics
+    )
+    service.startWriting()
+    service.write("Ring the plumber\n\nWasher size 22mm")
+    service.receive("Ring the plumber\n\nBudget £300")
+    service.finishWriting()
+    expect(saves).toEqual([["Ring the plumber\n\nBudget £300\n\nWasher size 22mm", "Ring the plumber\n\nBudget £300"]])
+  })
+
   it("ignores receiving its own save back", () => {
     const { service } = makeNotesDraftService()
     service.startWriting()

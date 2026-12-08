@@ -70,7 +70,7 @@
 
         # What the checks need and nothing else, all from cache.nixos.org.
         devShells.ci = pkgs.mkShell (corepack // {
-          packages = [ nodejs pnpm pkgs.jq ];
+          packages = [ nodejs pnpm postgresql pkgs.jq ];
         });
       });
 }

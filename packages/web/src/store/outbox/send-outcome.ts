@@ -11,7 +11,7 @@ export enum SendOutcome {
   SIGNED_OUT = "SIGNED_OUT",
   /** This build is too old: stop, keeping everything, till it's updated. */
   TOO_OLD = "TOO_OLD",
-  /** The world moved on (a repeat already done, an undo of what's changed since): drop it, and say so. */
+  /** The world moved on (a repeat already done, an undo of what's changed since): drop it, and say so, unless something's written in it. */
   MOOT = "MOOT",
   /** A rule, a record gone, or a bug: keep it, with the reason, to try again or discard. */
   PARK = "PARK"

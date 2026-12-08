@@ -953,7 +953,7 @@ anything new in the replica that isn't in `acks` is someone else's.
 | 500                                  | The server failed                                                                          | The same, five times; then park it and go on                                                   |
 | 401 with Taxa's `UNAUTHENTICATED`    | Signed out                                                                                 | Stop. Keep everything. Ask to sign in                                                          |
 | 426                                  | This build is too old                                                                      | Stop. Update. Keep everything                                                                  |
-| 409                                  | The world moved on: a repeat already done for that date; an undo whose field changed since | Moot: drop it, and say so                                                                      |
+| 409                                  | The world moved on: a repeat already done for that date; an undo whose field changed since | Moot: drop it, and say so; park it if there's text in it (a tick's comment)                    |
 | 404                                  | Deleted for good, or out of sight                                                          | Park; moot if the operation had nothing to say (a tick)                                        |
 | 400, 403                             | A rule, or a bug                                                                           | Park                                                                                           |
 

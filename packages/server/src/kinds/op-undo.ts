@@ -1,11 +1,13 @@
 import { z } from "zod"
 import { ProblemType } from "@taxa/shared/api/problem"
+import { actorText } from "@taxa/shared/identity/actor-text"
+import type { Kind } from "@taxa/shared/kinds/kind"
 import type { Held, OpContext, Outcome } from "@taxa/shared/kinds/operation"
 import { reverted, RevertType, type LoggedChange } from "@taxa/shared/kinds/revert"
 import type { Version } from "@taxa/shared/units"
 import { changeTo } from "../activity/activity-store.ts"
 import type { EntityId } from "../activity/entity-id.ts"
-import { changedSinceText, isRedo, laterChangeBy } from "../activity/later-change.ts"
+import { changedSinceText, isRedo, laterChangeBy, laterChangeByOther } from "../activity/later-change.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { versionMadeBy } from "./op-idempotency.ts"
 import { checked, ruled, sentenceOf } from "./op-request.ts"
@@ -23,9 +25,14 @@ export interface Undone<State> {
 const listed = (names: readonly string[]): string =>
   names.length <= 1 ? (names[0] ?? "details") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 
+/** Whether taking a change back removes the record as if never made: its making, or a redo of that. */
+const removes = <State>({ history }: Kind<State>, { type, changes }: LoggedChange): boolean =>
+  type === history?.created || (type === history?.restored && changes["uncreated"] !== undefined)
+
 /**
  * Takes back the change that brought a record to a version, whoever made
- * it, unless what it changed has changed since. An undo is a change too, so
+ * it, unless what it changed has changed since, or it made the record and
+ * someone else has changed that since. An undo is a change too, so
  * undoing it again redoes what it undid.
  */
 export const undone = async <State extends object, Shown, Id extends string>(
@@ -48,7 +55,15 @@ export const undone = async <State extends object, Shown, Id extends string>(
       ProblemType.NOT_FOUND,
       `${sentenceOf(held.name)} has no change to version ${version} to undo.`
     )
-  await serverKind.refuseUndo?.(tx, change, held.name)
+  if (removes(kind, change)) {
+    const by = await laterChangeByOther(tx, id, version, caller)
+    if (by)
+      throw new ProblemError(
+        ProblemType.VERSION_CONFLICT,
+        `Can't undo that: ${actorText(by)} changed ${held.name} since, and undoing it would lose their change. Delete it instead.`
+      )
+  }
+  await serverKind.refuseUndo?.(tx, change, held.name, id)
   const result = ruled(() => reverted(kind, held, change, context))
   if (result.type === RevertType.REVERTED) return { outcome: result.outcome, reverts: change, undoesVersion: version }
   const redoing = await isRedo(tx, id, change.undoesVersion)

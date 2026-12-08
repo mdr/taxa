@@ -7,7 +7,7 @@ import { comments, tasks } from "../database/schema.ts"
 import { domainForNewTask, findDomain } from "../domains/domain-store.ts"
 import { asAsked, bound } from "../kinds/server-kind.ts"
 import { LOG_CODES } from "../telemetry/log.ts"
-import { followsOnIdFor } from "./follow-ons.ts"
+import { followsOnIdFor, refuseLoop } from "./follow-ons.ts"
 import { commentWithChange } from "./change-comments.ts"
 import { refuseDeletedDomain, taskEffects, type TaskServerKind } from "./task-effects.ts"
 import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.ts"
@@ -115,5 +115,8 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   }),
   effects: taskEffects,
   unchanged: (run, id, request) => commentWithChange(run, id, undefined, request),
-  refuseUndo: refuseDeletedDomain
+  refuseUndo: async (tx, change, name, id) => {
+    await refuseDeletedDomain(tx, change, name)
+    await refuseLoop(tx, change, name, id)
+  }
 }

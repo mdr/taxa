@@ -112,7 +112,7 @@ export interface ServerKind<State, Shown, Id extends string> {
   /** Says "that event" where a refused undo would name the fields it would put back: for a kind whose fields are none of a reader's concern. */
   refusesByRecord?: true
   /** Refuses an undo that the fields alone can't rule out. */
-  refuseUndo?(tx: Db, change: LoggedChange, name: string): Promise<void>
+  refuseUndo?(tx: Db, change: LoggedChange, name: string, id: string): Promise<void>
 }
 
 /** An operation bound to the server, its request's types checked against each other and then forgotten. */
