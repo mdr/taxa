@@ -288,7 +288,13 @@ export class Outbox {
   async #sendOne(op: QueuedOp): Promise<boolean> {
     const kind = queuedKind(op.kind)
     // Another tab may have sent it, or taken it back, since it was read; claimed, it can't be taken back now.
-    if (!(await this.#claimed(op.id))) {
+    const claimed = await this.#claimed(op.id)
+    // Not marked as perhaps sent, it isn't sent: it could be taken back after the server's kept it.
+    if (claimed === undefined) {
+      this.#later()
+      return false
+    }
+    if (!claimed) {
       this.#let(op.id, new Error("sent or taken back in another tab"))
       return true
     }
@@ -317,8 +323,7 @@ export class Outbox {
       this.#settle(op.id, (waiting) => waiting.resolve(answer))
       return true
     } catch (error) {
-      // The network failed before the server had it: it can be taken back again.
-      if (error instanceof TypeError) await this.#release(op.id)
+      // Still marked as perhaps sent, even if the network failed: the server may have kept it before the answer was lost.
       return await this.#refused(op, error)
     } finally {
       this.#sending = undefined
@@ -408,17 +413,14 @@ export class Outbox {
     }
   }
 
-  async #claimed(id: string): Promise<boolean> {
+  /** Whether it's marked as being sent, or undefined if it couldn't be marked (the database failed). */
+  async #claimed(id: string): Promise<boolean | undefined> {
     try {
       return await (await this.#storage()).claim(id)
-    } catch {
-      // Can't tell: sent, as the server does nothing twice.
-      return true
+    } catch (error) {
+      this.#logger.warn(LOG_CODES.sync.unkept, "couldn't mark a change as being sent", { error: String(error) })
+      return undefined
     }
-  }
-
-  async #release(id: string): Promise<void> {
-    await (await this.#storage()).release(id).catch(() => undefined)
   }
 
   /** Lets go of a change another tab's dealt with: out of the queue here, and whoever waits on it told. */

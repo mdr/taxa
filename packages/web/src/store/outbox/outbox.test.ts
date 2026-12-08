@@ -183,19 +183,52 @@ describe("changes made on the device", () => {
   })
 
   it("can be taken back before they're sent, if nothing after them changes the same record", async () => {
+    const bins = makeTask({ number: 2, title: "Put the bins out" })
     const api = new FakeStoreApi()
-    api.pages = [[put(KindName.TASK, tap)]]
+    api.pages = [[put(KindName.TASK, tap), put(KindName.TASK, bins)]]
     api.offline = true
     const store = await started(api)
+    // Tried first, and held up: those after it aren't tried.
+    await store.change(KindName.TASK, "UPDATE", bins.id, { set: { title: "Put the bins out tonight" } })
     const rename = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
     const done = await store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
-    // Not while it's being sent.
-    await store.pull()
 
     expect(await store.cancel(rename.id)).toBeUndefined()
     expect((await store.cancel(done.id))?.type).toBe("STATUS")
     expect((await store.cancel(rename.id))?.type).toBe("UPDATE")
     expect(shown(store)).toEqual(tap)
+  })
+
+  it("can't be taken back once sending's been tried, even if the network failed: the server may have it", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const store = await started(api)
+    api.offline = true
+    const rename = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    const done = await store.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    await store.pull()
+
+    // The one tried is sent again, under the same id, when the server can be reached.
+    expect((await store.cancel(done.id))?.type).toBe("STATUS")
+    expect(await store.cancel(rename.id)).toBeUndefined()
+    api.offline = false
+    api.respond = takesTitles(tap)
+    store.resume()
+    await store.pull()
+    expect(api.sent.map(({ id }) => id)).toEqual([rename.id])
+  })
+
+  it("aren't sent if they can't be marked as being sent, or they could be taken back after the server's kept them", async () => {
+    const api = new FakeStoreApi()
+    api.pages = [[put(KindName.TASK, tap)]]
+    const storage = new MemoryReplicaStorage()
+    const store = await started(api, storage)
+    storage.claim = () => Promise.reject(new Error("broken"))
+    const rename = await store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    await store.pull()
+
+    expect(api.sent).toEqual([])
+    expect(store.state.queue.map(({ id }) => id)).toEqual([rename.id])
   })
 
   it("from two tabs at once are both kept, neither overwriting the other's", async () => {
@@ -272,15 +305,18 @@ describe("changes made on the device", () => {
     const storage = new MemoryReplicaStorage()
     const [here, there] = [await started(api, storage), await started(api, storage)]
     const rename = await there.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } })
+    const done = await there.change(KindName.TASK, "STATUS", tap.id, { status: TaskStatus.DONE })
+    // Here tries the first, and can't reach the server.
     await here.pull()
-    expect(here.state.queue.map(({ id }) => id)).toEqual([rename.id])
+    expect(here.state.queue.map(({ id }) => id)).toEqual([rename.id, done.id])
 
-    expect(await there.cancel(rename.id)).toBeDefined()
+    expect(await there.cancel(done.id)).toBeDefined()
     await Promise.resolve()
     api.offline = false
     api.respond = takesTitles(tap)
+    here.resume()
     await here.pull()
-    expect(api.sent).toEqual([])
+    expect(api.sent.map(({ id }) => id)).toEqual([rename.id])
     expect(here.state.queue).toEqual([])
   })
 

@@ -1,5 +1,12 @@
 import { dependsOn, type QueuedOp } from "../store/outbox/queued-op.ts"
-import { replaces, type ReplicaStorage, type Saved, type StoredRecord } from "../store/replica-storage.ts"
+import {
+  type Position,
+  replaces,
+  type ReplicaStorage,
+  samePosition,
+  type Saved,
+  type StoredRecord
+} from "../store/replica-storage.ts"
 
 /** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
 export class MemoryReplicaStorage implements ReplicaStorage {
@@ -12,7 +19,7 @@ export class MemoryReplicaStorage implements ReplicaStorage {
   broken = false
 
   constructor(kept?: Saved) {
-    if (kept) void this.replace(kept)
+    if (kept) void this.replace(kept, undefined)
   }
 
   get records(): StoredRecord[] {
@@ -26,24 +33,38 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     )
   }
 
-  save({ put, dropped, feedId, cursor }: Parameters<ReplicaStorage["save"]>[0]): Promise<void> {
+  position(): Promise<Position | undefined> {
+    return this.broken ? Promise.reject(new Error("broken")) : Promise.resolve(this.#position)
+  }
+
+  /** Where the copy kept has read to, if anywhere. */
+  get #position(): Position | undefined {
+    return this.feedId === undefined ? undefined : { feedId: this.feedId, cursor: this.cursor }
+  }
+
+  save(
+    { put, dropped, feedId, cursor }: Parameters<ReplicaStorage["save"]>[0],
+    from: Position | undefined
+  ): Promise<boolean> {
     if (this.broken) return Promise.reject(new Error("broken"))
+    if (!samePosition(this.#position, from)) return Promise.resolve(false)
     for (const record of put)
       if (replaces(record, this.#records.get(`${record.kind}/${record.id}`)))
         this.#records.set(`${record.kind}/${record.id}`, record)
     for (const { kind, id } of dropped) this.#records.delete(`${kind}/${id}`)
     this.feedId = feedId
     this.cursor = cursor
-    return Promise.resolve()
+    return Promise.resolve(true)
   }
 
-  replace({ records, feedId, cursor }: Saved): Promise<void> {
+  replace({ records, feedId, cursor }: Saved, from: Position | undefined): Promise<boolean> {
     if (this.broken) return Promise.reject(new Error("broken"))
+    if (!samePosition(this.#position, from)) return Promise.resolve(false)
     this.#records.clear()
     for (const record of records) this.#records.set(`${record.kind}/${record.id}`, record)
     this.feedId = feedId
     this.cursor = cursor
-    return Promise.resolve()
+    return Promise.resolve(true)
   }
 
   queued(): Promise<QueuedOp[]> {
@@ -70,16 +91,6 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     const kept = this.outbox.get(id)
     if (kept) this.outbox.set(id, { ...kept, claimed: true })
     return Promise.resolve(kept !== undefined)
-  }
-
-  release(id: string): Promise<void> {
-    if (this.broken) return Promise.reject(new Error("broken"))
-    const kept = this.outbox.get(id)
-    if (kept?.claimed) {
-      const { claimed: _, ...released } = kept
-      this.outbox.set(id, released)
-    }
-    return Promise.resolve()
   }
 
   takeBack(op: QueuedOp): Promise<boolean> {

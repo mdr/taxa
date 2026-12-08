@@ -22,6 +22,7 @@ export const LOG_CODES = {
     unkept: "sync.unkept",
     pullFailed: "sync.pullFailed",
     startedAgain: "sync.startedAgain",
+    behind: "sync.behind",
     unreadable: "sync.unreadable",
     opRefused: "sync.opRefused",
     unshown: "sync.unshown"

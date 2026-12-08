@@ -50,11 +50,12 @@ const watched = (storage: ReplicaStorage): ReplicaStorage => ({
     if (!kept && remembered()) appLogger.warn(LOG_CODES.local.cleared, "the copy kept on this device was cleared")
     return kept
   },
-  save: (page) => storage.save(page),
-  replace: async (saved) => {
-    await storage.replace(saved)
+  save: (page, from) => storage.save(page, from),
+  replace: async (saved, from) => {
+    const written = await storage.replace(saved, from)
     if (!remembered()) void askToPersist()
     remember()
+    return written
   }
 })
 

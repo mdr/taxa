@@ -843,7 +843,14 @@ IndexedDB transactions are atomic across tabs, so any tab writes to
   hearing none for 30 takes the lock with `steal: true` [21].
 - **Why that's safe.** Operations are idempotent by id. A record is written
   only if its version is at least the one held. The cursor is written with
-  its records. Two leaders at once waste requests and corrupt nothing.
+  its records, and only if the copy kept is still at the feed and cursor
+  the writing tab last found it at, checked in the same transaction
+  (`save` and `replace` in `replica-storage.ts`). Otherwise the tab writes
+  nothing, reads the copy again and goes on from there. Without that
+  check, a tab whose write landed late wound the cursor back past what
+  another tab had kept, and records were lost for good
+  (`store/two-tabs.test.ts`). Two leaders at once waste requests and
+  corrupt nothing.
 
 On a phone there's one window, and all this reduces to "the app syncs".
 
@@ -1276,13 +1283,19 @@ What changes: a step is `{ kind, recordId }` plus either an operation's id
 or, once acknowledged, its version. So every kind with history is in the
 tab's ⌘Z, by one code path.
 
-| The step's operation is…                            | Undo                                                  | Redo                                                             |
-| --------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Queued, not being sent, and the last for its record | **Cancel:** remove it. The server never hears         | Queue the same request again                                     |
-| Queued otherwise                                    | Queue `UNDO` naming the operation; it's sent after it | Cancel that `UNDO` if it's still last; otherwise `UNDO` the undo |
-| Acknowledged, online                                | As today: the server's undo, awaited                  | As today                                                         |
-| Acknowledged, offline                               | Queue `UNDO` naming the version                       | The same again                                                   |
+| The step's operation is…                         | Undo                                                  | Redo                                                             |
+| ------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| Queued, never tried, and the last for its record | **Cancel:** remove it. The server never hears         | Queue the same request again                                     |
+| Queued otherwise                                 | Queue `UNDO` naming the operation; it's sent after it | Cancel that `UNDO` if it's still last; otherwise `UNDO` the undo |
+| Acknowledged, online                             | As today: the server's undo, awaited                  | As today                                                         |
+| Acknowledged, offline                            | Queue `UNDO` naming the version                       | The same again                                                   |
 
+- **Tried once, it may have been sent.** An operation is marked as being
+  sent, in its own transaction, before it's posted, and the mark stays
+  even if the network fails: the server may have kept it and the answer
+  been lost. It's posted again under the same id, so the server does it
+  at most once, and undoing it queues an `UNDO` after it. If the mark
+  can't be written, nothing is posted.
 - **`UNDO` is an operation every kind with history gets,** generically.
   Shown locally, it puts each field in the step's `changes` back to `from`
   if it still holds `to`: the server's own test.

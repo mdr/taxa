@@ -162,43 +162,52 @@ describe("UndoService", () => {
     server
   }) => {
     const { matt, api, store, undo, addTask } = await makeUndoService(server)
-    await addTask("Fix the tap")
+    const tap = await addTask("Fix the tap")
     api.unreachable = true
+    // Tried first, and held up, so what's after it isn't tried.
+    await store.change(KindName.TASK, "UPDATE", tap.id, { set: { priority: Priority.LOW } })
     await undo.add(() =>
       store.change(KindName.TASK, "CREATE", "0190a1b2-0000-7000-8000-0000000000bb", { title: "Put the bins out" })
     )
-    // Tried, and not sent: while it's being sent, it might be, so it's undone by an undo of its own.
     await store.pull()
     await undo.undo()
-    expect(store.state.queue).toEqual([])
+    expect(store.state.queue.map(({ type }) => type)).toEqual(["UPDATE"])
     expect(undo.state.notice?.text).toBe("Undid: Added H-…")
     await undo.redo()
-    expect(store.state.queue.map(({ type }) => type)).toEqual(["CREATE"])
+    expect(store.state.queue.map(({ type }) => type)).toEqual(["UPDATE", "CREATE"])
 
     api.unreachable = false
     await store.pull()
     // Sent once, so it takes the next number.
-    expect((await matt.client.tasks({})).map(({ ref, title }) => `${ref} ${title}`)).toEqual([
+    expect((await matt.client.tasks({})).map(({ ref, title }) => `${ref} ${title}`).sort()).toEqual([
       "H-1 Fix the tap",
       "H-2 Put the bins out"
     ])
   })
 
-  it("undoes, redoes and undoes again a change the server hasn't heard of, offline", async ({ server }) => {
-    const { api, store, undo, addTask } = await makeUndoService(server)
+  it("undoes, redoes and undoes again a change tried and not answered, offline, with undos of its own", async ({
+    server
+  }) => {
+    const { api, store, undo, matt, addTask } = await makeUndoService(server)
     const tap = await addTask("Fix the tap")
     api.unreachable = true
     await undo.add(() => store.change(KindName.TASK, "UPDATE", tap.id, { set: { title: "Fix the kitchen tap" } }))
     await store.pull()
     const title = (): string | undefined => store.state.records?.[KindName.TASK].get(tap.id)?.title
+    const queued = (): string[] => store.state.queue.map(({ type }) => type)
+    // The server may have had it before the network failed: it's undone after it, not taken back.
     await undo.undo()
-    expect([title(), store.state.queue]).toEqual(["Fix the tap", []])
+    expect([title(), queued()]).toEqual(["Fix the tap", ["UPDATE", "UNDO"]])
     await undo.redo()
-    expect([title(), store.state.queue.map(({ type }) => type)]).toEqual(["Fix the kitchen tap", ["UPDATE"]])
+    expect([title(), queued()]).toEqual(["Fix the kitchen tap", ["UPDATE"]])
     await store.pull()
     await undo.undo()
-    expect([title(), store.state.queue]).toEqual(["Fix the tap", []])
+    expect([title(), queued()]).toEqual(["Fix the tap", ["UPDATE", "UNDO"]])
     expect(undo.state.notice?.type).not.toBe(NoticeType.REFUSED)
+
+    api.unreachable = false
+    await store.pull()
+    expect((await matt.client.tasks({})).map(({ title }) => title)).toEqual(["Fix the tap"])
   })
 
   it("undoes a change on offer wherever it is in the history", async ({ server }) => {

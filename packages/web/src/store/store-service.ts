@@ -20,7 +20,7 @@ import type { SendOutcome } from "./outbox/send-outcome.ts"
 import { AbstractService } from "../services/abstract-service.ts"
 import { LOG_CODES, type WebLogCode } from "../telemetry/codes.ts"
 import type { Connection } from "./connection.ts"
-import { NO_STORAGE, type ReplicaStorage } from "./replica-storage.ts"
+import { NO_STORAGE, type Position, type ReplicaStorage } from "./replica-storage.ts"
 import { Settling } from "./settling.ts"
 import { applyFeed, NO_RECORDS, recordsFrom, RecordsChange, type KindValues, type Records } from "./store-records.ts"
 
@@ -96,6 +96,14 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   #people: Omit<LocalContext, "records"> | undefined
   /** A page of the feed couldn't be kept on the device: nothing more is, till the whole copy's kept again. */
   #copyBroken = false
+  /** Where the copy on the device was when this tab last read or wrote it: each write expects to find it there. */
+  #kept: Position | undefined
+  /** How many times it's been read: a write begun before the last reading is of a copy since thrown away. */
+  #readings = 0
+  /** Another tab's moved the copy on the device past this one: nothing's written till it's read again. */
+  #behind = false
+  /** Writes to the copy on the device, one at a time, so each expects it where the last left it. */
+  #writes: Promise<unknown> = Promise.resolve()
   readonly #outbox: Outbox
   readonly #build: string
 
@@ -320,7 +328,7 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   }
 
   async #bringUpToDate(): Promise<void> {
-    if (!this.#replica) await this.#loadKept()
+    if (!this.#replica || this.#behind) await this.#loadKept()
     // What other tabs have queued, sent or taken back since.
     else await this.#outbox.load()
     try {
@@ -349,12 +357,22 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
 
   /** What was kept on the device, shown at once, with or without a server. */
   async #loadKept(): Promise<void> {
-    const kept = await (await this.#storage()).load().catch((error: unknown) => {
+    this.#behind = false
+    const storage = await this.#storage()
+    const kept = await storage.load().catch((error: unknown) => {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't read the copy kept on this device", { error: String(error) })
       return undefined
     })
     await this.#outbox.load()
-    if (!kept) return
+    if (!kept) {
+      // None, or it's been cleared, or can't be read: everything's copied, over whatever's there now.
+      this.#feedId = undefined
+      this.#kept = await storage.position().catch(() => undefined)
+      this.#readings++
+      return
+    }
+    this.#readings++
+    this.#kept = { feedId: kept.feedId, cursor: kept.cursor }
     this.#cursor = kept.cursor
     this.#feedId = kept.feedId
     this.#setReplica(recordsFrom(kept.records))
@@ -365,16 +383,43 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
   async #keep(change: RecordsChange): Promise<void> {
     // Once a page wasn't kept, none after it is, or the cursor kept would say more's kept than is.
     if (this.#feedId === undefined || this.#copyBroken) return
+    const at = { feedId: this.#feedId, cursor: this.#cursor }
+    const reading = this.#readings
+    const storage = await this.#storage()
     try {
-      await (await this.#storage()).save({ ...change.saved, feedId: this.#feedId, cursor: this.#cursor })
+      await this.#written(at, reading, (from) => storage.save({ ...change.saved, ...at }, from))
     } catch (error) {
       this.#copyBroken = true
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep the copy on this device", { error: String(error) })
     }
   }
 
+  /**
+   * A write to the copy on the device, made only if it's still where this
+   * tab last found it, which then moves on to `at`. Whether it was made:
+   * if not, another tab's moved the copy on, and what this one read since is
+   * thrown away and read again from there, or it would wind the cursor back
+   * past what that tab kept.
+   */
+  #written(at: Position, reading: number, write: (from: Position | undefined) => Promise<boolean>): Promise<boolean> {
+    const done = this.#writes.then(async () => {
+      if (this.#behind || reading !== this.#readings) return false
+      if (await write(this.#kept)) {
+        this.#kept = at
+        return true
+      }
+      this.#behind = true
+      this.#pullAgain = true
+      this.#logger.info(LOG_CODES.sync.behind, "another tab moved the copy on: reading it again")
+      return false
+    })
+    this.#writes = done.catch(() => undefined)
+    return done
+  }
+
   async #readFeed(): Promise<void> {
     for (;;) {
+      if (this.#behind) return
       const page = await this.#api.changes(this.#cursor, this.#feedId)
       const change = new RecordsChange(this.#replica ?? NO_RECORDS)
       const joined = applyFeed(change, page.records, this.#unreadable)
@@ -426,9 +471,13 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     this.#logger.info(LOG_CODES.sync.copied, "copied everything", {
       records: pages.reduce((count, { records }) => count + records.length, 0)
     })
+    const at = { feedId: first.feedId, cursor: first.cursor }
+    const storage = await this.#storage()
     try {
-      await (await this.#storage()).replace({ records: change.saved.put, feedId: first.feedId, cursor: first.cursor })
-      this.#copyBroken = false
+      if (
+        await this.#written(at, this.#readings, (from) => storage.replace({ records: change.saved.put, ...at }, from))
+      )
+        this.#copyBroken = false
     } catch (error) {
       this.#copyBroken = true
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep the copy on this device", { error: String(error) })
