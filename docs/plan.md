@@ -96,3 +96,5 @@ Designed in [offline.md](offline.md), which sets out the stages:
 
 Full offline editing, then the backlog in [design.md](design.md), in
 whatever order using it suggests.
+
+Problems found and not yet fixed are in [known-issues.md](known-issues.md).
