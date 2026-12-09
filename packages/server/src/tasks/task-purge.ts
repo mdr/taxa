@@ -5,6 +5,7 @@ import { TaskStatus } from "@taxa/shared/tasks/task"
 import type { Instant } from "@taxa/shared/units"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
+import { transaction } from "../database/transaction.ts"
 import { tasks } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
@@ -21,7 +22,7 @@ export const purgeTask = async (
   ref: string,
   now: Instant
 ): Promise<void> => {
-  const { row } = await db.transaction(async (tx) => {
+  const { row } = await transaction(db, async (tx) => {
     const found = await findTask(tx, caller.user.id, lookupOf(ref), true)
     if (!found.row.deletedAt)
       throw new ProblemError(
@@ -40,7 +41,7 @@ export const purgeTask = async (
 
 /** Deletes for good every task in the bin that this person can see. */
 export const emptyBin = async (db: Db, log: ServerLogger, caller: Caller, now: Instant): Promise<number> => {
-  const purged = await db.transaction(async (tx) => {
+  const purged = await transaction(db, async (tx) => {
     const found = await findTasks(tx, caller.user.id, {
       domainId: undefined,
       statuses: Object.values(TaskStatus),
@@ -48,8 +49,7 @@ export const emptyBin = async (db: Db, log: ServerLogger, caller: Caller, now: I
       deleted: true
     })
     const ids = found.map(({ row }) => row.id)
-    await purge(tx, ids, now)
-    return ids.length
+    return (await purge(tx, ids, now)).length
   })
   if (purged > 0) log.info(LOG_CODES.bin.emptied, "emptied the bin", { ...callerFields(caller), count: purged })
   return purged
@@ -60,7 +60,7 @@ export const emptyBin = async (db: Db, log: ServerLogger, caller: Caller, now: I
  * them, whoever's it is, and those uncreated by undos kept long enough to redo.
  */
 export const clearOldBin = async (db: Db, log: ServerLogger, now: Instant): Promise<number> => {
-  const purged = await db.transaction(async (tx) => {
+  const purged = await transaction(db, async (tx) => {
     const old = await tx
       .select({ id: tasks.id })
       .from(tasks)
@@ -75,12 +75,13 @@ export const clearOldBin = async (db: Db, log: ServerLogger, now: Instant): Prom
         )
       )
       .for("update")
-    await purge(
-      tx,
-      old.map(({ id }) => id),
-      now
-    )
-    return old.length
+    return (
+      await purge(
+        tx,
+        old.map(({ id }) => id),
+        now
+      )
+    ).length
   })
   if (purged > 0) log.info(LOG_CODES.bin.cleared, "cleared old tasks out of the bin", { count: purged })
   return purged

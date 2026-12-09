@@ -551,6 +551,14 @@ both its routes `If-Match`. A day plan's `PUT` is a door (`SET`), with a
 second, `POST /api/day-plans/{date}/move` (`MOVE`); both take the two
 headers, and answer with the plan's `version`.
 
+_Since:_ `onceFor` is gone. Creating a domain claims its key in its own
+transaction, as the core does, so a retry after a crash, or the same request
+sent twice at once, gets the domain made the first time. A move can say
+`before` a task instead of `after` one; the web app sends moves alone, never
+the whole order. Purging a task keeps the keys of the changes that made or
+changed it, without their answers, so a late retry is refused rather than
+made again.
+
 _As built:_ every task route that changes one is a door: create, update,
 status, occurrence, checklist, delete, restore and undo all take
 `Idempotency-Key` and `If-Match`. `POST /api/ops` isn't built (Stage 3), so
@@ -910,6 +918,12 @@ interface Op {
 
 - **One queue, first in, first out.** That keeps every causal order
   without working any out.
+  _As built:_ the queue is shared by the device's tabs. A change is kept
+  one place on from the last kept by any tab, and a tab sends one only
+  while nothing kept before it, and not set aside, is still waiting; if
+  something is, it reads the queue again and sends that first. An answer
+  puts its record into the copy only if the copy still has it, or the
+  change made it: otherwise the feed has said it's gone since.
 - **`needs` is for failure.** If a create is refused for good, every later
   operation needing what it would have made is parked with it. Trello
   dropped the failed change and let the rest fail one by one: "a cascade of

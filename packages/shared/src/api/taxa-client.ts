@@ -38,7 +38,7 @@ import { z } from "zod"
 import { ActivitySchema, TIMELINE_PATH, type Activity } from "../activity/activity.ts"
 import type { KindName } from "../kinds/kind.ts"
 import { DOMAINS_PATH, DomainSchema, type CreateDomainRequest, type Domain } from "../domains/domain.ts"
-import { AGENT_CONTEXT_HEADER, ME_PATH, MeSchema, TIME_ZONE_HEADER, type Me } from "../identity/actor.ts"
+import { AGENT_CONTEXT_HEADER, ME_PATH, MeSchema, PERSON_HEADER, TIME_ZONE_HEADER, type Me } from "../identity/actor.ts"
 import type { TimeZone } from "../dates/plain-date.ts"
 import {
   AGENTS_PATH,
@@ -89,6 +89,8 @@ export interface TaxaClientOptions {
   changed?: (result: unknown) => void
   /** How long a request may take before it's given up as unanswered: a stalled connection mustn't hold everything behind it. */
   timeout?: Ms
+  /** Who the caller expects to be signed in: the web app's page, which is refused as anyone else. */
+  person?: () => string | undefined
 }
 
 /** The API answered with a problem, or not at all. */
@@ -114,6 +116,8 @@ interface RequestOptions {
   body?: unknown
   ifMatch?: Version
   idempotencyKey?: string
+  /** Asked of whoever's signed in, as they are, whoever the page expects. */
+  anyone?: boolean
 }
 
 const ListSchema = <T extends z.ZodType>(item: T): z.ZodObject<{ items: z.ZodArray<T> }> =>
@@ -132,7 +136,7 @@ export class TaxaClient {
   }
 
   me(): Promise<Me> {
-    return this.#request(MeSchema, ME_PATH)
+    return this.#request(MeSchema, ME_PATH, { anyone: true })
   }
 
   /** What's changed since a point in the change log, for a client keeping its own copy. */
@@ -379,12 +383,9 @@ export class TaxaClient {
     return this.#request(ApiKeySchema, `${KEYS_PATH}/${encodeURIComponent(id)}`, { method: "DELETE" })
   }
 
-  async #request<T extends z.ZodType>(
-    schema: T,
-    path: string,
-    { method = "GET", body, ifMatch, idempotencyKey }: RequestOptions = {}
-  ): Promise<z.infer<T>> {
-    const { baseUrl, apiKey, agentContext, timeZone, client, fetch: fetchFn = fetch, timeout } = this.#options
+  #headers({ body, ifMatch, idempotencyKey, anyone }: RequestOptions): Record<string, string> {
+    const { apiKey, agentContext, timeZone, client, person } = this.#options
+    const expected = anyone === true ? undefined : person?.()
     const headers: Record<string, string> = {}
     if (body !== undefined) headers["content-type"] = "application/json"
     if (apiKey) headers["authorization"] = `Bearer ${apiKey}`
@@ -393,6 +394,17 @@ export class TaxaClient {
     if (client) headers[CLIENT_HEADER] = clientHeader(client)
     if (ifMatch !== undefined) headers["if-match"] = `"${ifMatch}"`
     if (idempotencyKey) headers[IDEMPOTENCY_KEY_HEADER] = idempotencyKey
+    if (expected) headers[PERSON_HEADER] = expected
+    return headers
+  }
+
+  async #request<T extends z.ZodType>(
+    schema: T,
+    path: string,
+    { method = "GET", body, ifMatch, idempotencyKey, anyone = false }: RequestOptions = {}
+  ): Promise<z.infer<T>> {
+    const { baseUrl, fetch: fetchFn = fetch, timeout } = this.#options
+    const headers = this.#headers({ body, ifMatch, idempotencyKey, anyone })
     const response = await fetchFn(`${baseUrl}${path}`, {
       method,
       headers,

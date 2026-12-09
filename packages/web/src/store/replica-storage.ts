@@ -50,22 +50,46 @@ export interface ReplicaStorage {
   replace(saved: Saved, from: Position | undefined): Promise<boolean>
   /** The changes not yet answered, in order. */
   queued(): Promise<QueuedOp[]>
-  /** Keeps a new change. */
-  queue(op: QueuedOp): Promise<void>
+  /**
+   * Keeps a new change, after every change kept so far, by any tab: its
+   * place is the larger of the one it brings and one on from the last kept.
+   * The place it's kept at.
+   */
+  queue(op: QueuedOp): Promise<number>
   /** Keeps a change tried or parked, if it's still kept: false if another tab's sent or taken it back meanwhile. */
   requeue(op: QueuedOp): Promise<boolean>
   /** Whether a change is still kept: not sent or taken back by another tab. */
   has(id: string): Promise<boolean>
-  /** Marks a change as being sent, in one step with finding it still kept: false if another tab's sent or taken it back. */
-  claim(id: string): Promise<boolean>
+  /**
+   * Marks a change as being sent, in one step with finding it still kept and
+   * first: not if another tab's sent or taken it back, nor while a change
+   * kept before it, not set aside, is still to be answered.
+   */
+  claim(id: string): Promise<Claim>
   /**
    * Takes a change back, in one step with finding it can be: still kept,
    * not being sent, and nothing kept after it depending on it. Whether it was.
    */
   takeBack(op: QueuedOp): Promise<boolean>
-  /** A change answered: the record as the server answered, kept as it leaves the outbox, together. */
-  answered(id: string, record: StoredRecord | undefined): Promise<void>
+  /**
+   * A change answered: the record as the server answered, kept as it leaves
+   * the outbox, together. Unless the change `made` it, only over one kept:
+   * if it's not, another tab's read that it's gone.
+   */
+  answered(id: string, record: StoredRecord | undefined, options: { made: boolean }): Promise<void>
 }
+
+/** Whether a change could be marked as being sent. */
+export enum Claim {
+  CLAIMED = "CLAIMED",
+  /** Sent or taken back by another tab. */
+  GONE = "GONE",
+  /** A change kept before it, perhaps by another tab, is still to be answered: that goes first. */
+  BEHIND = "BEHIND"
+}
+
+/** Whether a change kept before another is still to be sent before it: not if it's been set aside. */
+const before = (kept: QueuedOp, op: QueuedOp): boolean => kept.seq < op.seq && !kept.parked
 
 /** Kept nowhere: each visit starts from a snapshot. For tests, and where the device's database won't open. */
 export const NO_STORAGE: ReplicaStorage = {
@@ -74,10 +98,10 @@ export const NO_STORAGE: ReplicaStorage = {
   save: () => Promise.resolve(true),
   replace: () => Promise.resolve(true),
   queued: () => Promise.resolve([]),
-  queue: () => Promise.resolve(),
+  queue: (op) => Promise.resolve(op.seq),
   requeue: () => Promise.resolve(true),
   has: () => Promise.resolve(true),
-  claim: () => Promise.resolve(true),
+  claim: () => Promise.resolve(Claim.CLAIMED),
   takeBack: () => Promise.resolve(true),
   answered: () => Promise.resolve()
 }
@@ -105,7 +129,9 @@ const retriedOnce = (storage: ReplicaStorage, reopen: () => void): ReplicaStorag
     has: once((id: string) => storage.has(id)),
     claim: once((id: string) => storage.claim(id)),
     takeBack: once((op: QueuedOp) => storage.takeBack(op)),
-    answered: once((id: string, record: StoredRecord | undefined) => storage.answered(id, record))
+    answered: once((id: string, record: StoredRecord | undefined, options: { made: boolean }) =>
+      storage.answered(id, record, options)
+    )
   }
 }
 
@@ -193,7 +219,10 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
   queued: async () => (await (await database()).getAll("outbox")).sort((a, b) => a.seq - b.seq),
   queue: async (op) => {
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
-    await Promise.all([tx.store.put(op), tx.done])
+    const last = Math.max(0, ...(await tx.store.getAll()).map(({ seq }) => seq))
+    const seq = Math.max(op.seq, last + 1)
+    await Promise.all([tx.store.put({ ...op, seq }), tx.done])
+    return seq
   },
   requeue: async (op) => {
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
@@ -206,10 +235,12 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
   has: async (id) => (await (await database()).getKey("outbox", id)) !== undefined,
   claim: async (id) => {
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
-    const kept = await tx.store.get(id)
-    if (kept) await tx.store.put({ ...kept, claimed: true })
+    const all = await tx.store.getAll()
+    const kept = all.find((op) => op.id === id)
+    const claim = !kept ? Claim.GONE : all.some((op) => before(op, kept)) ? Claim.BEHIND : Claim.CLAIMED
+    if (kept && claim === Claim.CLAIMED) await tx.store.put({ ...kept, claimed: true })
     await tx.done
-    return kept !== undefined
+    return claim
   },
   takeBack: async (op) => {
     const tx = (await database()).transaction("outbox", "readwrite", STRICT)
@@ -220,12 +251,12 @@ const rawIdbStorage = (database: () => Promise<IDBPDatabase<LocalDb>>): ReplicaS
     await tx.done
     return can
   },
-  answered: async (id, record) => {
+  answered: async (id, record, { made }) => {
     const db = await database()
     const tx = db.transaction(["records", "outbox"], "readwrite", STRICT)
     const kept = record ? await tx.objectStore("records").get([record.kind, record.id]) : undefined
     await Promise.all([
-      ...(record && replaces(record, kept) ? [tx.objectStore("records").put(record)] : []),
+      ...(record && (made || kept) && replaces(record, kept) ? [tx.objectStore("records").put(record)] : []),
       tx.objectStore("outbox").delete(id),
       tx.done
     ])

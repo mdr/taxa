@@ -232,11 +232,13 @@ export class StoreService extends AbstractService<StoreState> implements OutboxH
     this.#settling.answered(op.id, this.state.records)
     const queued = queuedKind(op.kind)
     const id = queued && this.#people ? queued.idOf(answer.record, { ...this.#people, records: NO_RECORDS }) : op.record
-    const change = this.#putAnswer(op.kind, id, answer.record)
+    // A change to a record the copy no longer has: it's gone since (the feed said so), and the answer mustn't bring it back.
+    const held = queued?.creates(op.type) === true || this.#replica?.[op.kind].has(id) === true
+    const change = held ? this.#putAnswer(op.kind, id, answer.record) : undefined
     // The operation's left the queue: shown again even if the copy had this version already.
     if (!change) this.#show()
     try {
-      await (await this.#storage()).answered(op.id, change?.saved.put[0])
+      await (await this.#storage()).answered(op.id, change?.saved.put[0], { made: queued?.creates(op.type) === true })
     } catch (error) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep an answer on this device", { error: String(error) })
     }

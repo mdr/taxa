@@ -32,7 +32,9 @@ export type SetDayPlanRequest = z.input<typeof SetDayPlanRequestSchema>
 export const MoveInDayPlanRequestSchema = z.object({
   task: TaskIdSchema,
   /** After this task; first otherwise, and last if it isn't in the plan. */
-  after: TaskIdSchema.optional()
+  after: TaskIdSchema.optional(),
+  /** Or before this one, instead: last if it isn't in the plan. */
+  before: TaskIdSchema.optional()
 })
 
 export type MoveInDayPlanRequest = z.input<typeof MoveInDayPlanRequestSchema>

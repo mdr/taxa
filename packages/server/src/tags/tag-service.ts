@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import { hasTag, type TagSummary } from "@taxa/shared/tasks/tags"
@@ -11,6 +12,9 @@ import { TASK_SERVER_KIND } from "../tasks/task-server-kind.ts"
 import { findTasks, type FoundTask } from "../tasks/task-store.ts"
 
 const EVERY_STATUS: readonly TaskStatus[] = Object.values(TaskStatus)
+
+/** Any number no other lock uses: whoever's renaming a tag holds it. */
+const TAG_RENAMES_LOCK = 7_340_213
 
 /** Every live task this person can see, whatever its status. */
 const everyTask = (db: Db, caller: Caller): Promise<FoundTask[]> =>
@@ -41,7 +45,9 @@ export const listTags = async (db: Db, caller: Caller): Promise<TagSummary[]> =>
 
 /**
  * Renames a tag on every task this person can see that has it, all at once
- * or not at all: each change in its task's activity.
+ * or not at all: each change in its task's activity. Renames happen one at
+ * a time, each finding the tasks after the last's done: two at once (red to
+ * blue, blue to red) would otherwise each find what the other's changing.
  */
 export const renameTag = (
   core: Core,
@@ -50,6 +56,7 @@ export const renameTag = (
   now: Instant
 ): Promise<{ renamed: number }> =>
   inTransaction(core, caller, now, async (run) => {
+    await run.tx.execute(sql`select pg_advisory_xact_lock(${TAG_RENAMES_LOCK})`)
     const tagged = (await everyTask(run.tx, caller)).filter(({ row }) => hasTag(row.tags, from))
     if (tagged.length === 0)
       throw new ProblemError(ProblemType.NOT_FOUND, `No task you can see is tagged ${JSON.stringify(from)}.`)

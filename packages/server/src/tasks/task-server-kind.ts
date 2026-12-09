@@ -4,7 +4,7 @@ import { ChecklistChangeType } from "@taxa/shared/tasks/checklist"
 import { TASK_KIND } from "@taxa/shared/tasks/kind/task-kind"
 import { TASK_OPERATIONS, TaskOp } from "@taxa/shared/tasks/kind/task-operations"
 import { comments, tasks } from "../database/schema.ts"
-import { domainForNewTask, findDomain } from "../domains/domain-store.ts"
+import { domainForNewTask, fileInto, findDomain } from "../domains/domain-store.ts"
 import { asAsked, bound } from "../kinds/server-kind.ts"
 import { LOG_CODES } from "../telemetry/log.ts"
 import { followsOnIdFor, refuseLoop } from "./follow-ons.ts"
@@ -22,7 +22,7 @@ const operations: TaskServerKind["operations"] = {
     code: LOG_CODES.task.created,
     resolve: async ({ tx, caller }, { id: _id, domain, followsOn, ...request }, { id }) => ({
       ...request,
-      domainId: (await domainForNewTask(tx, caller.user.id, domain)).id,
+      domainId: (await fileInto(tx, await domainForNewTask(tx, caller.user.id, domain))).id,
       followsOnId: followsOn === undefined ? undefined : await followsOnIdFor(tx, caller, followsOn, id)
     })
   }),
@@ -33,7 +33,8 @@ const operations: TaskServerKind["operations"] = {
       ...request,
       set: {
         ...set,
-        domainId: domain === undefined ? undefined : (await findDomain(tx, caller.user.id, domain)).id,
+        domainId:
+          domain === undefined ? undefined : (await fileInto(tx, await findDomain(tx, caller.user.id, domain))).id,
         followsOnId: followsOn === undefined ? undefined : await followsOnIdFor(tx, caller, followsOn, id)
       }
     })

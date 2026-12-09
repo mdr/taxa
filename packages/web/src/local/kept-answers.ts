@@ -17,11 +17,16 @@ const keep = async (name: string, value: unknown): Promise<void> => {
  * reach, as it last answered. An answer from the server, such as being
  * signed out, is never covered up.
  */
-export const keptAnswer = async <T>(name: string, ask: () => Promise<T>): Promise<T> => {
+export const keptAnswer = async <T>(
+  name: string,
+  ask: () => Promise<T>,
+  /** Whether it's this page's to keep: not if someone else has signed in meanwhile. */
+  ours: (answer: T) => boolean = () => true
+): Promise<T> => {
   try {
     const answer = await ask()
     appConnection.reached()
-    keep(name, answer).catch(() => undefined)
+    if (ours(answer)) keep(name, answer).catch(() => undefined)
     return answer
   } catch (error) {
     // Taxa's own answer stands; a proxy's error page, with Taxa behind it down, is as good as none.

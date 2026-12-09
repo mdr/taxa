@@ -1,8 +1,10 @@
 import { describe, expect } from "vite-plus/test"
+import { TaxaClient } from "@taxa/shared/api/taxa-client"
 import { uuidv7 } from "@taxa/shared/ids"
 import { KindName } from "@taxa/shared/kinds/kind"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import { expectProblem } from "../test-support/problems.ts"
 import type { TestCaller } from "../test-support/test-user.ts"
 import { useInProcessServer } from "../test-support/use-in-process-server.ts"
 
@@ -59,6 +61,30 @@ describe("the operations route, which the web app sends what it queued to", () =
     })
     expect(await matt.client.tasks({ domain: "H" })).toEqual([])
     expect((await matt.client.op(create(mattId))).changed).toBe(true)
+  })
+
+  it("refuses any request from a page that's someone else's, except asking who's signed in", async ({ server }) => {
+    const matt = await server.user("Matt")
+    const jo = await server.user("Jo")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const { user } = await jo.client.me()
+    // Jo's page, left open after Matt signed in in another tab.
+    const josPage = new TaxaClient({ baseUrl: server.httpUrl, apiKey: matt.secret, person: () => user.id })
+
+    await expectProblem(
+      josPage.op({
+        id: uuidv7(server.clock.now()),
+        kind: KindName.TASK,
+        type: "STATUS",
+        record: tap.id,
+        request: { status: TaskStatus.DONE }
+      }),
+      ProblemType.UNAUTHENTICATED
+    )
+    await expectProblem(josPage.domains(), ProblemType.UNAUTHENTICATED)
+    expect((await josPage.me()).user.name).toBe("Matt")
+    expect((await matt.client.task(tap.id)).status).toBe(TaskStatus.OPEN)
   })
 
   it("records when the person made it, not when it arrived, never later than now", async ({ server }) => {

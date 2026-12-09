@@ -13,7 +13,7 @@ import type { Me } from "@taxa/shared/identity/actor"
 import type { CreateTaskRequest, ListTasksQuery } from "@taxa/shared/tasks/task-requests"
 import type { Task } from "@taxa/shared/tasks/task"
 import { queryKeys } from "../api/query-keys.ts"
-import { taxaApi } from "../api/taxa-api.ts"
+import { isPagePerson, taxaApi } from "../api/taxa-api.ts"
 import { useUndo } from "../undo/undo-service.ts"
 import { useMemo } from "react"
 import { KindName } from "@taxa/shared/kinds/kind"
@@ -94,7 +94,15 @@ export const useOccurrences = (task: Pick<Task, "id" | "version">): UseQueryResu
 
 /** Who the page is signed in as. */
 export const useMe = (): UseQueryResult<Me> =>
-  useQuery({ queryKey: queryKeys.me, queryFn: () => keptAnswer("me", () => taxaApi.me()) })
+  useQuery({
+    queryKey: queryKeys.me,
+    queryFn: () =>
+      keptAnswer(
+        "me",
+        () => taxaApi.me(),
+        (me) => isPagePerson(me.user.id)
+      )
+  })
 
 /** Adds a task: shown at once, with an id chosen here, and sent when the server can be reached. */
 export const useCreateTask = (): UseMutationResult<Task, Error, CreateTaskRequest> => {

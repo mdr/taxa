@@ -62,6 +62,15 @@ export const undone = async <State extends object, Shown, Id extends string>(
         ProblemType.VERSION_CONFLICT,
         `Can't undo that: ${actorText(by)} changed ${held.name} since, and undoing it would lose their change. Delete it instead.`
       )
+    // What's under it (a task's comments) goes with it.
+    for (const child of (await serverKind.children?.(tx, id as string as Id)) ?? []) {
+      const under = await laterChangeByOther(tx, child.id as EntityId, 0, caller)
+      if (under)
+        throw new ProblemError(
+          ProblemType.VERSION_CONFLICT,
+          `Can't undo that: ${actorText(under)} commented on ${held.name} since, and undoing it would lose that. Delete it instead.`
+        )
+    }
   }
   await serverKind.refuseUndo?.(tx, change, held.name, id)
   const result = ruled(() => reverted(kind, held, change, context))

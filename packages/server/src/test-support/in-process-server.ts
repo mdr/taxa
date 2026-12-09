@@ -252,6 +252,24 @@ export class InProcessServer {
     )
   }
 
+  /**
+   * Adds a trail of tasks, each following on from the last, the first from
+   * this one, as no person would make by hand: the last of them.
+   */
+  async followOnTrail(from: TaskId, length: number): Promise<TaskId> {
+    // Made up from each step's number, with a version 4 uuid's fixed digits, so each is a valid id.
+    const step = (n: string): string =>
+      `overlay(overlay(md5('trail ' || ${n}) placing '4' from 13) placing '8' from 17)::uuid`
+    await this.#database.db.execute(
+      sql.raw(`insert into tasks (id, number, domain_id, title, notes, status, priority, created_at, updated_at, follows_on_id, version)
+        select ${step("n")}, (select max(number) from tasks) + n, domain_id, 'Step ' || n, '', status, priority,
+          created_at, updated_at, case when n = 1 then id else ${step("n - 1")} end, 1
+        from tasks, generate_series(1, ${length}) n where tasks.id = '${taskId(from)}'`)
+    )
+    const found = await this.#database.db.execute(sql.raw(`select ${step(String(length))} as id`))
+    return (found as { rows: { id: TaskId }[] }).rows[0]!.id
+  }
+
   /** Makes the database fail any change to this task, as a fault partway through a request would. */
   async breakTask(id: TaskId): Promise<void> {
     const db = this.#database.db

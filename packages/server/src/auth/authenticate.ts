@@ -3,7 +3,7 @@ import type { MiddlewareHandler } from "hono"
 import { createMiddleware } from "hono/factory"
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TimeZoneSchema } from "@taxa/shared/dates/plain-date"
-import { AGENT_CONTEXT_HEADER, TIME_ZONE_HEADER } from "@taxa/shared/identity/actor"
+import { AGENT_CONTEXT_HEADER, PERSON_HEADER, TIME_ZONE_HEADER } from "@taxa/shared/identity/actor"
 import type { Db } from "../database/database.ts"
 import { agents, apiKeys, users } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
@@ -112,5 +112,8 @@ export const authenticate = (
     } else {
       throw new ProblemError(ProblemType.UNAUTHENTICATED, "Sign in, or send an API key as `Authorization: Bearer …`.")
     }
+    const expected = context.req.header(PERSON_HEADER)
+    if (expected !== undefined && expected !== context.var.caller.user.id)
+      throw new ProblemError(ProblemType.UNAUTHENTICATED, "Someone else has signed in since this page was opened.")
     await next()
   })

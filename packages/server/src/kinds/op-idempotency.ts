@@ -11,6 +11,8 @@ import { ProblemError } from "../http/problem-error.ts"
 /** What's kept under an operation's id: `id` is the record's, which purging finds it by. */
 interface Kept {
   id: string
+  /** What it made or changed has been deleted for good, and the answer with it. */
+  purged?: true
   kind: KindName
   type: string
   answer: OpAnswer<unknown>
@@ -48,6 +50,11 @@ export const claimed = async (
   if (claim.length > 0) return undefined
   const [seen] = await tx.select({ body: idempotencyKeys.body }).from(idempotencyKeys).where(mine)
   const kept = seen?.body as Partial<Kept> | undefined
+  if (kept?.purged)
+    throw new ProblemError(
+      ProblemType.NOT_FOUND,
+      "That change was made, and what it made or changed has since been deleted for good."
+    )
   // Kept before answers said what they were for: the record alone.
   if (kept?.answer === undefined) return { record: kept, changed: false, changes: {}, replaced: [] }
   if (kept.kind !== kind || kept.type !== type)

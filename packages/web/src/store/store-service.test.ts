@@ -209,6 +209,19 @@ describe("the store", () => {
       expect(storage.records.map(({ id }) => id).sort()).toEqual([tap.id, radiators.id, "h-1", "t-x"].sort())
     })
 
+    it("stops showing a record once it's changed in a way it can't read", async () => {
+      const api = new FakeStoreApi()
+      api.pages = [[put(KindName.TASK, tap), put(KindName.TASK, radiators)]]
+      const storage = new MemoryReplicaStorage()
+      const store = await started(api, storage)
+
+      api.change([{ type: FeedRecordType.PUT, kind: KindName.TASK, id: tap.id, value: { ...tap, title: 7 } }])
+      await store.pull()
+
+      expect(titles(store)).toEqual(["Bleed the radiators"])
+      expect(storage.records.find(({ id }) => id === tap.id)?.value).toMatchObject({ title: 7 })
+    })
+
     it("still works from the server when the device's database fails", async () => {
       const api = new FakeStoreApi()
       api.pages = [[put(KindName.TASK, tap)]]

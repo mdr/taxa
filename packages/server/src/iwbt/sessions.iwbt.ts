@@ -1,8 +1,9 @@
 import { describe, expect } from "vite-plus/test"
 import { uuidv7 } from "@taxa/shared/ids"
 import { KindName } from "@taxa/shared/kinds/kind"
+import { FeedRecordType } from "@taxa/shared/api/changes"
 import { ProblemType } from "@taxa/shared/api/problem"
-import { SessionOutcome } from "@taxa/shared/sessions/session"
+import { SessionOutcome, type Session } from "@taxa/shared/sessions/session"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { LOG_CODES } from "../telemetry/log.ts"
@@ -260,6 +261,43 @@ describe("sessions", () => {
     ).rejects.toThrow()
     expect(await matt.client.session(session.id)).toEqual(session)
     expect((await matt.client.task(tap.ref)).status).toBe(TaskStatus.IN_PROGRESS)
+  })
+
+  it("are told of again when a task in them is restored or moved where they can see it, so it shows", async ({
+    server
+  }) => {
+    const matt = await server.user("Matt")
+    const jo = await server.user("Jo")
+    await matt.addDomain("Home", "H")
+    const house = await jo.addDomain("Jo's", "J")
+    await server.shareDomain(house.id, matt)
+    const tap = await matt.addTask("Fix the tap", { domain: "H", inbox: false })
+    const shed = await matt.addTask("Clear the shed", { domain: "J", inbox: false })
+    const session = await matt.client.createSession({
+      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
+      items: [
+        { taskId: tap.id, minutes: 15 },
+        { taskId: shed.id, minutes: 30 }
+      ]
+    })
+    const planned = async (since: number): Promise<string[] | undefined> => {
+      const found = (await matt.client.changes(since)).records.find(
+        (record) => record.type === FeedRecordType.PUT && record.id === session.id
+      )
+      return found?.type === FeedRecordType.PUT
+        ? (found.value as Session).items.map(({ task }) => task.title)
+        : undefined
+    }
+
+    await matt.client.deleteTask(tap.id)
+    let { cursor } = await matt.client.changes(0)
+    await matt.client.restoreTask(tap.id)
+    expect(await planned(cursor)).toEqual(["Fix the tap", "Clear the shed"])
+
+    await jo.changeTask(shed.id, { inbox: true })
+    ;({ cursor } = await matt.client.changes(0))
+    await jo.changeTask(shed.id, { inbox: false })
+    expect(await planned(cursor)).toEqual(["Fix the tap", "Clear the shed"])
   })
 
   it("are logged, once per change, with what changed", async ({ server }) => {

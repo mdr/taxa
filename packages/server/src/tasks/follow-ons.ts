@@ -9,13 +9,17 @@ import { tasks } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { findTask } from "./task-store.ts"
 
-/** Further back than any real trail of follow-ons goes: past it, something's wrong. */
-const LONGEST_TRAIL = 1000
-
-/** The task one follows on from, if any. */
-const earlierOf = async (db: Db, id: TaskId): Promise<TaskId | undefined> => {
-  const [row] = await db.select({ followsOnId: tasks.followsOnId }).from(tasks).where(eq(tasks.id, id))
-  return row?.followsOnId ?? undefined
+/** Whether a task is on the trail back from another, that one included: the whole trail, however long. */
+const onTrailBack = async (db: Db, from: TaskId, sought: TaskId): Promise<boolean> => {
+  // `union`, not `union all`: a loop already there (made before this was checked) ends the walk, not hangs it.
+  const found = await db.execute(sql`
+    with recursive trail(id) as (
+      select ${from}::uuid
+      union
+      select ${tasks.followsOnId} from ${tasks} join trail on ${tasks.id} = trail.id where ${tasks.followsOnId} is not null
+    )
+    select 1 from trail where id = ${sought}::uuid limit 1`)
+  return (found as { rows: unknown[] }).rows.length > 0
 }
 
 /** Any number no other lock uses: whoever's linking a task to the one it follows on from holds it. */
@@ -30,12 +34,7 @@ const makesLoop = async (tx: Db, taskId: TaskId | undefined, followsOnId: TaskId
   // Saving the link locks this row too. Waiting for it while holding the lock below could be a deadlock.
   await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, followsOnId)).for("key share")
   await tx.execute(sql`select pg_advisory_xact_lock(${FOLLOW_ONS_LOCK})`)
-  let at: TaskId | undefined = followsOnId
-  for (let step = 0; at !== undefined && step < LONGEST_TRAIL; step++) {
-    if (at === taskId) return true
-    at = await earlierOf(tx, at)
-  }
-  return false
+  return taskId !== undefined && (await onTrailBack(tx, followsOnId, taskId))
 }
 
 /** Refuses to put back a link to a task that's come to follow on from this one since. */

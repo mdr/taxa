@@ -11,6 +11,7 @@ import { recordActivity } from "../activity/activity-store.ts"
 import type { Caller } from "../auth/caller.ts"
 import { audienceChanged, changeRow, writeChanges } from "../changes/change-log.ts"
 import type { Db } from "../database/database.ts"
+import { transaction } from "../database/transaction.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
@@ -265,8 +266,10 @@ export const inTransaction = async <Result>(
   now: Instant,
   work: (run: OpRun) => Promise<Result>
 ): Promise<Result> => {
-  const committed: ((log: ServerLogger) => void)[] = []
-  const result = await db.transaction(async (tx) => {
+  let committed: ((log: ServerLogger) => void)[] = []
+  const result = await transaction(db, async (tx) => {
+    // Begun again if it's tried again: what a try that failed meant to log, it didn't do.
+    committed = []
     const run: OpRun = { tx, caller, now, committed, changed: [] }
     const done = await work(run)
     await writeChanges(tx, run.changed, { caller, now, opId: run.opId })

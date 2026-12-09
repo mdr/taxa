@@ -5,7 +5,8 @@ import {
   type ReplicaStorage,
   samePosition,
   type Saved,
-  type StoredRecord
+  type StoredRecord,
+  Claim
 } from "../store/replica-storage.ts"
 
 /** The copy kept in memory, as the device's database would keep it: for tests to look at, and to start from. */
@@ -72,10 +73,11 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     return Promise.resolve([...this.outbox.values()].sort((a, b) => a.seq - b.seq))
   }
 
-  queue(op: QueuedOp): Promise<void> {
+  queue(op: QueuedOp): Promise<number> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    this.outbox.set(op.id, structuredClone(op))
-    return Promise.resolve()
+    const seq = Math.max(op.seq, 1 + Math.max(0, ...[...this.outbox.values()].map((kept) => kept.seq)))
+    this.outbox.set(op.id, structuredClone({ ...op, seq }))
+    return Promise.resolve(seq)
   }
 
   requeue(op: QueuedOp): Promise<boolean> {
@@ -86,11 +88,13 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     return Promise.resolve(true)
   }
 
-  claim(id: string): Promise<boolean> {
+  claim(id: string): Promise<Claim> {
     if (this.broken) return Promise.reject(new Error("broken"))
     const kept = this.outbox.get(id)
-    if (kept) this.outbox.set(id, { ...kept, claimed: true })
-    return Promise.resolve(kept !== undefined)
+    if (!kept) return Promise.resolve(Claim.GONE)
+    if ([...this.outbox.values()].some((op) => op.seq < kept.seq && !op.parked)) return Promise.resolve(Claim.BEHIND)
+    this.outbox.set(id, { ...kept, claimed: true })
+    return Promise.resolve(Claim.CLAIMED)
   }
 
   takeBack(op: QueuedOp): Promise<boolean> {
@@ -107,10 +111,10 @@ export class MemoryReplicaStorage implements ReplicaStorage {
     return Promise.resolve(this.outbox.has(id))
   }
 
-  answered(id: string, record: StoredRecord | undefined): Promise<void> {
+  answered(id: string, record: StoredRecord | undefined, { made }: { made: boolean }): Promise<void> {
     if (this.broken) return Promise.reject(new Error("broken"))
-    if (record && replaces(record, this.#records.get(`${record.kind}/${record.id}`)))
-      this.#records.set(`${record.kind}/${record.id}`, record)
+    const kept = record && this.#records.get(`${record.kind}/${record.id}`)
+    if (record && (made || kept) && replaces(record, kept)) this.#records.set(`${record.kind}/${record.id}`, record)
     this.outbox.delete(id)
     return Promise.resolve()
   }

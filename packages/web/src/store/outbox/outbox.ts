@@ -5,7 +5,7 @@ import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import type { Logger } from "@taxa/shared/telemetry/log"
 import { problemMessage } from "../../api/problem-message.ts"
 import { LOG_CODES, type WebLogCode } from "../../telemetry/codes.ts"
-import { NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
+import { Claim, NO_STORAGE, type ReplicaStorage } from "../replica-storage.ts"
 import { queuedKind } from "../kinds/client-kinds.ts"
 import { dependsOn, type QueuedOp } from "./queued-op.ts"
 import { GONE, hasText, holdsWriting, opText } from "./queued-op-text.ts"
@@ -189,7 +189,8 @@ export class Outbox {
     this.#adding.add(queued.id)
     this.#host.changed()
     try {
-      await (await this.#storage()).queue(queued)
+      queued.seq = await (await this.#storage()).queue(queued)
+      this.#seq = Math.max(this.#seq, queued.seq)
     } catch (error) {
       // Not kept, so not made: it'd be lost with the page, while it looked safe.
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't keep a change on this device", { error: String(error) })
@@ -301,9 +302,16 @@ export class Outbox {
       this.#later()
       return false
     }
-    if (!claimed) {
+    if (claimed === Claim.GONE) {
       this.#let(op.id, new Error("sent or taken back in another tab"))
       return true
+    }
+    // Another tab's kept one before it: read again, so that goes first; or, if it's still not seen here, later.
+    if (claimed === Claim.BEHIND) {
+      await this.load()
+      if (this.#queue.find(({ parked }) => !parked)?.id !== op.id) return true
+      this.#later()
+      return false
     }
     // Taken back here meanwhile: sending's left to go on to the next.
     if (!this.#queue.some(({ id }) => id === op.id)) return true
@@ -421,7 +429,7 @@ export class Outbox {
   }
 
   /** Whether it's marked as being sent, or undefined if it couldn't be marked (the database failed). */
-  async #claimed(id: string): Promise<boolean | undefined> {
+  async #claimed(id: string): Promise<Claim | undefined> {
     try {
       return await (await this.#storage()).claim(id)
     } catch (error) {
@@ -444,7 +452,7 @@ export class Outbox {
     this.#host.changed()
     this.#settle(op.id, (waiting) => waiting.reject(error))
     try {
-      await (await this.#storage()).answered(op.id, undefined)
+      await (await this.#storage()).answered(op.id, undefined, { made: false })
     } catch (failed) {
       this.#logger.warn(LOG_CODES.sync.unkept, "couldn't drop a change kept on this device", { error: String(failed) })
     }

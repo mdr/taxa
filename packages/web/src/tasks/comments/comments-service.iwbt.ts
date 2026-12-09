@@ -77,6 +77,22 @@ describe("CommentsService", () => {
     expect(await matt.client.comments(tap.ref)).toMatchObject([{ body: "Rang the plumber", version: 2 }])
   })
 
+  it("keeps a change made elsewhere while the comment's being edited, to another paragraph", async ({ server }) => {
+    const { matt, tap, store, comments } = await setUp(server, async (who, task) => {
+      await who.client.addComment(task.ref, { body: "Rang the plumber\n\nHe'll come Friday" })
+    })
+    const [comment] = await matt.client.comments(tap.ref)
+
+    comments.startEditing(comment!)
+    await matt.client.editComment(comment!.id, { body: "Rang the plumber at 9\n\nHe'll come Friday" })
+    await store.pull()
+    const changed = store.state.records?.COMMENT.get(comment!.id)
+    comments.writeEdit("Rang the plumber\n\nHe'll come Friday after 2")
+    await comments.saveEdit(changed!)
+    await store.pull()
+    expect((await matt.client.comments(tap.ref))[0]?.body).toBe("Rang the plumber at 9\n\nHe'll come Friday after 2")
+  })
+
   it("leaves an agent's comment as written when an edit only restyles its Markdown", async ({ server }) => {
     const { matt, tap, store, comments } = await setUp(server, async (who, task) => {
       await who.client.addComment(task.ref, { body: "Options\n-------\n\n* Combi\n* System" })

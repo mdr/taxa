@@ -10,6 +10,17 @@ import { ownChanges } from "../tasks/changes/own-changes.ts"
 const built: unknown = import.meta.env["VITE_TAXA_BUILD"]
 const builtAs = typeof built === "string" ? built : undefined
 
+/** Whose page this is, once it's known: requests as anyone else are refused. */
+let pagePerson: string | undefined
+
+/** The page is this person's: what it sends and keeps is for them alone. */
+export const expectPerson = (id: string): void => {
+  pagePerson = id
+}
+
+/** Whether an answer about who's signed in is about this page's person, or the page doesn't know yet. */
+export const isPagePerson = (id: string): boolean => pagePerson === undefined || pagePerson === id
+
 /** The page signs in as the development login, so it sends no API key. */
 export const taxaApi = new TaxaClient({
   baseUrl: apiBase(),
@@ -17,5 +28,6 @@ export const taxaApi = new TaxaClient({
   client: { name: ClientName.WEB, version: webPackage.version, build: builtAs },
   changed: ownChanges.note,
   fetch: serverClock.fetch,
-  timeout: 30_000
+  timeout: 30_000,
+  person: () => pagePerson
 })

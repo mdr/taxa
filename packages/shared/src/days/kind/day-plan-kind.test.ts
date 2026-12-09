@@ -33,6 +33,9 @@ const setTo = (state: DayPlanState, taskIds: TaskId[]): DayPlanState =>
 const moved = (state: DayPlanState, task: TaskId, after?: TaskId): DayPlanState =>
   DAY_PLAN_OPERATIONS.MOVE.apply(held(state), { task, after }, CONTEXT).state
 
+const movedBefore = (state: DayPlanState, task: TaskId, before: TaskId): DayPlanState =>
+  DAY_PLAN_OPERATIONS.MOVE.apply(held(state), { task, before }, CONTEXT).state
+
 const PLAN = setTo(EMPTY, [TAP, QUOTE, MOT])
 
 describe("a day's plan", () => {
@@ -54,6 +57,16 @@ describe("a day's plan", () => {
   it("moves a task last when the one to go after isn't in it, and adds one that wasn't", () => {
     expect(plannedIds(moved(PLAN, TAP, GONE))).toEqual([QUOTE, MOT, TAP])
     expect(plannedIds(moved(setTo(EMPTY, [TAP]), QUOTE))).toEqual([QUOTE, TAP])
+  })
+
+  it("moves a task before another, or last if that one's gone, but not before one and after another", () => {
+    expect(plannedIds(movedBefore(PLAN, MOT, QUOTE))).toEqual([TAP, MOT, QUOTE])
+    // Dragged up to just above the quote, while the tap's moved elsewhere: still just above the quote.
+    expect(plannedIds(movedBefore(moved(PLAN, QUOTE), MOT, TAP))).toEqual([QUOTE, MOT, TAP])
+    expect(plannedIds(movedBefore(PLAN, TAP, GONE))).toEqual([QUOTE, MOT, TAP])
+    expect(() => DAY_PLAN_OPERATIONS.MOVE.apply(held(PLAN), { task: MOT, after: TAP, before: QUOTE }, CONTEXT)).toThrow(
+      "not both"
+    )
   })
 
   it("changes nothing moving a task to where it is", () => {

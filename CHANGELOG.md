@@ -33,6 +33,23 @@ them at the top of its release notes. See `docs/releasing.md`.
 - **Undoing the adding of a task, event or comment no longer takes someone else's changes with it.** If another person or an agent has changed it since, undo says so and leaves it; you can still delete it.
 - **Follow-ons can't make a loop**, even when two links are made at the same moment, or an undo puts an old one back.
 - **A task finished just as a session stops stays done.** It could be put back to open.
+- **Editing a comment keeps a change made to it elsewhere meanwhile**, where it's to another paragraph.
+- **Ticking a repeating task counts for the day you clicked**, even if it has moved on since.
+- **Dragging tasks in Today ends in the order you left them**, with two devices dragging at once. A move can now say `before` a task as well as `after` one.
+- **Empty Bin no longer deletes a task restored a moment before.**
+- **Undoing the adding of a task no longer deletes comments made on it since.** Undo says so; you can still delete it.
+- **Two comments added to a task at once are both kept.**
+- **A change sent again after its task was deleted for good** is refused, rather than made a second time.
+- **A page opened before someone else signed in on the same browser stops sending changes as the first person.** It says someone else has signed in.
+- **Follow-on loops are refused however long the trail.** It stopped looking after 1,000 steps.
+- **A session shows its task again when the task's restored**, and drops it when it's deleted or moves out of sight.
+- **Two changes that clash on the server are retried** instead of failing with "Something went wrong".
+- **Renaming two tags at once can't lose either rename.**
+- **A task can't be filed into a domain that's being deleted.** It's refused with the domain's name.
+- **Making a domain sent twice at once makes one domain.**
+- **A task changed in a way this version can't read is no longer shown as it was.** It's kept for an update that can read it.
+- **A deleted task doesn't come back** when the answer to a change made to it arrives after the deletion.
+- **Changes from two tabs are sent in the order they were made.**
 
 ## 0.17.0 (2026-12-05)
 

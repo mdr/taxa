@@ -9,7 +9,8 @@ import type { Instant } from "@taxa/shared/units"
 import { recordActivity } from "../activity/activity-store.ts"
 import type { Caller } from "../auth/caller.ts"
 import type { Db } from "../database/database.ts"
-import { domainMembers, domains, tasks } from "../database/schema.ts"
+import { transaction } from "../database/transaction.ts"
+import { domainMembers, domains, tasks, idempotencyKeys } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import { LOG_CODES, type ServerLogger } from "../telemetry/log.ts"
@@ -47,14 +48,33 @@ export const findDomain = async (db: Db, userId: UserId, name: string): Promise<
   return domain
 }
 
+/**
+ * Makes a domain, its maker its first member. Given an Idempotency-Key, it's
+ * claimed in the same transaction: a retry, or the same request sent twice at
+ * once, gets the domain made the first time.
+ */
 export const createDomain = async (
   db: Db,
   log: ServerLogger,
   caller: Caller,
   request: z.infer<typeof CreateDomainRequestSchema>,
-  now: Instant
+  { now, key }: { now: Instant; key: string | undefined }
 ): Promise<Domain> => {
-  const created = await db.transaction(async (tx) => {
+  const created = await transaction(db, async (tx): Promise<{ domain: Domain; made: boolean }> => {
+    if (key !== undefined) {
+      const claim = await tx
+        .insert(idempotencyKeys)
+        .values({ userId: caller.user.id, key, createdAt: new Date(now), status: 201, body: {} })
+        .onConflictDoNothing()
+        .returning({ key: idempotencyKeys.key })
+      if (claim.length === 0) {
+        const [seen] = await tx
+          .select({ body: idempotencyKeys.body })
+          .from(idempotencyKeys)
+          .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
+        return { domain: seen!.body as Domain, made: false }
+      }
+    }
     const [taken] = await tx.select().from(domains).where(eq(domains.prefix, request.prefix))
     if (taken) throw new ProblemError(ProblemType.PREFIX_TAKEN, `The prefix ${request.prefix} is already in use.`)
     const at = new Date(now)
@@ -80,14 +100,35 @@ export const createDomain = async (
       version: 1,
       changes: { name: { to: domain.name }, prefix: { to: domain.prefix } }
     })
-    return domain
+    if (key !== undefined)
+      await tx
+        .update(idempotencyKeys)
+        .set({ body: domain })
+        .where(and(eq(idempotencyKeys.userId, caller.user.id), eq(idempotencyKeys.key, key)))
+    return { domain, made: true }
   })
-  log.info(LOG_CODES.domain.created, `domain ${created.prefix} created`, {
-    ...callerFields(caller),
-    domainId: created.id,
-    prefix: created.prefix
-  })
-  return created
+  const { domain, made } = created
+  if (made)
+    log.info(LOG_CODES.domain.created, `domain ${domain.prefix} created`, {
+      ...callerFields(caller),
+      domainId: domain.id,
+      prefix: domain.prefix
+    })
+  return domain
+}
+
+/**
+ * A domain something's being filed in, held until the transaction ends, so
+ * it can't be deleted meanwhile; refused if it's been deleted since it was found.
+ */
+export const fileInto = async (tx: Db, domain: Domain): Promise<Domain> => {
+  const [live] = await tx
+    .select({ id: domains.id })
+    .from(domains)
+    .where(and(eq(domains.id, domain.id), isNull(domains.deletedAt)))
+    .for("share")
+  if (!live) throw new ProblemError(ProblemType.NOT_FOUND, `${domain.name} has been deleted.`)
+  return domain
 }
 
 /** The most refs a refusal names. */
@@ -104,8 +145,10 @@ export const deleteDomain = async (
   name: string,
   now: Instant
 ): Promise<Domain> => {
-  const deleted = await db.transaction(async (tx) => {
+  const deleted = await transaction(db, async (tx) => {
     const domain = await findDomain(tx, caller.user.id, name)
+    // Held first, so a task being filed in it now is counted.
+    await tx.select({ id: domains.id }).from(domains).where(eq(domains.id, domain.id)).for("update")
     await purgeUncreated(tx, domain.id, now)
     const left = await tx
       .select({ number: tasks.number })

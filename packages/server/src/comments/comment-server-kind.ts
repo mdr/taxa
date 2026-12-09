@@ -24,8 +24,9 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
     [CommentOp.CREATE]: bound({
       operation: COMMENT_OPERATIONS.CREATE,
       code: LOG_CODES.comment.added,
+      // Its task locked, so comments added at once are numbered one after another, and none lands on one being deleted for good.
       resolve: async ({ tx, caller }, { task, body }) => ({
-        taskId: (await findTask(tx, caller.user.id, lookupOf(task))).row.id,
+        taskId: (await findTask(tx, caller.user.id, lookupOf(task), true)).row.id,
         body
       })
     }),

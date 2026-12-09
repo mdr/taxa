@@ -18,7 +18,8 @@ import type { Drafts } from "../../local/drafts.ts"
 /** How comments are changed: through the store, shown at once and sent when the server can be reached. */
 export interface CommentsApi {
   addComment: (taskId: string, request: AddCommentRequest) => Promise<Made<KindName.COMMENT>>
-  editComment: (id: CommentId, request: EditCommentRequest) => Promise<Made<KindName.COMMENT>>
+  /** `base` is the comment as it was when editing began: what the server merges the edit from. */
+  editComment: (id: CommentId, request: EditCommentRequest, base: string) => Promise<Made<KindName.COMMENT>>
   deleteComment: (id: CommentId) => Promise<Made<KindName.COMMENT>>
 }
 
@@ -26,7 +27,8 @@ export interface CommentsApi {
 export const storeComments = (store: StoreChanges): CommentsApi => ({
   addComment: (taskId, { body }) =>
     store.change(KindName.COMMENT, CommentOp.CREATE, uuidv7(realClock.now()), { task: taskId, body }),
-  editComment: (id, { body }) => store.change(KindName.COMMENT, CommentOp.EDIT, id, { body }),
+  editComment: (id, { body }, base) =>
+    store.change(KindName.COMMENT, CommentOp.EDIT, id, { body }, { base: { body: base } }),
   deleteComment: (id) => store.change(KindName.COMMENT, CoreOp.DELETE, id, {})
 })
 
@@ -40,8 +42,8 @@ export interface CommentsState {
   draft: string
   /** Waiting for the server to add it. */
   posting: boolean
-  /** The comment being edited, and what it says so far. */
-  editing: { id: CommentId; body: string } | undefined
+  /** The comment being edited, what it said then, and what it says so far. */
+  editing: { id: CommentId; base: string; body: string } | undefined
   /** Why the last change couldn't be made. */
   problem: string | undefined
 }
@@ -120,7 +122,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
   }
 
   readonly startEditing = (comment: Comment): void =>
-    this.setState({ editing: { id: comment.id, body: comment.body }, problem: undefined })
+    this.setState({ editing: { id: comment.id, base: comment.body, body: comment.body }, problem: undefined })
 
   readonly writeEdit = (body: string): void => {
     const { editing } = this.state
@@ -141,7 +143,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     await this.#attempt(async () => {
       const edited = await this.#history.changeComment({
         id: comment.id,
-        make: () => this.#api.editComment(comment.id, { body: editing.body }),
+        make: () => this.#api.editComment(comment.id, { body: editing.body }, editing.base),
         label: `Edited a comment on ${this.#task.ref}`
       })
       this.#track(ANALYTICS_CODES.comment.edited, "edited a comment", edited)

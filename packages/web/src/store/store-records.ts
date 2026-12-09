@@ -92,6 +92,15 @@ export class RecordsChange {
     this.#written.set(`${kind}/${id}`, { kind, id, value: received })
   }
 
+  /**
+   * A record changed in a way this build can't read: kept as it came, as
+   * `keepUnread`, and no longer shown as it was before.
+   */
+  unread(kind: KindName, id: string, received: unknown): void {
+    if (this.#current(kind).has(id)) this.#kind(kind).delete(id)
+    this.keepUnread(kind, id, received)
+  }
+
   /** Drops a record this build doesn't know the kind of, from the device. */
   dropUnread(kind: string, id: string): void {
     this.#written.delete(`${kind}/${id}`)
@@ -145,7 +154,7 @@ const applyRecord = (
   const value = readValue(record.kind, record.value)
   if (value !== undefined) return change.put(record.kind, record.id, value, record.value)
   unreadable(record.kind, record.id)
-  change.keepUnread(record.kind, record.id, record.value)
+  change.unread(record.kind, record.id, record.value)
 }
 
 /** Applies a page of the feed; says which domains were joined, to fetch. */

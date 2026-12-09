@@ -1,5 +1,5 @@
 import { deleteDB, type IDBPDatabase } from "idb"
-import { taxaApi } from "../api/taxa-api.ts"
+import { expectPerson, taxaApi } from "../api/taxa-api.ts"
 import { openLocalDb, type LocalDb } from "./local-db.ts"
 
 const LAST_PERSON = "taxa.lastPerson"
@@ -34,6 +34,7 @@ const personId = async (): Promise<string> => {
   const last = lastPerson()
   if (last !== undefined) {
     pagePerson = last
+    expectPerson(last)
     void checkPerson(last)
     return last
   }
@@ -41,6 +42,7 @@ const personId = async (): Promise<string> => {
   if (me === undefined) throw new Error("no one is known to be signed in")
   remember(me.user.id)
   pagePerson = me.user.id
+  expectPerson(me.user.id)
   await forgetLapsed(me.user.id)
   return me.user.id
 }

@@ -126,7 +126,7 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
     this.#setProblem(task.id, undefined)
     const base = this.#cache.latest(task.id) ?? task
     try {
-      const made = await this.#send(base, change)
+      const made = await this.#send(base, change, task.scheduled)
       const latest = made.value
       this.#analytics.track(ANALYTICS_CODES.task.changed, `changed ${latest.ref}`, {
         taskId: latest.id,
@@ -162,7 +162,8 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
     this.#setProblem(task.id, problemMessage(error))
   }
 
-  #send(task: Task, change: TaskChange): Promise<Made<KindName.TASK>> {
+  /** `seenAt` is the date the task was at where the change was asked for, which the copy may have moved on from since. */
+  #send(task: Task, change: TaskChange, seenAt: Task["scheduled"]): Promise<Made<KindName.TASK>> {
     const make = (type: string, request: unknown = {}): Promise<Made<KindName.TASK>> =>
       this.#store.change(KindName.TASK, type, task.id, request)
     switch (change.type) {
@@ -173,7 +174,7 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
         if (task.repeat && change.request.status === TaskStatus.DONE)
           return make(TaskOp.OCCURRENCE, {
             outcome: OccurrenceOutcome.DONE,
-            date: task.scheduled,
+            date: seenAt,
             ...(change.request.comment !== undefined && { comment: change.request.comment })
           })
         return make(TaskOp.STATUS, change.request)
@@ -183,7 +184,7 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
         return make(CoreOp.RESTORE)
       case TaskChangeType.OCCURRENCE:
         // For the date it's at as this tab saw it, so it's never done twice.
-        return make(TaskOp.OCCURRENCE, { ...change.request, date: change.request.date ?? task.scheduled })
+        return make(TaskOp.OCCURRENCE, { ...change.request, date: change.request.date ?? seenAt })
       case TaskChangeType.CHECKLIST:
         return make(TaskOp.CHECKLIST, change.request)
     }

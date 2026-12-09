@@ -177,6 +177,25 @@ describe("TaskChangesService", () => {
     expect(await matt.client.occurrences(anki.id)).toHaveLength(1)
   })
 
+  it("ticks a repeating task for the day it was clicked on, though the copy's moved it on since", async ({
+    server
+  }) => {
+    const { matt, store, service } = await makeTaskChangesService(server)
+    const anki = await matt.addTask("Revise Anki cards", {
+      domain: "H",
+      repeat: { every: 1, unit: RepeatUnit.DAY, from: RepeatFrom.SCHEDULE }
+    })
+    await store.pull()
+    const seen = store.state.records?.[KindName.TASK].get(anki.id) ?? anki
+    await matt.client.recordOccurrence(anki.id, { outcome: OccurrenceOutcome.DONE })
+    // The page's copy hears of it before the click is made.
+    await store.pull()
+
+    await service.change(seen, { type: TaskChangeType.STATUS, request: { status: TaskStatus.DONE } })
+    await store.pull()
+    expect(await matt.client.occurrences(anki.id)).toHaveLength(1)
+  })
+
   it("says why the server refused a change, and goes on with the next", async ({ server }) => {
     const { task, service } = await makeTaskChangesService(server)
     const [refused, made] = await Promise.all([

@@ -1,5 +1,5 @@
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
-import { DayPlanSchema, type DayPlan, type SetDayPlanRequest } from "@taxa/shared/days/day-plan"
+import { DayPlanSchema, type DayPlan, type MoveInDayPlanRequest } from "@taxa/shared/days/day-plan"
 import { Horizon, type Task } from "@taxa/shared/tasks/task"
 import { ClearableField } from "@taxa/shared/tasks/task-requests"
 import { makeTask } from "@taxa/shared/test-support/make-task"
@@ -15,13 +15,13 @@ const quote = makeTask({ number: 2, title: "Send the quote", scheduled: "2026-01
 const boilers = makeTask({ number: 3, title: "Research boilers", horizon: Horizon.SOON })
 
 class FakeDayPlanApi implements DayPlanApi {
-  readonly saved: SetDayPlanRequest[] = []
+  readonly saved: MoveInDayPlanRequest[] = []
   failing = false
 
-  setDayPlan(date: IsoDate, request: SetDayPlanRequest): Promise<DayPlan> {
+  move(date: IsoDate, request: MoveInDayPlanRequest): Promise<DayPlan> {
     if (this.failing) return Promise.reject(new Error("offline"))
     this.saved.push(request)
-    return Promise.resolve(DayPlanSchema.parse({ date, taskIds: request.taskIds, version: this.saved.length }))
+    return Promise.resolve(DayPlanSchema.parse({ date, taskIds: [], version: this.saved.length }))
   }
 }
 
@@ -61,28 +61,26 @@ const setUp = (refuse = false): SetUp => {
 const titles = (plan: DayPlanService): string[] => (plan.state.entries ?? []).map(({ task }) => task.title)
 
 describe("DayPlanService", () => {
-  it("starts from today's tasks, in the order the server lists them, then follows them as they change", () => {
+  it("starts from today's tasks, in the order the server lists them, then follows them as they change", async () => {
     const { plan } = setUp()
     expect(titles(plan)).toEqual(["Fix the tap", "Send the quote"])
     plan.move(quote.id, 0)
+    // A list from before the move was made doesn't undo it.
     plan.showToday([{ ...tap, title: "Fix the kitchen tap" }, quote])
     expect(titles(plan)).toEqual(["Send the quote", "Fix the kitchen tap"])
-    // Changed elsewhere, or undone: one's no longer today, another is.
-    plan.showToday([tap, boilers])
-    expect(titles(plan)).toEqual(["Fix the tap", "Research boilers"])
-    // Back again, it's back where it was.
-    plan.showToday([quote, tap, boilers])
-    expect(titles(plan)).toEqual(["Send the quote", "Fix the tap", "Research boilers"])
+    await plan.saved()
+    // Changed elsewhere, or undone: one's no longer today, another is, and the order's someone else's.
+    plan.showToday([boilers, tap])
+    expect(titles(plan)).toEqual(["Research boilers", "Fix the tap"])
   })
 
-  it("puts a task taken out back where it was when that's undone, and saves the order", async () => {
-    const { api, plan } = setUp()
-    await plan.remove(tap.id)
-    plan.showToday([quote])
-    plan.showToday([tap, quote])
+  it("follows a list that came while a move was being made, once it's made", async () => {
+    const { plan } = setUp()
+    plan.move(quote.id, 0)
+    plan.showToday([quote, boilers, tap])
+    expect(titles(plan)).toEqual(["Send the quote", "Fix the tap", "Research boilers"])
     await plan.saved()
-    expect(titles(plan)).toEqual(["Fix the tap", "Send the quote"])
-    expect(api.saved.at(-1)).toEqual({ taskIds: [tap.id, quote.id] })
+    expect(titles(plan)).toEqual(["Send the quote", "Research boilers", "Fix the tap"])
   })
 
   it("keeps a task being put in or taken out as it is here, whatever a list from before that says", async () => {
@@ -107,7 +105,7 @@ describe("DayPlanService", () => {
     await removing
   })
 
-  it("plans a task put in for today, at its place, and saves the order", async () => {
+  it("plans a task put in for today, at its place, and saves it there", async () => {
     const { api, changes, plan, telemetry } = setUp()
     await plan.add(boilers, 1)
     await plan.saved()
@@ -115,16 +113,18 @@ describe("DayPlanService", () => {
     expect(changes).toEqual([
       ["H-3", { type: "UPDATE", request: { set: { scheduled: today }, clear: [ClearableField.HORIZON] } }]
     ])
-    expect(api.saved.at(-1)).toEqual({ taskIds: [tap.id, boilers.id, quote.id] })
+    expect(api.saved).toEqual([{ task: boilers.id, before: quote.id }])
     expect(telemetry.tracked()).toEqual([[ANALYTICS_CODES.today.taskPlanned, { taskId: boilers.id, taskRef: "H-3" }]])
   })
 
-  it("leaves a task taken out for soon, and saves the order moved", async () => {
+  it("saves a task moved as after the one before it, and leaves a task taken out for soon", async () => {
     const { api, changes, plan, refreshed, telemetry } = setUp()
     plan.move(quote.id, 0)
+    plan.move(tap.id, 0)
     await plan.remove(tap.id)
     expect(telemetry.tracked()).toEqual([
       [ANALYTICS_CODES.today.reordered, { taskId: quote.id, to: 0 }],
+      [ANALYTICS_CODES.today.reordered, { taskId: tap.id, to: 0 }],
       [ANALYTICS_CODES.today.taskUnplanned, { taskId: tap.id, taskRef: "H-1" }]
     ])
     await plan.saved()
@@ -138,7 +138,10 @@ describe("DayPlanService", () => {
         }
       ]
     ])
-    expect(api.saved).toEqual([{ taskIds: [quote.id, tap.id] }, { taskIds: [quote.id] }])
+    expect(api.saved).toEqual([
+      { task: quote.id, before: tap.id },
+      { task: tap.id, before: quote.id }
+    ])
     expect(refreshed).toEqual([1, 2])
   })
 
