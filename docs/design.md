@@ -295,7 +295,7 @@ Each time it comes round is an **occurrence**, kept as its history.
   in a list or a session, undoes the tick.
 - **On its page:** Repeat beside When, saying how it repeats and what
   happens to a missed day; a strip of recent occurrences (done, skipped,
-  missed, next); each occurrence in the timeline; Done and Skip this one.
+  missed, and the one that's due, if any); each occurrence in the timeline; Done and Skip this one.
 - **In the CLI:** `taxa task add "Revise Anki cards" --repeat daily`, `taxa task edit
   H-142 --repeat none`, with a strict set of phrases ("every weekday",
   "every 2 weeks on monday", "monthly on the 1st", "3 days after done").

@@ -65,7 +65,7 @@
   border: 1.5px dashed var(--danger);
 }
 
-.mark[data-outcome="NEXT"] {
+.mark[data-outcome="DUE"] {
   border-color: var(--faint);
 }
 

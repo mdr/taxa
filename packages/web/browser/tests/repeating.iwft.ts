@@ -32,16 +32,13 @@ test("a task made to repeat from its page, done and skipped there, with its hist
 
   await detail.setRepeat("Every day")
   await detail.expectRepeat("Every day")
-  await detail.expectHistory(["Mon 5 Jan: next"], "Nothing done yet · next today")
+  await detail.expectHistory(["Mon 5 Jan: due"], "Nothing done yet · due today")
   await detail.setStatus(TaskStatus.DONE)
-  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: next"], "1 of the last 1 done · next tomorrow")
+  await detail.expectHistory(["Mon 5 Jan: done"], "1 of the last 1 done · next tomorrow")
   await detail.skipThisTime()
-  await detail.expectHistory(
-    ["Mon 5 Jan: done", "Tue 6 Jan: skipped", "Wed 7 Jan: next"],
-    "1 of the last 2 done · next Wed 7 Jan"
-  )
+  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: skipped"], "1 of the last 2 done · next Wed 7 Jan")
   await detail.keyboard.press("mod+z")
-  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: next"], "1 of the last 1 done")
+  await detail.expectHistory(["Mon 5 Jan: done"], "1 of the last 1 done · next tomorrow")
   await taxa.expectTask("H-1", { scheduled: "2026-01-06" })
 
   await detail.typeRepeat("every monday and thursday")
@@ -87,12 +84,12 @@ test("days missed show on Today and in the history, and are recorded with its ne
 
   const detail = await tab.openTask("H-1")
   await detail.expectHistory(
-    ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: next"],
-    "0 of the last 3 done · next today"
+    ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: due"],
+    "0 of the last 3 done · due today"
   )
   await detail.setStatus(TaskStatus.DONE)
   await detail.expectHistory(
-    ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: done", "Fri 9 Jan: next"],
+    ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: done"],
     "1 of the last 4 done · next tomorrow"
   )
   await detail.setMissedDays("CARRY_OVER")

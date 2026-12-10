@@ -11,11 +11,11 @@ import { occurrenceStripTestIds } from "./OccurrenceStripTestIds.ts"
 /** How many of the latest occurrences it shows. */
 const SHOWN = 14
 
-const OUTCOME_TEXT: Record<OccurrenceOutcome | "NEXT", string> = {
+const OUTCOME_TEXT: Record<OccurrenceOutcome | "DUE", string> = {
   [OccurrenceOutcome.DONE]: "done",
   [OccurrenceOutcome.SKIPPED]: "skipped",
   [OccurrenceOutcome.MISSED]: "missed",
-  NEXT: "next"
+  DUE: "due"
 }
 
 const dayOfMonth = (date: IsoDate): string => String(Number(date.slice(8)))
@@ -23,7 +23,7 @@ const dayOfMonth = (date: IsoDate): string => String(Number(date.slice(8)))
 interface Shown {
   key: string
   date: IsoDate
-  outcome: OccurrenceOutcome | "NEXT"
+  outcome: OccurrenceOutcome | "DUE"
 }
 
 const Day = ({ date, outcome, today }: Omit<Shown, "key"> & { today: IsoDate }) => {
@@ -38,8 +38,9 @@ const Day = ({ date, outcome, today }: Omit<Shown, "key"> & { today: IsoDate }) 
 
 /**
  * A repeating task's latest occurrences, oldest first, each done, skipped or
- * missed, then the one it's next for. Days it's missed that its next change
- * will record show as missed already.
+ * missed, then the one that's due, if any: one still to come isn't shown,
+ * as there's nothing to do about it yet, and the summary says when it is.
+ * Days it's missed that its next change will record show as missed already.
  */
 export const OccurrenceStrip = ({ task }: { task: Task }) => {
   const today = useToday()
@@ -58,18 +59,23 @@ export const OccurrenceStrip = ({ task }: { task: Task }) => {
   const next = pending?.next ?? task.scheduled
   const done = occurrences.filter(({ outcome }) => outcome === OccurrenceOutcome.DONE).length
   const summary = occurrences.length === 0 ? "Nothing done yet" : `${done} of the last ${occurrences.length} done`
+  const due = next !== undefined && next <= today ? next : undefined
   return (
     <section className={styles.strip} aria-label="History" data-testid={occurrenceStripTestIds.strip}>
       <div className={styles.heading}>
         <h2 className={styles.title}>History</h2>
-        <span className={styles.summary}>{next ? `${summary} · next ${formatNearDay(next, today)}` : summary}</span>
+        <span className={styles.summary}>
+          {next ? `${summary} · ${due === undefined ? "next" : "due"} ${formatNearDay(next, today)}` : summary}
+        </span>
       </div>
-      <ol className={styles.days}>
-        {occurrences.map(({ key, ...day }) => (
-          <Day key={key} {...day} today={today} />
-        ))}
-        {next && <Day date={next} outcome="NEXT" today={today} />}
-      </ol>
+      {(occurrences.length > 0 || due !== undefined) && (
+        <ol className={styles.days}>
+          {occurrences.map(({ key, ...day }) => (
+            <Day key={key} {...day} today={today} />
+          ))}
+          {due !== undefined && <Day date={due} outcome="DUE" today={today} />}
+        </ol>
+      )}
     </section>
   )
 }

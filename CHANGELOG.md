@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Changed
+
+- **A repeating task's History no longer shows an empty square for a day still to come.** Once today's is done, the strip ends with it, and the summary says when it's next ("next tomorrow"). The empty square shows only for an occurrence that's due, today or overdue, and the summary then says "due today".
+
 ## 0.17.1 (2026-12-10)
 
 ### Fixed
