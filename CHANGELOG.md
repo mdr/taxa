@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.18.0 (2026-12-10)
+
 ### New
 
 - **An event's place links to Google Maps.** Beside the place on an event's page, "Map" opens a Google Maps search for it in a new tab; on Today, the place itself is the link, and `taxa event show` makes it one where the terminal can. A place with a web address in it, such as a link to join a call, links to that instead ("Open link"). Nothing goes to Google until you follow the link.
