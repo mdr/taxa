@@ -15,6 +15,7 @@ import { eq, sql } from "drizzle-orm"
 import { taskId, type DomainId, type TaskId } from "@taxa/shared/ids"
 import { activity, comments, domainMembers, occurrences, tasks } from "../database/schema.ts"
 import { clearOldBin } from "../tasks/task-purge.ts"
+import { purge } from "../tasks/purging.ts"
 import type { Database } from "../database/database.ts"
 import { createLogger, type LogRecord } from "@taxa/shared/telemetry/log"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
@@ -210,6 +211,15 @@ export class InProcessServer {
 
   clearOldBin(): Promise<number> {
     return clearOldBin(this.#database.db, this.#logger, this.clock.now())
+  }
+
+  /**
+   * Deletes these tasks for good, as emptying the bin does once it's found
+   * them there: a restore can land between the finding and the deleting.
+   * Answers those it deleted.
+   */
+  purge(ids: readonly TaskId[]): Promise<TaskId[]> {
+    return this.#database.db.transaction((tx) => purge(tx, ids, this.clock.now()))
   }
 
   /** What's stored of a task and its log, seen or not: to check what deleting it for good left. */

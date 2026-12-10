@@ -6,6 +6,12 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **Emptying the bin no longer deletes a task restored a moment before.** If a task was restored while the bin was being emptied, it could be deleted for good anyway; now it's left as it is.
+- **Undoing making a checklist item a task keeps the task if someone's commented on it.** The undo used to delete the task and its comments with it; now it's refused, as it already was when the task itself had changed.
+- **Two tag renames at the same moment can't lose either.** Renaming red to blue while blue was being renamed to red could leave the tasks mixed up; renames now happen one after the other.
+
 ## 0.17.0 (2026-12-05)
 
 ### New

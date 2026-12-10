@@ -47,9 +47,13 @@ export const emptyBin = async (db: Db, log: ServerLogger, caller: Caller, now: I
       inbox: undefined,
       deleted: true
     })
-    const ids = found.map(({ row }) => row.id)
-    await purge(tx, ids, now)
-    return ids.length
+    return (
+      await purge(
+        tx,
+        found.map(({ row }) => row.id),
+        now
+      )
+    ).length
   })
   if (purged > 0) log.info(LOG_CODES.bin.emptied, "emptied the bin", { ...callerFields(caller), count: purged })
   return purged
@@ -75,12 +79,13 @@ export const clearOldBin = async (db: Db, log: ServerLogger, now: Instant): Prom
         )
       )
       .for("update")
-    await purge(
-      tx,
-      old.map(({ id }) => id),
-      now
-    )
-    return old.length
+    return (
+      await purge(
+        tx,
+        old.map(({ id }) => id),
+        now
+      )
+    ).length
   })
   if (purged > 0) log.info(LOG_CODES.bin.cleared, "cleared old tasks out of the bin", { count: purged })
   return purged

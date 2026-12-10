@@ -35,6 +35,21 @@ describe("the bin", () => {
     expect((await matt.client.tasks({ deleted: "true" })).map(({ ref }) => ref)).toEqual([tap.ref])
   })
 
+  it("leaves a task restored after emptying the bin found it there", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Home", "H")
+    const tap = await matt.addTask("Fix the tap", { domain: "H" })
+    const shed = await matt.addTask("Clear the shed", { domain: "H" })
+    await matt.client.deleteTask(tap.ref)
+    await matt.client.deleteTask(shed.ref)
+    await matt.client.restoreTask(tap.ref)
+
+    expect(await server.purge([tap.id, shed.id])).toEqual([shed.id])
+    const kept = await matt.client.task(tap.ref)
+    expect([kept.title, kept.deletedAt]).toEqual(["Fix the tap", undefined])
+    expect((await server.stored(tap.id)).title).toBe("Fix the tap")
+  })
+
   it("empties the bin of what each person can see, and nothing else", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

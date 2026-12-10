@@ -193,6 +193,21 @@ describe("checklists", () => {
     expect(shown(await matt.client.task(giving.ref))).toEqual(["  Oxfam → P-2"])
   })
 
+  it("won't undo making an item a task once someone's commented on that task", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Personal", "P")
+    const claude = await matt.agent("Claude Code")
+    const giving = await matt.addTask("Move charitable giving", { domain: "P", checklist: ["Oxfam"] })
+    const made = await matt.client.changeChecklist(giving.ref, {
+      type: ChecklistChangeType.MAKE_TASK,
+      item: itemId(giving, "Oxfam")
+    })
+    await claude.client.addComment("P-2", { body: "The form's on their website" })
+    await expectProblem(matt.client.undoTask(giving.ref, made.version), ProblemType.VERSION_CONFLICT)
+    expect((await matt.client.task("P-2")).deletedAt).toBeUndefined()
+    expect((await matt.client.comments("P-2")).map(({ body }) => body)).toEqual(["The form's on their website"])
+  })
+
   it("starts again each time a repeating task comes round", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
