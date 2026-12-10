@@ -1,7 +1,9 @@
 import { addDays, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { Firmness, WhenKind, type Event } from "@taxa/shared/events/event"
 import { FIRMNESS_TEXT, timeOfDayText } from "@taxa/shared/events/event-text"
-import { CalendarDays } from "lucide-react"
+import { placeLink, PlaceLinkKind } from "@taxa/shared/events/place-link"
+import { CalendarDays, ExternalLink } from "lucide-react"
+import { Fragment, type ReactNode } from "react"
 import { Link } from "wouter"
 import styles from "./TodayEvents.module.css"
 import { todayEventsTestIds } from "./TodayEventsTestIds.ts"
@@ -11,8 +13,31 @@ import { DAYS_AHEAD, daysAhead, eventDetail, todaysEvents } from "./today-events
 import { useToday } from "../dates/use-today.ts"
 import { useTasks } from "../tasks/task-queries.ts"
 
+/** Where it is, linked out to Google Maps, or to the web address it has in it; plain if neither. */
+const Place = ({ place }: { place: string }) => {
+  const link = placeLink(place)
+  if (!link) return place
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={styles.link}
+      title={link.kind === PlaceLinkKind.MAP ? "Open in Google Maps" : link.href}
+      data-testid={todayEventsTestIds.place}
+      data-track="TodayEvents.place"
+    >
+      {place}
+      <ExternalLink size={11} className={styles.out} aria-hidden />
+    </a>
+  )
+}
+
 const EventRow = ({ event, today }: { event: Event; today: IsoDate }) => {
-  const detail = eventDetail(event, today)
+  const { dayOf, place, addedBy } = eventDetail(event, today)
+  const detail: ReactNode[] = [dayOf, place === undefined ? undefined : <Place place={place} />, addedBy].filter(
+    (part) => part !== undefined
+  )
   const loose = event.firmness === Firmness.LOOSE
   return (
     <li
@@ -33,9 +58,14 @@ const EventRow = ({ event, today }: { event: Event; today: IsoDate }) => {
           {loose && " "}
           {loose && <span className={styles.loose}>{FIRMNESS_TEXT[Firmness.LOOSE]}</span>}
         </span>
-        {detail !== "" && (
+        {detail.length > 0 && (
           <span className={styles.detail} data-testid={todayEventsTestIds.detail}>
-            {detail}
+            {detail.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && " · "}
+                {part}
+              </Fragment>
+            ))}
           </span>
         )}
       </span>

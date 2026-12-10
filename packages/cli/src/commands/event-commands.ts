@@ -36,7 +36,7 @@ const domainNamer = async (context: CommandContext): Promise<(id: string) => str
 const showEvent = async (context: CommandContext, event: Event, heading?: string): Promise<void> => {
   const domainName = await domainNamer(context)
   print(context, event, () => {
-    const card = eventCard(event, domainName(event.domainId), context.today(), context.io.timeZone)
+    const card = eventCard(event, domainName(event.domainId), context.today(), context.io.timeZone, context.style)
     return heading === undefined ? card : `${heading}\n\n${card}`
   })
 }

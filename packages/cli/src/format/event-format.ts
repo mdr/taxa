@@ -3,7 +3,9 @@ import { addDays, daysBetween, type IsoDate, type TimeZone } from "@taxa/shared/
 import { daysOf, Firmness, type Event } from "@taxa/shared/events/event"
 import { FIRMNESS_TEXT, timeOfDayText, whenText } from "@taxa/shared/events/event-text"
 import { actorText } from "@taxa/shared/identity/actor-text"
+import { placeLink } from "@taxa/shared/events/place-link"
 import { localTime } from "./local-time.ts"
+import { PLAIN, type Style } from "./style.ts"
 
 /** The width of the time column: `10:00–14:00`. */
 const TIME_WIDTH = 11
@@ -31,12 +33,24 @@ export const eventDays = (events: readonly Event[], from: IsoDate, to: IsoDate, 
     : blocks.join("\n\n")
 }
 
+/** Where it is, as a link the terminal can open, to Google Maps or the web address in it, where it can. */
+const placeText = (place: string, style: Style): string => {
+  const link = placeLink(place)
+  return link ? style.link(link.href, style.cyan(place)) : place
+}
+
 /** Everything about an event, as `taxa event show` shows it. */
-export const eventCard = (event: Event, domainName: string | undefined, today: IsoDate, timeZone: TimeZone): string =>
+export const eventCard = (
+  event: Event,
+  domainName: string | undefined,
+  today: IsoDate,
+  timeZone: TimeZone,
+  style: Style = PLAIN
+): string =>
   [
     `${event.ref}  ${event.title}`,
     [whenText(event.when, today), FIRMNESS_TEXT[event.firmness], domainName].filter(Boolean).join(" · "),
-    ...(event.place === undefined ? [] : [`Where: ${event.place}`]),
+    ...(event.place === undefined ? [] : [`Where: ${placeText(event.place, style)}`]),
     ...(event.source === undefined ? [] : [`From: ${event.source}`]),
     `Added by ${actorText(event.addedBy)}, ${localTime(event.createdAt, timeZone)}`,
     ...(event.deletedAt === undefined ? [] : [`Deleted: taxa restore ${event.ref} brings it back`]),

@@ -34,9 +34,10 @@ describe("today's events", () => {
   })
 
   it("says which day of several it is, where it is, and which agent added it", () => {
-    expect(eventDetail(event("Trip", days("2026-12-01", "2026-12-03"), { place: "Edinburgh" }), TODAY)).toBe(
-      "day 2 of 3 · Edinburgh"
-    )
+    expect(eventDetail(event("Trip", days("2026-12-01", "2026-12-03"), { place: "Edinburgh" }), TODAY)).toEqual({
+      dayOf: "day 2 of 3",
+      place: "Edinburgh"
+    })
     expect(
       eventDetail(
         event("Parcel", at(TODAY, "10:00"), {
@@ -47,8 +48,8 @@ describe("today's events", () => {
         }),
         TODAY
       )
-    ).toBe("added by Claude Code for Matt")
-    expect(eventDetail(event("Talk", at(TODAY, "19:00")), TODAY)).toBe("")
+    ).toEqual({ addedBy: "added by Claude Code for Matt" })
+    expect(eventDetail(event("Talk", at(TODAY, "19:00")), TODAY)).toEqual({})
   })
 
   it("brings the next six days in brief: events as they start, then what's due", () => {

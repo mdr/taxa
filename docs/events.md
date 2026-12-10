@@ -41,6 +41,11 @@ Title, optional notes and place, a domain, and two independent properties:
   - **loose**: might happen, good to know (a delivery window, "the engineer
     may ring Thursday", "parcel sometime this week").
 
+- **Place** links out: to the web address it has in it, if any (a link to
+  join a call), otherwise to a Google Maps search for the text, on the
+  event's page ("Map"), in Today's events and in `taxa event show`. Nothing
+  is sent to Google until the link is followed. No embedded map.
+
 So a delivery window is a loose timed event, and a note for a day is a
 loose day event; neither needs a type of its own.
 

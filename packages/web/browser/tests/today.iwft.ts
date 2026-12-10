@@ -124,6 +124,7 @@ test("Today shows what's happening today, and the days ahead in brief", async ({
     "10:00–14:00 | Parcel might happen | added by Claude Code for Matt | loose",
     "16:30–17:00 | Haircut | The Cutting Room | firm"
   ])
+  await today.events.expectPlaceLink("Haircut", "https://www.google.com/maps/search/?api=1&query=The%20Cutting%20Room")
   await today.events.expectAhead(["Thu Botany talk 19:00", "Fri Renew the insurance due", "Sat Mum visiting"])
   await today.expectAccessible()
 

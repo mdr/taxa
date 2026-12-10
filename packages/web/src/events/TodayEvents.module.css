@@ -132,3 +132,9 @@
 .link:hover {
   text-decoration-color: currentcolor;
 }
+
+/* Marks a link out of Taxa, apart from the title's, which goes to the event. */
+.out {
+  margin-left: 0.2rem;
+  vertical-align: -1px;
+}

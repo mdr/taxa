@@ -14,6 +14,14 @@ export class TodayEvents extends PageObject {
     this.#page = page
   }
 
+  /** Where an event happening today is, linked out to this. */
+  async expectPlaceLink(title: string, href: string): Promise<void> {
+    const event = this.#page
+      .getByTestId(todayEventsTestIds.event)
+      .filter({ has: this.#page.getByTestId(todayEventsTestIds.title).getByText(title, { exact: true }) })
+    await expect(event.getByTestId(todayEventsTestIds.place)).toHaveAttribute("href", href)
+  }
+
   /** What's happening today, in order, each as `when | title | detail`, and whether it's firm or loose. */
   async expectHappening(events: string[]): Promise<void> {
     const shown = async (): Promise<string[]> =>

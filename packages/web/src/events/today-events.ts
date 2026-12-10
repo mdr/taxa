@@ -15,15 +15,24 @@ const dayOfText = (event: Event, day: IsoDate): string | undefined => {
   return first === last ? undefined : `day ${daysBetween(first, day) + 1} of ${daysBetween(first, last) + 1}`
 }
 
-/** What's worth knowing besides its title and time: where it is, and who added it if not you. */
-export const eventDetail = (event: Event, day: IsoDate): string =>
-  [
-    dayOfText(event, day),
-    event.place,
-    event.addedBy.agent === undefined ? undefined : `added by ${actorText(event.addedBy)}`
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ")
+/** What's worth knowing besides its title and time, each part there if it has one. */
+export interface EventDetail {
+  /** `day 2 of 3`. */
+  dayOf?: string
+  place?: string
+  /** `added by Claude Code for Matt`, when not added by you. */
+  addedBy?: string
+}
+
+/** What's worth knowing besides its title and time: which of its days, where it is, and who added it if not you. */
+export const eventDetail = (event: Event, day: IsoDate): EventDetail => {
+  const dayOf = dayOfText(event, day)
+  return {
+    ...(dayOf !== undefined && { dayOf }),
+    ...(event.place !== undefined && { place: event.place }),
+    ...(event.addedBy.agent !== undefined && { addedBy: `added by ${actorText(event.addedBy)}` })
+  }
+}
 
 /** An event as the strip says it: `Botany talk 19:00`, or the title alone for whole days. */
 const briefly = (event: Event): string =>

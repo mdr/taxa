@@ -2,6 +2,8 @@ import { expect } from "@playwright/test"
 import { Firmness, WhenKind, type Event } from "@taxa/shared/events/event"
 import { test } from "../fixtures/taxa-fixture.ts"
 
+const MAPS = "https://www.google.com/maps/search/?api=1&query="
+
 // Monday 5 January.
 const THURSDAY_EVENING = { kind: WhenKind.TIME, date: "2026-01-08", start: "19:00", end: "20:30" } as const
 
@@ -30,6 +32,7 @@ test("an event's page, reached from Today, shows everything about it", async ({ 
   await talk.expectWhen("Thu 8 Jan, 19:00–20:30")
   await talk.expectFirmness("Firm")
   await talk.expectPlace("Village Hall")
+  await talk.expectPlaceLink({ text: "Map", href: `${MAPS}Village%20Hall` })
   await talk.expectDomain("Work")
   await talk.expectSource("Email: Winter programme")
   await talk.expectAddedBy("Claude Code for Matt")
@@ -44,6 +47,7 @@ test("an event's page, reached from Today, shows everything about it", async ({ 
   await parcel.expectWhen("Mon 5 Jan, 10:00–14:00")
   await parcel.expectFirmness("Might happen")
   await parcel.expectPlace("Where")
+  await parcel.expectPlaceLink(undefined)
   await parcel.expectAddedBy("Matt")
   await parcel.expectAccessible()
 })
@@ -61,6 +65,8 @@ test("editing an event on its page, each change in its timeline", async ({ taxa 
   await talk.expectWhen("Fri 9 Jan, 18:30")
   await talk.toggleFirmness("Might happen")
   await talk.expectFirmness("Might happen")
+  await talk.setPlace("Zoom https://zoom.us/j/1")
+  await talk.expectPlaceLink({ text: "Open link", href: "https://zoom.us/j/1" })
   await talk.setPlace("Village Hall")
   await talk.expectPlace("Village Hall")
   await talk.moveToDomain("Work")
@@ -72,6 +78,7 @@ test("editing an event on its page, each change in its timeline", async ({ taxa 
     "Matt renamed it “Botany talk”",
     "Matt moved it to Fri 9 Jan, 18:30",
     "Matt marked it as might happen",
+    "Matt set the place to “Zoom https://zoom.us/j/1”",
     "Matt set the place to “Village Hall”",
     "Matt moved it to Work",
     "Matt changed the notes"

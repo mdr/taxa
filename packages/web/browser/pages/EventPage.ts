@@ -120,6 +120,18 @@ export class EventPage extends PageObject {
     await expect(this.#id(placePropertyTestIds.place)).toHaveText(place)
   }
 
+  /** The link out beside the place, as its text and where it goes, opening in a new tab; or none. */
+  async expectPlaceLink(link: { text: string; href: string } | undefined): Promise<void> {
+    const out = this.#id(placePropertyTestIds.link)
+    if (link === undefined) {
+      await expect(out).toHaveCount(0)
+      return
+    }
+    await expect(out).toHaveText(link.text)
+    await expect(out).toHaveAttribute("href", link.href)
+    await expect(out).toHaveAttribute("target", "_blank")
+  }
+
   /** Moves it to another domain, by name. */
   async moveToDomain(name: string): Promise<void> {
     await this.#id(eventPropertiesTestIds.domain).click()

@@ -8,6 +8,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
+- **An event's place links to Google Maps.** Beside the place on an event's page, "Map" opens a Google Maps search for it in a new tab; on Today, the place itself is the link, and `taxa event show` makes it one where the terminal can. A place with a web address in it, such as a link to join a call, links to that instead ("Open link"). Nothing goes to Google until you follow the link.
 - **Hidden until brings a task back to decide on.** Park an idea out of sight with Hidden until (H on its page, now with quick choices from tomorrow to a year), say in Someday. On that day it's back on Today, under Might want attention, saying "Back from hiding", every day until you answer: + Today, or under ⋯ Soon, Keep in Someday (or wherever it is), Hide again… or Drop. Changing when it's for anywhere answers it too. Hidden-until dates already past are cleared by the upgrade, so they don't all come back at once.
 - **Hidden tasks can be seen in their lists.** Each list ends with "2 hidden until later" when it has any; it opens to show them, soonest back first, each saying until when. The list's filter and search apply to them.
 

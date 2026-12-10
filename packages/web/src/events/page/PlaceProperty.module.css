@@ -4,3 +4,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Out to the map or the link: quiet, and close to the place it's for. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.35rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
