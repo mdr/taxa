@@ -1,7 +1,8 @@
 import { Extension } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
+import { EDIT_CLICK } from "./link-keys.ts"
 
 /** `P-52`, or `p-52` as it's often typed, not inside a longer word such as `COVID-19-B`. */
 const REF = /(?<![\w-])([A-Za-z]{1,5})-([1-9]\d*)(?![\w-])/g
@@ -29,8 +30,6 @@ const taskPath = (ref: string): string => `/tasks/${ref}`
 const isLiteral = (node: ProseMirrorNode, inCode: boolean): boolean =>
   inCode || node.marks.some((mark) => mark.type.name === "link" || mark.type.spec.code === true)
 
-const FOLLOW_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl"
-
 const refDecorations = (doc: ProseMirrorNode, prefixes: ReadonlySet<string>, editing: boolean): DecorationSet => {
   if (prefixes.size === 0) return DecorationSet.empty
   const decorations: Decoration[] = []
@@ -38,19 +37,24 @@ const refDecorations = (doc: ProseMirrorNode, prefixes: ReadonlySet<string>, edi
     if (!node.isText || isLiteral(node, parent?.type.spec.code === true)) return
     for (const { from, to, ref } of taskRefsIn(node.text ?? "", prefixes))
       decorations.push(
-        Decoration.inline(position + from, position + to, {
-          nodeName: "a",
-          href: taskPath(ref),
-          "data-task-ref": ref,
-          ...(editing ? { title: `${FOLLOW_KEY}-click to open ${ref}` } : {})
-        })
+        Decoration.inline(
+          position + from,
+          position + to,
+          {
+            nodeName: "a",
+            href: taskPath(ref),
+            "data-task-ref": ref,
+            ...(editing ? { title: `Open ${ref} · ${EDIT_CLICK} to edit` } : {})
+          },
+          { ref }
+        )
       )
   })
   return DecorationSet.create(doc, decorations)
 }
 
 export interface TaskRefLinksOptions {
-  /** In an editor, where a click places the cursor and ⌘ or Ctrl-click follows, as the hint says. */
+  /** In an editor, which follows a ref itself (see `LinkClicks`), and says how to edit one. */
   editing: boolean
   /** The prefixes of the reader's domains, read when drawing. */
   prefixes: () => ReadonlySet<string>
@@ -58,14 +62,17 @@ export interface TaskRefLinksOptions {
   follow: (path: string) => void
 }
 
-/** Shown for a ref clicked as a link is: plainly when only being read, with ⌘ or Ctrl while editing. */
-const follows = (view: EditorView, event: MouseEvent): boolean => {
-  if (event.button !== 0 || event.shiftKey || event.altKey) return false
-  const modified = event.metaKey || event.ctrlKey
-  return view.editable ? modified : !modified
-}
+/** Followed by a plain click where only being read; an editor follows its own (see `LinkClicks`). */
+const follows = (view: EditorView, event: MouseEvent): boolean =>
+  !view.editable && event.button === 0 && !(event.shiftKey || event.altKey || event.metaKey || event.ctrlKey)
 
 const KEY = new PluginKey("taskRefLinks")
+
+/** The ref drawn at a position in the document, if any: `P-52`. */
+export const refAt = (state: EditorState, position: number): string | undefined =>
+  (KEY.getState(state) as DecorationSet | undefined)
+    ?.find(position, position, (spec: { ref?: string }) => spec.ref !== undefined)
+    .map((decoration) => (decoration.spec as { ref: string }).ref)[0]
 
 /** Redraws refs when the reader's domains change; dispatched on the editor's view. */
 export const REDRAW_REFS = "taskRefLinks.redraw"

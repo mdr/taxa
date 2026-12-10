@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import { commentCardTestIds } from "../../../src/tasks/comments/CommentCardTestIds.ts"
 import { linkBarTestIds } from "../../../src/notes/LinkBarTestIds.ts"
 import { linkFormTestIds } from "../../../src/notes/LinkFormTestIds.ts"
@@ -49,9 +49,49 @@ export class TaskLinks extends PageObject {
     await expect(this.#page.getByTestId(notesEditorTestIds.editor)).toBeFocused()
   }
 
-  /** Clicks a link in the formatted notes, which puts the cursor in it rather than following it. */
-  async clickNotesLink(text: string): Promise<void> {
-    await this.#page.getByTestId(notesEditorTestIds.editor).getByRole("link", { name: text }).click()
+  /** ⌥ or Alt-clicks a link in the formatted notes, which puts the cursor in it, to edit it, rather than following it. */
+  async placeCursorInNotesLink(text: string): Promise<void> {
+    await this.#notesLink(text).click({ modifiers: ["Alt"] })
+    await expect(this.#page.getByTestId(linkBarTestIds.bar)).toBeVisible()
+  }
+
+  /** Clicks a link in the notes, which opens it in a new tab, leaving the notes as they were: not being written. */
+  async followNotesLink(text: string, href: string): Promise<void> {
+    await this.#opensInNewTab(href, () => this.#notesLink(text).click())
+    await expect(this.#page.getByTestId(notesEditorTestIds.editor)).not.toBeFocused()
+    await expect(this.#page.getByTestId(linkBarTestIds.bar)).toHaveCount(0)
+  }
+
+  /** Puts the cursor in a link with ⌥-click, then follows it with ⌥Enter. */
+  async followNotesLinkByKeyboard(text: string, href: string): Promise<void> {
+    await this.placeCursorInNotesLink(text)
+    await this.#opensInNewTab(href, () => this.#page.keyboard.press("Alt+Enter"))
+  }
+
+  /** Drags from inside a link to the end of its line, which selects text including what's after it, and opens nothing. */
+  async selectFromNotesLink(text: string, selected: string): Promise<void> {
+    const opened: string[] = []
+    this.#page.context().on("page", (page) => opened.push(page.url()))
+    const box = (await this.#notesLink(text).boundingBox())!
+    const editor = (await this.#page.getByTestId(notesEditorTestIds.editor).boundingBox())!
+    await this.#page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await this.#page.mouse.down()
+    await this.#page.mouse.move(editor.x + editor.width - 4, box.y + box.height / 2, { steps: 8 })
+    await this.#page.mouse.up()
+    await expect.poll(() => this.#page.evaluate(() => String(window.getSelection()))).toContain(selected)
+    expect(opened).toEqual([])
+  }
+
+  #notesLink(text: string): Locator {
+    return this.#page.getByTestId(notesEditorTestIds.editor).getByRole("link", { name: text })
+  }
+
+  /** Something done opens an address in a new tab, answered here rather than by the web. */
+  async #opensInNewTab(href: string, act: () => Promise<void>): Promise<void> {
+    await this.#page.context().route(href, (route) => route.fulfill({ body: "Elsewhere", contentType: "text/plain" }))
+    const [opened] = await Promise.all([this.#page.waitForEvent("popup"), act()])
+    await expect(opened).toHaveURL(href)
+    await opened.close()
   }
 
   async expectNotesLink(text: string, href: string): Promise<void> {
@@ -78,13 +118,9 @@ export class TaskLinks extends PageObject {
     await expect(this.#page.getByTestId(linkBarTestIds.bar)).toHaveCount(0)
   }
 
-  /** Follows a task's ref in the notes: with ⌘ or Ctrl, as a plain click there places the cursor. */
+  /** Follows a task's ref in the notes with a click, as for any link. */
   async openRefInNotes(ref: string): Promise<void> {
-    const link = this.#page.getByTestId(notesEditorTestIds.editor).locator(`a[data-task-ref="${ref}"]`)
-    const here = this.#page.url()
-    await link.click()
-    await expect(this.#page).toHaveURL(here)
-    await link.click({ modifiers: ["ControlOrMeta"] })
+    await this.#page.getByTestId(notesEditorTestIds.editor).locator(`a[data-task-ref="${ref}"]`).click()
   }
 
   /** Follows a task's ref in a comment, where a plain click does. */

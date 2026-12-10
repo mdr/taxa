@@ -1,12 +1,15 @@
+import { getMarkRange } from "@tiptap/core"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import { Placeholder } from "@tiptap/extensions"
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react"
+import { useLocation } from "wouter"
 import styles from "./MarkdownEditor.module.css"
 import prose from "../prose.module.css"
 import { NotesToolbar } from "../NotesToolbar.tsx"
 import { LinkBar } from "../LinkBar.tsx"
 import { LinkForm } from "../LinkForm.tsx"
-import { isWebAddress } from "../link-address.ts"
+import { followLink, LinkClicks, linkAtCursor } from "../link-clicks.ts"
+import { EDIT_KEYS_SPOKEN, OPEN_KEYS_SPOKEN } from "../link-keys.ts"
 import { applyLink, linkDraftAt, removeLink, type LinkDraft } from "../notes-links.ts"
 import { documentToNotes, notesToDocument, NOTES_EXTENSIONS } from "../notes-markdown.ts"
 import { NotesMode } from "../notes-mode.ts"
@@ -75,6 +78,21 @@ const useAutoHeight = (text: string, least: number) => {
   return field
 }
 
+/** The gap between a link's line and its bar, in pixels. */
+const BAR_GAP = 4
+
+/**
+ * Puts a link's bar under the line where the link starts, within the editor's
+ * width, or above that line if there's no room below it on screen.
+ */
+const placeUnder = (bar: HTMLElement, root: HTMLElement, link: { left: number; top: number; bottom: number }) => {
+  const box = root.getBoundingClientRect()
+  const left = Math.max(0, Math.min(link.left - box.left, box.width - bar.offsetWidth))
+  const fitsBelow = link.bottom + BAR_GAP + bar.offsetHeight <= window.innerHeight
+  bar.style.left = `${left}px`
+  bar.style.top = `${fitsBelow ? link.bottom - box.top + BAR_GAP : link.top - box.top - BAR_GAP - bar.offsetHeight}px`
+}
+
 /**
  * Markdown, written formatted with a toolbar and links, or as its source.
  * What's written, and when it's saved, belong to whoever shows it.
@@ -89,9 +107,13 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
   const openLinkForm = useRef<() => void>(() => undefined)
   const current = useRef<Editor | undefined>(undefined)
   const pressingEnter = useRef(false)
-  const refLinks = useTaskRefLinks({ editing: true, onFollow: () => latest.current.onFollowLink?.() })
+  const refLinks = useTaskRefLinks({ editing: true })
+  const [, navigate] = useLocation()
+  const following = useRef({ navigate, onFollow: () => latest.current.onFollowLink?.() })
+  following.current.navigate = navigate
+  const [linkClicks] = useState(() => LinkClicks.configure({ following: () => following.current }))
   const editor = useEditor({
-    extensions: [...NOTES_EXTENSIONS, refLinks, Placeholder.configure({ placeholder })],
+    extensions: [...NOTES_EXTENSIONS, refLinks, linkClicks, Placeholder.configure({ placeholder })],
     content: notesToDocument(shown.notes),
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -104,6 +126,15 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
       },
       handleKeyDown: (view, event) => {
         if (pressingEnter.current) return false
+        // ⌥ or Alt+Enter follows the link the cursor is on, before Enter can send a comment.
+        if (event.key === "Enter" && event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+          const link = linkAtCursor(view.state)
+          if (link) {
+            event.preventDefault()
+            followLink(link, false, following.current)
+            return true
+          }
+        }
         if (event.key === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
           event.preventDefault()
           openLinkForm.current()
@@ -118,20 +149,6 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
             pressingEnter.current = false
           }
         })
-      },
-      // A link isn't followed by a click, which places the cursor to edit it, but by ⌘-click.
-      handleClick: (view, position, event) => {
-        if (!(event.metaKey || event.ctrlKey)) return false
-        const link = view.state.doc
-          .resolve(position)
-          .marks()
-          .find((mark) => mark.type.name === "link")
-        if (!link) return false
-        const href = String(link.attrs["href"])
-        if (isWebAddress(href)) window.open(href, "_blank", "noopener,noreferrer")
-        else window.location.assign(href)
-        latest.current.onFollowLink?.()
-        return true
       }
     },
     onUpdate: ({ editor: updated }) => {
@@ -149,6 +166,20 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
     editor,
     selector: ({ editor: now }) =>
       now.isFocused && now.isActive("link") ? String(now.getAttributes("link")["href"] ?? "") : undefined
+  })
+  // Where the link the cursor is on starts, for its bar to sit under.
+  const linkStart = useEditorState({
+    editor,
+    selector: ({ editor: now }) =>
+      now.isFocused && now.isActive("link")
+        ? (getMarkRange(now.state.selection.$from, now.schema.marks["link"]!)?.from ?? now.state.selection.from)
+        : undefined
+  })
+  const root = useRef<HTMLElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!bar.current || !root.current || linkStart === undefined) return
+    placeUnder(bar.current, root.current, editor.view.coordsAtPos(linkStart))
   })
   const closeLinkForm = (): void => {
     setLinking(undefined)
@@ -178,7 +209,12 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
   }, [editor, shown, mode])
 
   return (
-    <section className={`${styles.root} ${boxed ? styles.boxed : ""}`} aria-label={label} data-testid={testIds.root}>
+    <section
+      ref={root}
+      className={`${styles.root} ${boxed ? styles.boxed : ""}`}
+      aria-label={label}
+      data-testid={testIds.root}
+    >
       <div className={styles.header}>
         {mode === NotesMode.RICH && <NotesToolbar editor={editor} onLink={() => openLinkForm.current()} />}
         <button
@@ -209,8 +245,13 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
       )}
       <EditorContent editor={editor} hidden={mode !== NotesMode.RICH} />
       {mode === NotesMode.RICH && !linking && linkHere !== undefined && (
-        <LinkBar href={linkHere} onEdit={() => openLinkForm.current()} onRemove={() => removeLink(editor)} />
+        <LinkBar ref={bar} href={linkHere} onEdit={() => openLinkForm.current()} onRemove={() => removeLink(editor)} />
       )}
+      <div className={styles.announce} aria-live="polite">
+        {mode === NotesMode.RICH && !linking && linkHere !== undefined
+          ? `Link, ${linkHere}. ${OPEN_KEYS_SPOKEN} opens, ${EDIT_KEYS_SPOKEN} edits`
+          : ""}
+      </div>
       {mode === NotesMode.MARKDOWN && (
         <textarea
           ref={sourceField}

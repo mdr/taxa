@@ -85,7 +85,7 @@ test("links in notes, with their own text, added, followed, changed and removed"
       "Read the [manual](https://example.com/manual) first, then ask on https://forum.example.com or [the shop](https://shop.example.com)"
   })
 
-  await detail.links.clickNotesLink("manual")
+  await detail.links.placeCursorInNotesLink("manual")
   await detail.links.expectLinkBar("https://example.com/manual")
   await detail.expectAccessible()
   await detail.links.editLinkFromBar()
@@ -99,7 +99,7 @@ test("links in notes, with their own text, added, followed, changed and removed"
       "Read the [fitting guide](https://example.com/guide) first, then ask on https://forum.example.com or [the shop](https://shop.example.com)"
   })
 
-  await detail.links.clickNotesLink("the shop")
+  await detail.links.placeCursorInNotesLink("the shop")
   await detail.links.expectLinkBar("https://shop.example.com")
   await detail.links.removeLinkFromBar()
   await detail.leaveNotes()
@@ -108,13 +108,30 @@ test("links in notes, with their own text, added, followed, changed and removed"
       "Read the [fitting guide](https://example.com/guide) first, then ask on https://forum.example.com or the shop"
   })
 
-  await detail.links.clickNotesLink("fitting guide")
+  await detail.links.placeCursorInNotesLink("fitting guide")
   await detail.links.openLinkForm("keyboard")
   await detail.links.cancelLinkFormWithEscape()
   await detail.leaveNotes()
   await detail.expectNotesMarkdown(
     "Read the [fitting guide](https://example.com/guide) first, then ask on https://forum.example.com or the shop"
   )
+})
+
+test("a link in notes opens with a click, and is changed with ⌥-click or the keyboard", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Look at the shop", {
+    domain: "H",
+    notes: "Shop: [Dave's shop](https://shop.example.com/dave) for the new album"
+  })
+  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+
+  await detail.links.followNotesLink("Dave's shop", "https://shop.example.com/dave")
+  await detail.links.followNotesLinkByKeyboard("Dave's shop", "https://shop.example.com/dave")
+  await detail.links.expectLinkBar("https://shop.example.com/dave")
+  await detail.expectAccessible()
+  await detail.leaveNotes()
+  await detail.links.selectFromNotesLink("Dave's shop", "shop for the new album")
+  await taxa.expectTask("H-1", { notes: "Shop: [Dave's shop](https://shop.example.com/dave) for the new album" })
 })
 
 test("a link in notes that opens a file in VS Code, as agents write them", async ({ taxa }) => {
@@ -124,7 +141,7 @@ test("a link in notes that opens a file in VS Code, as agents write them", async
   const detail = await (await taxa.openTab("Matt")).openTask("H-1")
 
   await detail.links.expectNotesLink("the letter", letter)
-  await detail.links.clickNotesLink("the letter")
+  await detail.links.placeCursorInNotesLink("the letter")
   await detail.links.expectLinkBar(letter, false)
 })
 
