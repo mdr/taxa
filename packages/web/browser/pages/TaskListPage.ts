@@ -398,6 +398,22 @@ export class TaskListPage extends PageObject {
     await this.#expectRows(this.#page.getByTestId(taskListPageTestIds.completed), tasks)
   }
 
+  /** Opens the tasks hidden until later, the line saying how many: `2 hidden until later`. */
+  async showHidden(count: string): Promise<void> {
+    const toggle = this.#page.getByTestId(taskListPageTestIds.showHidden)
+    await expect(toggle).toHaveText(count)
+    await toggle.click()
+  }
+
+  /** The hidden tasks shown, as `ref title`, soonest back first. */
+  async expectHidden(tasks: string[]): Promise<void> {
+    await this.#expectRows(this.#page.getByTestId(taskListPageTestIds.hidden), tasks)
+  }
+
+  async expectNothingHidden(): Promise<void> {
+    await expect(this.#page.getByTestId(taskListPageTestIds.showHidden)).toHaveCount(0)
+  }
+
   /** Shows what a search finds beyond the list. */
   async showElsewhere(count: string): Promise<void> {
     const toggle = this.#page.getByTestId(taskListPageTestIds.showElsewhere)

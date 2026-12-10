@@ -194,3 +194,43 @@ test("Matt adds events from Today: at a time, whole days, and ones that might ha
     .poll(async () => (await taxa.matt.client.events({ from: "2026-01-05", to: "2026-01-11" })).length)
     .toBe(3)
 })
+
+test("a task hidden until a day comes back on Today, to take up, keep or hide again", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Visit Kew", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-01-07" })
+  await taxa.matt.addTask("Try pottery", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-01-06" })
+  await taxa.matt.addTask("Learn Welsh", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-01-06" })
+  await taxa.matt.addTask("Plant tulips", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-03-01" })
+  await taxa.advance(2 * DAY)
+  const today = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Today"))
+
+  await today.attention.expectOffered([
+    "Try pottery: Back from hiding since Tue 6 Jan",
+    "Learn Welsh: Back from hiding since Tue 6 Jan",
+    "Visit Kew: Back from hiding today"
+  ])
+  await today.attention.planForToday("Visit Kew")
+  await today.expectTasks(["H-1 Visit Kew"])
+  await taxa.expectTask("H-1", { scheduled: "2026-01-07", horizon: undefined, start: undefined })
+
+  await today.attention.answer("Try pottery", "Keep in Someday")
+  await taxa.expectTask("H-2", { horizon: Horizon.SOMEDAY, start: undefined })
+  await today.attention.hideAgain("Learn Welsh", "In a month")
+  await taxa.expectTask("H-3", { horizon: Horizon.SOMEDAY, start: "2026-02-07" })
+  await today.attention.expectNothingOffered()
+})
+
+test("a list keeps its hidden tasks behind a line that says how many", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Plant tulips", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-03-01" })
+  await taxa.matt.addTask("Visit Kew", { domain: "H", horizon: Horizon.SOMEDAY, start: "2026-01-07" })
+  await taxa.matt.addTask("Learn Welsh", { domain: "H", horizon: Horizon.SOMEDAY })
+  const someday = await (await taxa.openTab("Matt")).openInbox().then((inbox) => inbox.sidebar.openList("Someday"))
+
+  await someday.expectTasks(["H-3 Learn Welsh"])
+  await someday.showHidden("2 hidden until later")
+  await someday.expectHidden(["H-2 Visit Kew", "H-1 Plant tulips"])
+  await someday.expectHighlights("Visit Kew", "Hidden until Wed 7 Jan")
+  await someday.search("tulips")
+  await someday.expectHidden(["H-1 Plant tulips"])
+})

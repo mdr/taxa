@@ -2,9 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { PageObject } from "./steps.ts"
 import { DayPlanPage } from "./DayPlanPage.ts"
 import { todayAttentionTestIds } from "../../src/days/TodayAttentionTestIds.ts"
+import { datePickerTestIds } from "../../src/dates/DatePickerTestIds.ts"
+import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 
-/** Each box's test ids: the same parts, named for it. */
-type AttentionBoxTestIds = Record<keyof typeof todayAttentionTestIds, string>
+/** Each box's test ids: the same parts, named for it; only Today's has answers for tasks back from hiding. */
+type AttentionBoxTestIds = Record<Exclude<keyof typeof todayAttentionTestIds, "answers">, string> & {
+  answers?: string
+}
 
 /** A box below Today of tasks it offers: what might want attention, or deadlines coming up. */
 export class TodayAttention extends PageObject {
@@ -44,6 +48,18 @@ export class TodayAttention extends PageObject {
   /** Plans one for today with its + Today. */
   async planForToday(title: string): Promise<void> {
     await this.#item(title).getByTestId(this.#ids.add).click()
+  }
+
+  /** Answers a task back from hiding from its ⋯: `Soon`, `Keep in Someday`, `Drop`. */
+  async answer(title: string, choice: string): Promise<void> {
+    await this.#item(title).getByTestId(this.#ids.answers!).click()
+    await this.#page.getByTestId(optionListTestIds.option).filter({ hasText: choice }).click()
+  }
+
+  /** Hides a task back from hiding again, for as long as a quick choice says: `In a month`. */
+  async hideAgain(title: string, choice: string): Promise<void> {
+    await this.answer(title, "Hide again…")
+    await this.#page.getByTestId(datePickerTestIds.shortcut).filter({ hasText: choice }).click()
   }
 
   /** Follows its link to the rest, which says this. */

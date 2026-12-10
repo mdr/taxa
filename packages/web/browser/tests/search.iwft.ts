@@ -42,12 +42,11 @@ test("a search shows what it finds beyond the list too, when asked", async ({ ta
 
   await home.search("tap")
   await home.expectTasks(["H-1 Fix the kitchen tap"])
-  await home.showElsewhere("3 more matches elsewhere")
-  await home.expectElsewhere([
-    "H-2 Replace the bath taps",
-    "W-3 Ask about the tap at the office",
-    "H-4 Call the plumber about the tap"
-  ])
+  // Hidden until later, it's this list's, so it's found among those hidden, not elsewhere.
+  await home.showHidden("1 hidden until later")
+  await home.expectHidden(["H-2 Replace the bath taps"])
+  await home.showElsewhere("2 more matches elsewhere")
+  await home.expectElsewhere(["W-3 Ask about the tap at the office", "H-4 Call the plumber about the tap"])
   await home.expectAccessible()
   await home.search("radiators")
   await home.expectNothingElsewhere()

@@ -1,5 +1,6 @@
 import type { z } from "zod"
 import { ActivityType } from "../../activity/activity.ts"
+import type { IsoDate } from "../../dates/plain-date.ts"
 import { ProblemType } from "../../api/problem.ts"
 import type { DomainId, TaskId } from "../../ids.ts"
 import { changesFromNothing } from "../../kinds/changes.ts"
@@ -9,6 +10,7 @@ import { appendedNotes } from "../notes-append.ts"
 import { OccurrenceOutcome } from "../repeat.ts"
 import { RenameTagRequestSchema, withoutTags, withTagRenamed, withTags } from "../tags.ts"
 import {
+  ClearableField,
   ChangeStatusRequestSchema,
   CreateTaskRequestSchema,
   RecordOccurrenceRequestSchema,
@@ -96,10 +98,26 @@ const update: ChangingOperation<TaskState, UpdateTask, ResolvedUpdate> = {
       }).state
       // Filed, it's out of the Inbox; put back, it's in the Inbox of whoever put it back.
       const filed = inbox === undefined ? edited : { ...edited, inboxUserId: inbox ? context.actor.userId : undefined }
-      return outcomeOf(state, repeating(state, filed, repeat, context.today))
+      const answered = answersBackFromHiding(state, request, context.today) ? { ...filed, start: undefined } : filed
+      return outcomeOf(state, repeating(state, answered, repeat, context.today))
     })
   }
 }
+
+const WHEN_FIELDS: readonly ClearableField[] = [ClearableField.SCHEDULED, ClearableField.HORIZON]
+
+/**
+ * Whether a change says when a task's for, of one back from hiding (its
+ * hidden-until date come, and not repeating, whose date moves with it): that
+ * answers whether to take it up, so it stops asking, unless the change also
+ * hides it again.
+ */
+const answersBackFromHiding = (state: TaskState, { set, clear }: ResolvedUpdate, today: IsoDate): boolean =>
+  state.start !== undefined &&
+  state.start <= today &&
+  state.repeat === undefined &&
+  set.start === undefined &&
+  (set.scheduled !== undefined || set.horizon !== undefined || clear.some((field) => WHEN_FIELDS.includes(field)))
 
 type ChangeStatus = z.infer<typeof ChangeStatusRequestSchema>
 

@@ -199,6 +199,22 @@ describe("listing tasks", () => {
     expect(await matt.client.tasks()).toHaveLength(1)
   })
 
+  it("takes a change of when to a task back from hiding as its answer, so it stops asking", async ({ server }) => {
+    const matt = await mattWithDomains(server)
+    const kew = await matt.addTask("Visit Kew", { domain: "M", horizon: Horizon.SOMEDAY, start: "2026-01-06" })
+    const welsh = await matt.addTask("Learn Welsh", { domain: "M", horizon: Horizon.SOMEDAY, start: "2026-02-01" })
+    const pottery = await matt.addTask("Try pottery", { domain: "M", horizon: Horizon.SOMEDAY, start: "2026-01-06" })
+    server.advance(24 * 60 * 60 * 1000)
+
+    expect((await matt.client.updateTask(kew.ref, { set: { title: "Visit Kew Gardens" } })).start).toBe("2026-01-06")
+    expect((await matt.client.updateTask(kew.ref, { set: { horizon: Horizon.SOON } })).start).toBeUndefined()
+    expect((await matt.client.updateTask(welsh.ref, { set: { horizon: Horizon.SOON } })).start).toBe("2026-02-01")
+    const hiddenAgain = await matt.client.updateTask(pottery.ref, {
+      set: { horizon: Horizon.SOON, start: "2026-07-06" }
+    })
+    expect(hiddenAgain.start).toBe("2026-07-06")
+  })
+
   it("lists tasks by when they're meant for, leaving out someday ones unless asked", async ({ server }) => {
     const matt = await mattWithDomains(server)
     await matt.addTask("Today's", { domain: "M", scheduled: "2026-01-05" })

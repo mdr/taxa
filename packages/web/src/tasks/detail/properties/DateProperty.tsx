@@ -3,6 +3,7 @@ import type { IsoDate, IsoTime } from "@taxa/shared/dates/plain-date"
 import type { ReactNode } from "react"
 import styles from "./DateProperty.module.css"
 import { DatePicker } from "../../../dates/DatePicker.tsx"
+import type { DateShortcut } from "../../../dates/date-shortcuts.ts"
 import { Popover, PopoverLook } from "../../../ui/Popover.tsx"
 import type { KeyShortcut } from "../../../shortcuts/shortcut-service.ts"
 
@@ -28,6 +29,8 @@ interface DatePropertyProps {
   tone?: DateTone
   time?: { value: IsoTime | undefined; onChange: (time: IsoTime | undefined) => void }
   shortcut?: KeyShortcut
+  /** In the picker: its quick choices, the first day it allows, and a line saying what choosing does. */
+  picker?: { shortcuts?: DateShortcut[]; earliest?: IsoDate; hint?: string }
 }
 
 export const DateProperty = ({
@@ -39,7 +42,8 @@ export const DateProperty = ({
   onChange,
   tone = DateTone.PLAIN,
   time,
-  shortcut
+  shortcut,
+  picker
 }: DatePropertyProps) => (
   <Popover
     label={label}
@@ -68,6 +72,7 @@ export const DateProperty = ({
         value={value}
         today={today}
         time={time}
+        {...picker}
         onChoose={(date) => {
           close()
           if (date !== value) onChange(date)

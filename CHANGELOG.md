@@ -6,6 +6,11 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Hidden until brings a task back to decide on.** Park an idea out of sight with Hidden until (H on its page, now with quick choices from tomorrow to a year), say in Someday. On that day it's back on Today, under Might want attention, saying "Back from hiding", every day until you answer: + Today, or under ⋯ Soon, Keep in Someday (or wherever it is), Hide again… or Drop. Changing when it's for anywhere answers it too. Hidden-until dates already past are cleared by the upgrade, so they don't all come back at once.
+- **Hidden tasks can be seen in their lists.** Each list ends with "2 hidden until later" when it has any; it opens to show them, soonest back first, each saying until when. The list's filter and search apply to them.
+
 ### Changed
 
 - **A repeating task's History no longer shows an empty square for a day still to come.** Once today's is done, the strip ends with it, and the summary says when it's next ("next tomorrow"). The empty square shows only for an occurrence that's due, today or overdue, and the summary then says "due today".

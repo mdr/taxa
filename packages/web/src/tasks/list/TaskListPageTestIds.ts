@@ -5,6 +5,9 @@ export const taskListPageTestIds = {
   error: "TaskListPage.error",
   showCompleted: "TaskListPage.showCompleted",
   completed: "TaskListPage.completed",
+  /** Shows or hides the tasks hidden until a day to come. */
+  showHidden: "TaskListPage.showHidden",
+  hidden: "TaskListPage.hidden",
   search: "TaskListPage.search",
   noMatches: "TaskListPage.noMatches",
   /** Shows or hides what a search finds beyond the list. */

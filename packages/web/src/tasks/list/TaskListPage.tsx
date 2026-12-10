@@ -36,6 +36,7 @@ import { openedMemoryFor } from "./opened-memory.ts"
 import { GroupedTasks } from "./view/GroupedTasks.tsx"
 import { FilteredOut, ListBar, ListMenus } from "./view/ListControls.tsx"
 import { FinishedTasks } from "./FinishedTasks.tsx"
+import { HiddenTasks } from "./HiddenTasks.tsx"
 import { useViewedTasks } from "./view/use-viewed-tasks.ts"
 import { type TaskGroup } from "./view/list-group.ts"
 import { NO_FILTER } from "./view/list-view.ts"
@@ -215,30 +216,40 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
   const domains = useDomains()
   const today = useToday()
   const [showCompleted, setShowCompleted] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
   const domain = domains.data?.find(({ prefix }) => prefix === domainPrefix?.toUpperCase())
-  const { view, changeView, viewSearch, tasks, found, groups, inOrder, tagsHere, filtering, inList } = useViewedTasks(
-    list,
-    {
-      home,
-      ticked,
-      lastShown: lastShown.current,
-      search,
-      showCompleted,
-      today
-    }
-  )
+  const {
+    view,
+    changeView,
+    viewSearch,
+    tasks,
+    openCount,
+    hidden,
+    found,
+    groups,
+    inOrder,
+    tagsHere,
+    filtering,
+    inList
+  } = useViewedTasks(list, {
+    home,
+    ticked,
+    lastShown: lastShown.current,
+    search,
+    showCompleted,
+    today
+  })
   const { open: shown, completed: earlierFound, completedOpen } = found
   useEffect(() => {
     lastShown.current = (shown ?? []).map(({ id }) => id)
   })
-  const listed = [...inOrder, ...(completedOpen ? earlierFound : [])]
+  const listed = [...inOrder, ...(showHidden ? hidden : []), ...(completedOpen ? earlierFound : [])]
   const listedIds = useRef<readonly TaskId[]>([])
   listedIds.current = listed.map(({ id }) => id)
   const [selection] = useState(() => new SelectionService(() => listedIds.current))
   const bulk = useBulkActions(selection, listed, today)
   const [, navigate] = useLocation()
   const { start: startFollowOn } = useFollowOn()
-  const openCount = tasks.data?.length ?? 0
   /** On Today, what else there is to do, but not while searching it. */
   const todayExtras = list.type === ListType.TODAY && !search
   const remove = (task: Task): void =>
@@ -309,7 +320,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
             list={list}
             error={tasks.isError ? problemMessage(tasks.error) : undefined}
             noMatches={found.noMatches}
-            filteredOut={filtering && (tasks.data?.length ?? 0) > 0}
+            filteredOut={filtering && openCount > 0}
             onClearFilters={() => changeView({ ...view, filter: NO_FILTER })}
             empty={shown?.length === 0}
           >
@@ -325,6 +336,16 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
               onDelete={remove}
             />
           </ListContent>
+          <HiddenTasks
+            tasks={hidden}
+            open={showHidden}
+            onToggle={() => setShowHidden(!showHidden)}
+            today={today}
+            domains={domains.data ?? []}
+            listedBy={listWhen(list)}
+            listedTag={list.type === ListType.TAG ? list.name : undefined}
+            onDelete={remove}
+          />
           <FinishedTasks
             tasks={earlierFound}
             open={completedOpen}

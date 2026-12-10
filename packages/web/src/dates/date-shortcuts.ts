@@ -34,3 +34,13 @@ export const followUpShortcuts = (today: IsoDate): DateShortcut[] => [
   { label: "In 3 months", date: monthsOn(today, 3) },
   { label: "In 6 months", date: monthsOn(today, 6) }
 ]
+
+/** How long to hide a task for: a little while, or a good while off. */
+export const hideShortcuts = (today: IsoDate): DateShortcut[] => [
+  { label: "Tomorrow", date: addDays(today, 1) },
+  { label: "Next week", date: addDays(today, (MONDAY - weekdayOf(today) + 7) % 7 || 7) },
+  { label: "In a month", date: monthsOn(today, 1) },
+  { label: "In 3 months", date: monthsOn(today, 3) },
+  { label: "In 6 months", date: monthsOn(today, 6) },
+  { label: "In a year", date: monthsOn(today, 12) }
+]

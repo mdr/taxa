@@ -7,19 +7,26 @@ import { listSearch, type ListSearchResult } from "../list-search.ts"
 import type { TickedTasks } from "../list-session-service.ts"
 import { listQuery, ListType, type TaskList } from "../task-list.ts"
 import { withTicked } from "../with-ticked.ts"
-import { type TagCount, tagCounts, wantsFinished } from "./list-filter.ts"
+import { filterTasks, type TagCount, tagCounts, wantsFinished } from "./list-filter.ts"
 import { groupTasks, type TaskGroup } from "./list-group.ts"
 import { applyView } from "./list-view-apply.ts"
 import { GroupKey, isFiltering, type ListView } from "./list-view.ts"
 import { useListView } from "./use-list-view.ts"
 import type { TaskId } from "@taxa/shared/ids"
+import { matchesSearch } from "@taxa/shared/tasks/task-search"
+import { hiddenUntilLater } from "../../hiding.ts"
 
 export interface ViewedList {
   view: ListView
   changeView: (view: ListView) => void
   /** The address's search, for what changes when the view does. */
   viewSearch: string
+  /** Its tasks still to do as fetched, hidden ones too. */
   tasks: UseQueryResult<Task[]>
+  /** How many are still to do and not hidden: what the list counts. */
+  openCount: number
+  /** Those hidden until a day to come, as the filter and search leave them, soonest back first. */
+  hidden: Task[]
   found: ListSearchResult
   /** The tasks under headings, if the view groups them. */
   groups: TaskGroup[] | undefined
@@ -46,13 +53,22 @@ export const useViewedTasks = (
 ): ViewedList => {
   const { view, change: changeView, search: viewSearch } = useListView(list)
   const query = listQuery(list)
-  const tasks = useTasks(query)
+  // Hidden ones too, kept apart, behind the line that says how many.
+  const tasks = useTasks({ ...query, includeNotStarted: "true" })
   // Finished: done or cancelled, out of the way until asked for, or asked for by the filter.
   const completed = useTasks(
     { ...query, status: `${TaskStatus.DONE},${TaskStatus.CANCELLED}` },
     shown.home || wantsFinished(view.filter)
   )
-  const everyOpen = tasks.data ? withTicked(tasks.data, shown.ticked, shown.lastShown) : undefined
+  const fetched = tasks.data ? withTicked(tasks.data, shown.ticked, shown.lastShown) : undefined
+  const everyOpen = fetched?.filter((task) => !hiddenUntilLater(task, shown.today))
+  const hidden = filterTasks(
+    (fetched ?? []).filter((task) => hiddenUntilLater(task, shown.today)),
+    view.filter,
+    shown.today
+  )
+    .filter((task) => matchesSearch(task, shown.search.trim()))
+    .sort((a, b) => a.start!.localeCompare(b.start!))
   const viewed = applyView(
     everyOpen,
     (completed.data ?? []).filter(({ id }) => shown.ticked[id] === undefined),
@@ -68,6 +84,8 @@ export const useViewedTasks = (
     changeView,
     viewSearch,
     tasks,
+    openCount: (tasks.data ?? []).filter((task) => !hiddenUntilLater(task, shown.today)).length,
+    hidden,
     found,
     groups,
     inOrder: groups ? groups.flatMap((group) => group.tasks) : (found.open ?? []),

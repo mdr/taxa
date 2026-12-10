@@ -226,6 +226,11 @@
   text-decoration-color: var(--faint);
 }
 
+/* Hidden until a day to come: there if asked for, but quieter. */
+.row[data-hidden="true"] .title {
+  color: var(--muted);
+}
+
 /* A glow across the row as it's ticked off. */
 .row[data-celebrate="true"] {
   animation: glow 900ms ease-out;

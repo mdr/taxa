@@ -1,4 +1,5 @@
 export const datePickerTestIds = {
+  hint: "DatePicker.hint",
   typed: "DatePicker.typed",
   shortcut: "DatePicker.shortcut",
   previousMonth: "DatePicker.previousMonth",

@@ -25,6 +25,7 @@ import { useState } from "react"
 import { useMe } from "../task-queries.ts"
 import type { Actor } from "@taxa/shared/identity/actor"
 import { WaitingPanel } from "./WaitingPanel.tsx"
+import { hidePicker } from "../hiding.ts"
 
 /** What When can choose for a repeating task, which always has a day it's next for. */
 const REPEATING_WHENS: ReadonlySet<string> = new Set([When.TODAY])
@@ -173,6 +174,7 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
         shortcut={{ key: "h", description: "Hide until a date" }}
         value={task.start}
         today={today}
+        picker={hidePicker(today)}
         onChange={(date) => setOrClear(ClearableField.START, date)}
       />
       <EstimateProperty

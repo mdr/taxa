@@ -102,7 +102,7 @@ go by number, still find them wherever they moved.
 | priority  | Urgent, high, normal, low                                           |
 | due       | The real deadline                                                   |
 | scheduled | When you plan to do it: a day, optionally with a time or time block |
-| start     | Hidden until then                                                   |
+| start     | Hidden until then, then back on Today to reconsider                 |
 | horizon   | Soon or someday, for a task with no scheduled day                   |
 | estimate  | Roughly how long it will take                                       |
 | energy    | Low, medium or high: set aside for now, not shown or set anywhere   |
@@ -348,6 +348,18 @@ Each time it comes round is an **occurrence**, kept as its history.
   what's urgent and lined up for soon. A
   task in Soon for four weeks says so, to ask whether it's still soon or
   someday. Sessions offer today's tasks first, in the order planned.
+- **Hidden until** parks a task, an idea for later say, out of every list
+  until a date (quick choices from tomorrow to a year). On that date it's
+  back from hiding: first under Might want attention, "Back from hiding
+  since 1 Feb", every day until answered, with + Today and, under ⋯, Soon,
+  Keep in Someday (or wherever it is), Hide again… and Drop. Each answer
+  clears the date or moves it; so does changing its When anywhere. Not a
+  task with a day (a repeating one always has), which comes round anyway,
+  nor one Deadlines coming up already offers.
+- **Hidden tasks aren't lost:** each list ends with "3 hidden until later",
+  which opens to show them, soonest back first, quieter, each saying until
+  when; the list's filter and search apply to them, its sort and groups
+  don't. It's closed again on leaving the list.
 - **Deadlines** lists every task with a due date, someday ones too, soonest
   first, under Overdue, Today, This week, Next week and then each month, each
   saying how long it has (`in 4 days`, `3 days late`). The sidebar counts

@@ -5,7 +5,7 @@ import type { Domain } from "@taxa/shared/domains/domain"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { PRIORITY_TEXT } from "@taxa/shared/tasks/task-text"
-import { CalendarClock, ListChecks } from "lucide-react"
+import { CalendarClock, Eye, EyeOff, ListChecks } from "lucide-react"
 import { checklistProgress, progressText } from "@taxa/shared/tasks/checklist"
 import { useEffect, useRef } from "react"
 import { Link } from "wouter"
@@ -23,6 +23,7 @@ import type { When } from "@taxa/shared/tasks/when"
 import { WhenTag } from "../../when/WhenTag.tsx"
 import { countdown } from "../../../deadlines/deadlines.ts"
 import { SelectBox } from "../../select/SelectBox.tsx"
+import { backFromHiding, hiddenUntilLater } from "../../hiding.ts"
 import { useSelected, useSelecting, useSelection } from "../../select/selection-service.ts"
 
 /** The quiet line under the title: why a task is waiting, in full, or that it was cancelled. */
@@ -34,6 +35,25 @@ const noteOf = (task: Task): string | undefined => {
 
 const dueClass = (due: IsoDate, today: IsoDate): string | undefined =>
   due < today ? styles.overdue : due === today ? styles.dueToday : styles.meta
+
+/** Hidden until a day to come, and which; or back from hiding, asking on Today whether to take it up. */
+const Hiding = ({ task, today }: { task: Task; today: IsoDate }) => {
+  if (task.start !== undefined && hiddenUntilLater(task, today))
+    return (
+      <span className={styles.meta} data-testid={taskRowTestIds.hiding}>
+        <EyeOff size={14} aria-hidden />
+        Hidden until {formatDay(task.start, today)}
+      </span>
+    )
+  if (backFromHiding(task, today))
+    return (
+      <span className={styles.meta} data-testid={taskRowTestIds.hiding}>
+        <Eye size={14} aria-hidden />
+        Back from hiding
+      </span>
+    )
+  return undefined
+}
 
 export const TaskRow = ({
   task,
@@ -106,6 +126,7 @@ export const TaskRow = ({
       className={styles.row}
       data-done={done}
       data-cancelled={task.status === TaskStatus.CANCELLED}
+      data-hidden={hiddenUntilLater(task, today)}
       data-celebrate={done && celebrate}
       data-highlighted={highlighted}
       data-selected={selecting && selected}
@@ -196,6 +217,7 @@ export const TaskRow = ({
               {withCountdown && <span className={styles.countdown}> · {countdown(task.due, today)}</span>}
             </span>
           )}
+          <Hiding task={task} today={today} />
         </span>
         <RowTags names={shownTags} className={styles.tagsInline} testId={taskRowTestIds.tagsInline} />
       </span>

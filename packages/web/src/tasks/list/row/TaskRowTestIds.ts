@@ -24,6 +24,8 @@ export const taskRowTestIds = {
   menu: "TaskRow.menu",
   menuBack: "TaskRow.menuBack",
   checklist: "TaskRow.checklist",
+  /** Hidden until a day to come, or back from hiding. */
+  hiding: "TaskRow.hiding",
   /** The slot for when it's meant for, its repeat and its due date. */
   when: "TaskRow.when"
 }

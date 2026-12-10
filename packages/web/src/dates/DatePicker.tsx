@@ -27,6 +27,10 @@ interface DatePickerProps {
   shortcuts?: DateShortcut[]
   /** Whether it can be left with no date; by default it can. */
   clearable?: boolean
+  /** The first day that can be chosen, if days before it can't. */
+  earliest?: IsoDate
+  /** A line at the top saying what choosing a date does. */
+  hint?: string
 }
 
 export const DatePicker = ({
@@ -36,12 +40,16 @@ export const DatePicker = ({
   time,
   track,
   shortcuts = dateShortcuts(today),
-  clearable = true
+  clearable = true,
+  earliest,
+  hint
 }: DatePickerProps) => {
   const [typed, setTyped] = useState("")
   const [timeTyped, setTimeTyped] = useState(time?.value ?? "")
   const [month, setMonth] = useState(firstOfMonth(value ?? today))
-  const parsed = typed.trim() === "" ? undefined : parseDateInput(typed, today)
+  const typedDate = typed.trim() === "" ? undefined : parseDateInput(typed, today)
+  const tooEarly = (date: IsoDate): boolean => earliest !== undefined && date < earliest
+  const parsed = typedDate && !tooEarly(typedDate) ? typedDate : undefined
   const { weeks } = monthGrid(month)
   const saveTime = () => {
     const trimmed = timeTyped.trim()
@@ -51,6 +59,11 @@ export const DatePicker = ({
   }
   return (
     <div className={styles.picker}>
+      {hint && (
+        <p className={styles.hint} data-testid={datePickerTestIds.hint}>
+          {hint}
+        </p>
+      )}
       <input
         className={styles.typed}
         value={typed}
@@ -69,7 +82,11 @@ export const DatePicker = ({
       />
       {typed.trim() !== "" && (
         <p className={styles.understood} aria-live="polite">
-          {parsed ? `${formatDay(parsed, today)} — press Enter` : "Not a date I know"}
+          {parsed
+            ? `${formatDay(parsed, today)} — press Enter`
+            : typedDate
+              ? `${formatDay(typedDate, today)} is too soon`
+              : "Not a date I know"}
         </p>
       )}
       <div className={styles.shortcuts}>
@@ -133,6 +150,7 @@ export const DatePicker = ({
                       data-today={day === today}
                       aria-pressed={day === value}
                       aria-label={formatDay(day, today)}
+                      disabled={tooEarly(day)}
                       onClick={() => onChoose(day)}
                       data-testid={datePickerTestIds.day}
                       data-track={`${track}.day`}
