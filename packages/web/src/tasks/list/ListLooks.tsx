@@ -82,7 +82,7 @@ const EMPTY: Record<ListType, { title?: string; text: string }> = {
   },
   [ListType.SOMEDAY]: {
     title: "No somedays",
-    text: "Things you might do one day go here, out of sight until you look."
+    text: "Things you might do one day go here: still in their lists, but not suggested for today."
   },
   [ListType.DEADLINES]: {
     title: "No deadlines",

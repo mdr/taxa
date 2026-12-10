@@ -13,6 +13,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### Changed
 
+- **Someday no longer says it's out of sight.** Someday tasks stay in their lists and out of Today's suggestions; it's Hidden until that hides one. The When menu now says "maybe one day" beside Someday, and an empty Someday list says so.
 - **A repeating task's History no longer shows an empty square for a day still to come.** Once today's is done, the strip ends with it, and the summary says when it's next ("next tomorrow"). The empty square shows only for an occurrence that's due, today or overdue, and the summary then says "due today".
 
 ## 0.17.1 (2026-12-10)

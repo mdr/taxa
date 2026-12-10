@@ -16,7 +16,7 @@ export const WHEN_ICONS: Record<When, LucideIcon> = {
 
 const WHEN_DETAIL: Partial<Record<When, string>> = {
   [When.ANY_TIME]: "no plan",
-  [When.SOMEDAY]: "out of sight"
+  [When.SOMEDAY]: "maybe one day"
 }
 
 /** What a task's When reads as: the day itself, for one to come. */

@@ -64,7 +64,7 @@ export const TaskSchema = z.object({
   start: IsoDateSchema.optional(),
   estimateMinutes: flavoured<Minutes>(z.number().int()).optional(),
   energy: z.enum(Energy).optional(),
-  /** Soon or someday; a scheduled date says when instead. Someday tasks stay out of lists until looked for. */
+  /** Soon or someday; a scheduled date says when instead. Someday tasks stay out of Today's suggestions. */
   horizon: z.enum(Horizon).optional(),
   /** When it was put in its horizon. */
   horizonSetAt: z.iso.datetime().optional(),
