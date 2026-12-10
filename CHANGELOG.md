@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.17.1 (2026-12-10)
+
 ### Fixed
 
 - **Emptying the bin no longer deletes a task restored a moment before.** If a task was restored while the bin was being emptied, it could be deleted for good anyway; now it's left as it is.
