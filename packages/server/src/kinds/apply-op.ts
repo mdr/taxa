@@ -9,14 +9,11 @@ import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import type { Instant, Version } from "@taxa/shared/units"
 import { recordActivity } from "../activity/activity-store.ts"
 import type { Caller } from "../auth/caller.ts"
-import { audienceChanged, changeRow, writeChanges } from "../changes/change-log.ts"
 import type { Db } from "../database/database.ts"
-import { transaction } from "../database/transaction.ts"
 import { ProblemError } from "../http/problem-error.ts"
 import { callerFields } from "../telemetry/change-fields.ts"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
 import { claimed, keep, keyOf } from "./op-idempotency.ts"
-import { mergedText } from "./op-text-merge.ts"
 import { replacedSince } from "./op-replaced.ts"
 import { checked, ruled, sentenceOf } from "./op-request.ts"
 import { undone } from "./op-undo.ts"
@@ -39,27 +36,12 @@ interface Planned<State> {
   undoesVersion?: Version
 }
 
-/** How far back a queued operation may say it was made: further, and it's taken as made this long ago. */
-const MADE_AT_LIMIT = 60 * 24 * 60 * 60 * 1000
-
-/** When an operation was made, as the core takes it: a person's, clamped, since a device's clock can be wrong; never an agent's. */
-const madeAtFor = (caller: Caller, madeAt: Instant | undefined, now: Instant): Instant | undefined =>
-  madeAt === undefined || caller.agent ? undefined : Math.max(Math.min(madeAt, now), now - MADE_AT_LIMIT)
-
-/**
- * What an operation is applied with. Its own times (a task done, a record
- * made) and "today" for its rules are when the person made it, which for one
- * queued offline is earlier than now; the logs and versions are the server's.
- */
-const contextOf = ({ caller, now, madeAt }: OpRun): OpContext => {
-  const at = madeAt ?? now
-  return {
-    actor: { userId: caller.user.id, agentId: caller.agent?.id, agentContext: caller.agentContext },
-    now: at,
-    today: dateIn(caller.user.timeZone, at),
-    newId: () => uuidv7(at)
-  }
-}
+const contextOf = ({ caller, now }: OpRun): OpContext => ({
+  actor: { userId: caller.user.id, agentId: caller.agent?.id, agentContext: caller.agentContext },
+  now,
+  today: dateIn(caller.user.timeZone, now),
+  newId: () => uuidv7(now)
+})
 
 /** One of the core's own operations on a record: delete, restore, uncreate or undo. */
 const corePlanned = async <State extends object, Shown, Id extends string>(
@@ -150,10 +132,6 @@ export interface Applied<Shown, Id> {
   answer: OpAnswer<Shown>
 }
 
-/** Whether an operation says enough to merge its text: what its sender started from, or saw. Not the core's, which merge nothing. */
-const mergesText = (op: OpRequest): boolean =>
-  (op.seen !== undefined || op.base !== undefined) && coreOpOf(op.type) === undefined
-
 /**
  * Applies one operation in a transaction already begun: for the operation a
  * request asks for, and for those it sets off on other records. `unseen`
@@ -169,19 +147,7 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   const { kind } = serverKind
   const target = await targetOf(run, serverKind, op, unseen)
   const { id, held } = target
-  const plan = await planned(run, serverKind, op, target)
-  const { activity, code, request, reverts, undoesVersion } = plan
-  const entity = serverKind.entityOf?.(id)
-  // Text changed by someone who hadn't seen the latest is merged with it.
-  const { outcome, clean } =
-    held && mergesText(op)
-      ? await mergedText(
-          tx,
-          { entityId: entity, caller, request: op.request, seen: op.seen, base: op.base },
-          kind.fields,
-          plan.outcome
-        )
-      : { outcome: plan.outcome, clean: new Set<string>() }
+  const { outcome, activity, code, request, reverts, undoesVersion } = await planned(run, serverKind, op, target)
   const { state, changes } = outcome
   // A change that matches the record as it is has no effect: no new version, and nothing to log.
   if (Object.keys(changes).length === 0) {
@@ -190,27 +156,15 @@ export const applyWithin = async <State extends object, Shown, Id extends string
   }
   const version = (held?.version ?? 0) + 1
   if (held) await serverKind.save(tx, id, { outcome, version, now })
-  else await serverKind.insert(tx, id, state, { caller, now, madeAt: run.madeAt ?? now })
-  const audience = await serverKind.audience(tx, state)
-  const before = held && (await serverKind.audience(tx, held.state))
-  run.changed.push(
-    changeRow({ kind: kind.name, recordId: id, version, fields: Object.keys(changes) }, audience, before)
-  )
-  // What's under it is seen by whoever sees it: when that changes, so does theirs, though they didn't change.
-  if (audienceChanged(audience, before))
-    for (const child of (await serverKind.children?.(tx, id)) ?? [])
-      run.changed.push(
-        changeRow({ kind: child.kind, recordId: child.id, version: child.version, fields: [] }, audience, before)
-      )
+  else await serverKind.insert(tx, id, state, { caller, now })
   // Its own line first, then those of what it sets off.
   const line: { write: (log: ServerLogger) => void } = { write: () => undefined }
   run.committed.push((log) => line.write(log))
   await serverKind.effects(run, { type: op.type, id, before: held, outcome, version, request, reverts }, serverKind)
+  const entity = serverKind.entityOf?.(id)
   const replaced =
     held && entity !== undefined && op.seen !== undefined
-      ? (await replacedSince(tx, caller, entity, op.seen, kind.fields, changes)).filter(
-          ({ field }) => !clean.has(field)
-        )
+      ? await replacedSince(tx, caller, entity, op.seen, kind.fields, changes)
       : []
   const type = outcome.activity ?? activity
   if (type !== undefined && entity !== undefined)
@@ -249,8 +203,6 @@ export const applyOp = async <State extends object, Shown, Id extends string>(
   const key = keyOf(op.id)
   const asked = key === undefined ? undefined : { key, kind: serverKind.kind.name, type: op.type }
   return inTransaction(core, caller, now, async (run) => {
-    run.opId = op.id
-    run.madeAt = madeAtFor(caller, op.madeAt, now)
     const kept = asked && (await claimed(run.tx, caller, asked, now))
     if (kept) return kept as OpAnswer<Shown>
     const applied = await applyWithin(run, serverKind, op)
@@ -266,15 +218,8 @@ export const inTransaction = async <Result>(
   now: Instant,
   work: (run: OpRun) => Promise<Result>
 ): Promise<Result> => {
-  let committed: ((log: ServerLogger) => void)[] = []
-  const result = await transaction(db, async (tx) => {
-    // Begun again if it's tried again: what a try that failed meant to log, it didn't do.
-    committed = []
-    const run: OpRun = { tx, caller, now, committed, changed: [] }
-    const done = await work(run)
-    await writeChanges(tx, run.changed, { caller, now, opId: run.opId })
-    return done
-  })
+  const committed: ((log: ServerLogger) => void)[] = []
+  const result = await db.transaction((tx) => work({ tx, caller, now, committed }))
   for (const write of committed) write(log)
   return result
 }

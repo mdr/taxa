@@ -46,7 +46,7 @@ const routes = {
     path: `${DAY_PLAN_PATH}/move`,
     summary: "Move one task in a day's order",
     description:
-      "Puts the task after another, before another, or first, leaving the rest where they are. A task not in the plan joins it; one to go after or before that isn't in it puts it last.",
+      "Puts the task after another, or first, leaving the rest where they are. A task not in the plan joins it; one to go after that isn't in it puts it last.",
     security: BEARER,
     request: { params: DateSchema, headers: ChangeHeadersSchema, ...jsonBody(MoveInDayPlanRequestSchema) },
     responses: { 200: json(DayPlanSchema, "The plan as it is now"), ...PROBLEMS }

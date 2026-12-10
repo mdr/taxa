@@ -38,22 +38,20 @@ export const EVENT_SERVER_KIND: EventServerKind = {
   idOf: eventId,
   entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
-  audience: (_tx, { domainId }) => Promise.resolve({ domainId }),
   find: async (tx, viewer, record) => {
     const row = await findEvent(tx, viewer, record, true)
     return { id: row.id, held: heldOf(row) }
   },
   exists: eventIdExists,
-  insert: async (tx, id, state, { caller, now, madeAt }) => {
+  insert: async (tx, id, state, { caller, now }) => {
     const at = new Date(now)
-    const made = new Date(madeAt)
     await tx.insert(events).values({
       id,
       ...valuesOf(state),
       userId: caller.user.id,
       agentId: caller.agent?.id,
       agentContext: caller.agentContext,
-      createdAt: made,
+      createdAt: at,
       updatedAt: at,
       version: 1
     })

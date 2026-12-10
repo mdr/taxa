@@ -84,7 +84,9 @@ with `X` and `I`, replanning, and a summary at the end. Not yet in the CLI.
 
 ## Stage 5: Mobile and offline (v1 complete)
 
-Designed in [offline.md](offline.md), which sets out the stages:
+Designed in [offline.md](offline.md), which sets out the stages below. Shelved on
+10 December 2026: the generic core is built; the rest was built on the
+`offline-shelved` branch, and `main` went back to v0.17.0's code.
 
 - The installable PWA (done in 0.12.0)
 - The generic core on the server: one path for every change to every kind of thing (offline.md Stage 0, first)
@@ -97,4 +99,4 @@ Designed in [offline.md](offline.md), which sets out the stages:
 Full offline editing, then the backlog in [design.md](design.md), in
 whatever order using it suggests.
 
-Problems found and not yet fixed are in [known-issues.md](known-issues.md).
+Problems found in the shelved offline work are in [known-issues.md](known-issues.md).

@@ -28,7 +28,6 @@ export interface SessionState {
 export interface SessionUpdate {
   finish?: SessionOutcome
   set?: { endsAt?: Instant; items?: readonly PlannedTask[]; note?: string }
-  finishing?: TaskId
   start?: TaskId
   end?: true
 }
@@ -126,20 +125,6 @@ export const newSession = (
   return start === undefined ? state : startTask(state, start, now)
 }
 
-/** Moves on from the task under way, if it's the one the asker saw under way (`finishing`), when they said. */
-const finished = (
-  state: SessionState,
-  finish: SessionOutcome,
-  finishing: TaskId | undefined,
-  now: Instant
-): SessionState => {
-  const { current } = state
-  if (!current) return refuse("There's no task under way to finish.")
-  if (finishing !== undefined && current.taskId !== finishing)
-    throw new Refusal(ProblemType.VERSION_CONFLICT, "The session had moved on to another task.")
-  return leaveCurrent(state, now, finish)
-}
-
 /** A session after the update: finish, replan, start, end, in that order; `visible`, its tasks the asker can see. */
 export const updateSession = (
   state: SessionState,
@@ -147,14 +132,17 @@ export const updateSession = (
   now: Instant,
   visible?: ReadonlySet<TaskId>
 ): SessionState => {
-  const { finish, finishing, set, start, end } = update
+  const { finish, set, start, end } = update
   if (state.endedAt !== undefined) {
     if (finish || start || end || set?.endsAt !== undefined || set?.items)
       refuse("This session has ended: only its note can change.")
     return set?.note === undefined ? state : { ...state, note: set.note }
   }
   let next = state
-  if (finish) next = finished(next, finish, finishing, now)
+  if (finish) {
+    if (!next.current) refuse("There's no task under way to finish.")
+    next = leaveCurrent(next, now, finish)
+  }
   if (set?.items) next = replan(next, set.items, visible)
   if (set?.endsAt !== undefined) {
     endsAfterStart(next, set.endsAt)

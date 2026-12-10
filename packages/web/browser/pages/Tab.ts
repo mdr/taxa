@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test"
-import { SyncNotices } from "./app/SyncNotices.ts"
 import type { Instant, Ms } from "@taxa/shared/units"
 import { AppProblemPage } from "./AppProblemPage.ts"
 import { OnboardingPage } from "./OnboardingPage.ts"
@@ -9,7 +8,6 @@ import { TaskDetailPage } from "./TaskDetailPage.ts"
 import { EventPage } from "./EventPage.ts"
 import { TaskListPage } from "./TaskListPage.ts"
 import { LiveChanges } from "./LiveChanges.ts"
-import { BuiltAppPage } from "./app/BuiltAppPage.ts"
 
 /** One person's browser tab: where each test starts. */
 export class Tab extends PageObject {
@@ -32,20 +30,6 @@ export class Tab extends PageObject {
   /** What the page does as others change what it shows. */
   liveChanges(): LiveChanges {
     return new LiveChanges(this.#page)
-  }
-
-  /** What the page says about sending what's made on it. */
-  get sync(): SyncNotices {
-    return new SyncNotices(this.#page)
-  }
-
-  /** The connection goes, as on a train: the page stays open. */
-  async goOffline(): Promise<void> {
-    await this.#page.context().setOffline(true)
-  }
-
-  async goOnline(): Promise<void> {
-    await this.#page.context().setOffline(false)
   }
 
   async onPhone(): Promise<void> {
@@ -143,37 +127,11 @@ export class Tab extends PageObject {
     await this.#page.route(
       (url) => url.origin !== app && (url.hostname === "localhost" || url.hostname === "127.0.0.1"),
       async (route) => {
-        try {
-          // Read in full before the wait: a fetched response doesn't outlast its page.
-          const response = await route.fetch()
-          const answer = { status: response.status(), headers: response.headers(), body: await response.body() }
-          await new Promise((resolve) => setTimeout(resolve, delay))
-          await route.fulfill(answer)
-        } catch (error) {
-          // The test's done and the page is closing with the answer held: nothing's waiting for it.
-          if (!this.#page.isClosed() && !/disposed|closed/i.test(String(error))) throw error
-        }
+        const response = await route.fetch()
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        await route.fulfill({ response })
       }
     )
-  }
-
-  /** A proxy in front of the server answers for it, with its own error page: the server behind it's down. */
-  async proxyDown(): Promise<void> {
-    const app = new URL(this.#baseUrl).origin
-    await this.#page.route(
-      (url) => url.origin !== app && (url.hostname === "localhost" || url.hostname === "127.0.0.1"),
-      (route) => route.fulfill({ status: 502, contentType: "text/html", body: "<h1>502 Bad Gateway</h1>" })
-    )
-  }
-
-  /** Waits till the device has kept what it needs to open with no server. */
-  async expectCopyKept(): Promise<void> {
-    await new BuiltAppPage(this.#page).expectCopyKept()
-  }
-
-  /** Loads the page again. */
-  async reload(): Promise<void> {
-    await this.#page.reload()
   }
 
   /** The page asked nothing of the network beyond localhost. */

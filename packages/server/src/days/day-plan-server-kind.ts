@@ -59,7 +59,6 @@ export const DAY_PLAN_SERVER_KIND: ServerKind<DayPlanState, DayPlan, DayPlanKey>
     return dayPlanKey(person, date)
   },
   domainOf: () => Promise.resolve(undefined),
-  audience: (_tx, { userId }) => Promise.resolve({ userId }),
   find: async (tx, viewer, record) => {
     if (!viewer) throw new Error("a day plan is only found for its person")
     const key = dayPlanKey(viewer.user.id, dayOf(record))

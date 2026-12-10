@@ -96,22 +96,17 @@ export const SESSION_SERVER_KIND: ServerKind<SessionState, Session, SessionId> =
   },
   idOf: sessionId,
   domainOf: () => Promise.resolve(undefined),
-  audience: (_tx, { userId }) => Promise.resolve({ userId }),
   find: async (tx, viewer, record) => {
     if (!viewer) throw new Error("a session is only found for its person")
     const { id, version, state } = await findSession(tx, viewer, record, true)
     return { id, held: { state, version, deletedAt: undefined, uncreated: false, name: NAME } }
   },
   exists: async (tx, id) => (await tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, id))).length > 0,
-  insert: async (tx, id, state, { caller, now, madeAt }) => {
-    await tx.insert(sessions).values({
-      id,
-      userId: caller.user.id,
-      ...sessionValues(state),
-      createdAt: new Date(madeAt),
-      updatedAt: new Date(now),
-      version: 1
-    })
+  insert: async (tx, id, state, { caller, now }) => {
+    const at = new Date(now)
+    await tx
+      .insert(sessions)
+      .values({ id, userId: caller.user.id, ...sessionValues(state), createdAt: at, updatedAt: at, version: 1 })
   },
   save: async (tx, id, { outcome: { state }, version, now }) => {
     await tx

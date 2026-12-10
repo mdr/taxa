@@ -86,21 +86,6 @@ describe("creating tasks", () => {
     expect(await matt.client.tasks()).toHaveLength(1)
   })
 
-  it("won't create again for a retried Idempotency-Key once what it made is deleted for good", async ({ server }) => {
-    const matt = await mattWithDomains(server)
-    const first = await matt.client.createTask({ title: "Call the bank", domain: "M" }, "retry-me")
-    await matt.client.deleteTask(first.id)
-    await matt.client.purgeTask(first.id)
-
-    const again = await expectProblem(
-      matt.client.createTask({ title: "Call the bank", domain: "M" }, "retry-me"),
-      ProblemType.NOT_FOUND
-    )
-    expect(again.message).toBe("That change was made, and what it made or changed has since been deleted for good.")
-    expect(await matt.client.tasks()).toHaveLength(0)
-    expect(JSON.stringify(await server.stored(first.id))).not.toContain("Call the bank")
-  })
-
   it("puts a task in the only domain there is, and asks which when there are more, or none yet", async ({ server }) => {
     const matt = await server.user("Matt")
     const none = await expectProblem(matt.addTask("Get started"), ProblemType.INVALID_REQUEST)
@@ -256,19 +241,6 @@ describe("listing tasks", () => {
     expect(someday.horizonSetAt).toBe(new Date(server.clock.now()).toISOString())
     const out = await matt.client.updateTask(task.ref, { clear: [ClearableField.HORIZON] })
     expect(out.horizonSetAt).toBeUndefined()
-  })
-
-  it("refuses a loop however long the trail it would close", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Home", "H")
-    const start = await matt.addTask("Clear the loft", { domain: "H" })
-    const last = await server.followOnTrail(start.id, 1_100)
-
-    const refused = await expectProblem(
-      matt.client.updateTask(start.id, { set: { followsOn: last } }),
-      ProblemType.INVALID_REQUEST
-    )
-    expect(refused.message).toBe("A task can't follow on from itself, or from one that follows on from it.")
   })
 
   it("links a task to the one it follows on from, finds what one led to, and refuses loops", async ({ server }) => {

@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { IsoDateSchema, IsoTimeSchema } from "../dates/plain-date.ts"
 import { Energy, Horizon, Priority, TaskStatus } from "./task.ts"
-import { ChecklistItemIdSchema, TaskIdSchema } from "../ids.ts"
+import { TaskIdSchema } from "../ids.ts"
 import { OccurrenceOutcome, RepeatRequestSchema } from "./repeat.ts"
 import { flavoured, type Minutes } from "../units.ts"
 import { MAX_TAGS, TagSchema } from "./tags.ts"
@@ -53,9 +53,7 @@ export const CreateTaskRequestSchema = EditableFieldsSchema.partial().extend({
   title: TitleSchema,
   tags: z.array(TagSchema).max(MAX_TAGS).optional(),
   /** Its checklist's items, none ticked. */
-  checklist: z.array(ChecklistTextSchema).max(MAX_CHECKLIST_ITEMS).optional(),
-  /** Its checklist's ids, one for each item, chosen by the client (UUIDv7s), so it can be ticked before the server's heard of it. */
-  checklistIds: z.array(ChecklistItemIdSchema).max(MAX_CHECKLIST_ITEMS).optional()
+  checklist: z.array(ChecklistTextSchema).max(MAX_CHECKLIST_ITEMS).optional()
 })
 
 export type CreateTaskRequest = z.input<typeof CreateTaskRequestSchema>

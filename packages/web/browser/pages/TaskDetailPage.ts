@@ -27,9 +27,9 @@ import { taskMenuTestIds } from "../../src/tasks/detail/TaskMenuTestIds.ts"
 import { doneButtonTestIds } from "../../src/tasks/detail/DoneButtonTestIds.ts"
 import { taskPropertiesTestIds } from "../../src/tasks/detail/TaskPropertiesTestIds.ts"
 import { titleFieldTestIds } from "../../src/tasks/detail/TitleFieldTestIds.ts"
+import { CONFLICT_NOTICE } from "../../src/tasks/changes/task-changes-service.ts"
 import { optionListTestIds } from "../../src/ui/OptionListTestIds.ts"
 import { UndoNotice } from "./UndoNotice.ts"
-import { expectDraftsKept } from "./LocalDrafts.ts"
 
 /** Everything about one task, editable. */
 export class TaskDetailPage extends PageObject {
@@ -311,16 +311,6 @@ export class TaskDetailPage extends PageObject {
     await this.#page.keyboard.press("Escape")
   }
 
-  /** Loads the page again, as a refresh or an update would, mid-whatever it was. */
-  async reload(): Promise<void> {
-    await this.#page.reload()
-  }
-
-  /** What's written and not yet saved comes to be kept on the device, ready for a reload. */
-  async expectDraftsKept(texts: string[]): Promise<void> {
-    await expectDraftsKept(this.#page, texts)
-  }
-
   /** Clicks into the formatted notes, without writing anything. */
   async enterNotes(): Promise<void> {
     await this.#page.getByTestId(notesEditorTestIds.editor).click()
@@ -452,6 +442,10 @@ export class TaskDetailPage extends PageObject {
   async expectTimelineShown(entries: string[], showAll: string): Promise<void> {
     await expect(this.#page.getByTestId(activityListTestIds.showAll)).toHaveText(showAll)
     await expect(this.#page.getByTestId(activityListTestIds.text)).toHaveText(entries)
+  }
+
+  async expectConflictNotice(): Promise<void> {
+    await expect(this.#page.getByTestId(taskDetailPageTestIds.problem)).toHaveText(CONFLICT_NOTICE)
   }
 
   async copyRef(): Promise<void> {

@@ -113,17 +113,3 @@ Pin the previous tag and deploy. Migrations only go forwards, so if the
 release you're leaving migrated the database, the older server may not
 understand it: restore the dump taken before the upgrade, with
 `pg_restore --clean`, while the server is stopped. Anything written since that dump is lost.
-
-### A broken service worker
-
-The web app's service worker (`src/update/service-worker.ts`) keeps the
-app's files on each device, so a bad build can stay on phones after it's
-been rolled back from the server. Rolling back is normally enough: the
-older build's worker is new to the devices, and they take it as an update.
-
-If the worker itself is broken (devices never fetch a new version), deploy
-a build whose `sw.js` has no `fetch` handler and calls `skipWaiting()`:
-devices take it at their next check, and from then on load everything from
-the server. Never send `Clear-Site-Data: "storage"` to fix it: that deletes
-the device's database too, and with it any unsent drafts and, later, unsent
-changes (docs/offline.md, section 11).

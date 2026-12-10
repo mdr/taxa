@@ -27,8 +27,6 @@ import { signInRoutes } from "./auth/sign-in-routes.ts"
 import { clientMinimum } from "./http/client-minimum.ts"
 import type { ClientMinimums } from "@taxa/shared/api/client-version"
 import { announceChanges, changeRoutes } from "./changes/change-routes.ts"
-import { feedRoutes } from "./changes/feed-routes.ts"
-import { opsRoutes } from "./kinds/ops-routes.ts"
 import { inProcessChangeFeed, type ChangeFeed } from "./changes/change-feed.ts"
 
 export const OPENAPI_PATH = "/api/openapi.json"
@@ -88,7 +86,7 @@ export const createApp = async ({
 
   const app = taxaHono()
   if (corsOrigins) {
-    app.use("/api/*", cors({ origin: corsOrigins, credentials: true, exposeHeaders: ["ETag", "Date"] }))
+    app.use("/api/*", cors({ origin: corsOrigins, credentials: true, exposeHeaders: ["ETag"] }))
   }
   app.get(HEALTH_PATH, healthRoute(database, build, logger))
   app.openAPIRegistry.registerComponent("securitySchemes", "bearer", { type: "http", scheme: "bearer" })
@@ -96,18 +94,11 @@ export const createApp = async ({
     openapi: "3.1.0",
     info: { title: "Taxa", version: build, description: "Tasks for people and their agents." }
   })
-  // The time by the server's own clock, which clients correct theirs by (docs/offline.md, "Time").
-  app.use("/api/*", async (context, next) => {
-    await next()
-    context.header("Date", new Date(clock.now()).toUTCString())
-  })
   app.use("/api/*", clientMinimum(minimumClients, logger))
   app.use("/api/*", authenticate(db, logger, devUser, signIn && { cookies: signInCookies(signIn), clock }))
   app.use("/api/*", announceChanges(db, changes, logger))
   if (signIn) signInRoutes(app, db, logger, clock, signIn)
-  changeRoutes(app, changes, db, build)
-  feedRoutes(app, db)
-  opsRoutes(app, db, logger, clock)
+  changeRoutes(app, changes)
   agentRoutes(app, db, logger, clock)
   domainRoutes(app, db, logger, clock)
   taskRoutes(app, db, logger, clock)

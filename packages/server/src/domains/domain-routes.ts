@@ -4,7 +4,7 @@ import type { ServerLogger } from "../telemetry/log.ts"
 import { z } from "@hono/zod-openapi"
 import { CreateDomainRequestSchema, DOMAIN_PATH, DOMAINS_PATH, DomainSchema } from "@taxa/shared/domains/domain"
 import type { Db } from "../database/database.ts"
-import { IDEMPOTENCY_KEY_HEADER } from "@taxa/shared/api/problem"
+import { onceFor } from "../http/idempotency.ts"
 import { BEARER, PROBLEMS, json, jsonBody, listOf } from "../http/openapi.ts"
 import type { TaxaApp } from "../http/taxa-hono.ts"
 import { createDomain, deleteDomain, domainsOf } from "./domain-store.ts"
@@ -49,8 +49,9 @@ export const domainRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clo
   app.openapi(createDomainRoute, async (context) => {
     const { caller } = context.var
     const now = clock.now()
-    const key = context.req.header(IDEMPOTENCY_KEY_HEADER)?.slice(0, 200) || undefined
-    const domain = await createDomain(db, log, caller, context.req.valid("json"), { now, key })
+    const domain = await onceFor(db, context, caller, now, () =>
+      createDomain(db, log, caller, context.req.valid("json"), now)
+    )
     return context.json(domain, 201)
   })
 }

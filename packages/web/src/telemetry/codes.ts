@@ -11,27 +11,6 @@ export const LOG_CODES = {
     requestFailed: "api.requestFailed",
     changesLost: "api.changesLost"
   },
-  local: {
-    unavailable: "local.unavailable",
-    persisted: "local.persisted",
-    cleared: "local.cleared"
-  },
-  sync: {
-    copied: "sync.copied",
-    loaded: "sync.loaded",
-    unkept: "sync.unkept",
-    pullFailed: "sync.pullFailed",
-    startedAgain: "sync.startedAgain",
-    behind: "sync.behind",
-    unreadable: "sync.unreadable",
-    opRefused: "sync.opRefused",
-    unshown: "sync.unshown"
-  },
-  update: {
-    ready: "update.ready",
-    applying: "update.applying",
-    failed: "update.failed"
-  },
   task: {
     changeRefused: "task.changeRefused"
   },

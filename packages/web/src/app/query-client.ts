@@ -2,8 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import { appLogger } from "../telemetry/app-telemetry.ts"
 import { LOG_CODES } from "../telemetry/codes.ts"
-import { appUpdate } from "../update/app-update.ts"
-import { isClientTooOld } from "../update/update-service.ts"
+import { appUpdate, isClientTooOld } from "../update/update-service.ts"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 
 const requestFailed = (error: Error): void => {
@@ -25,9 +24,7 @@ export const queryClient: QueryClient =
   new QueryClient({
     // Once more if it failed, unless for not being signed in: that's for the sign-in page, at once.
     defaultOptions: {
-      queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) && !isClientTooOld(error) },
-      // Changes go through the store, which keeps them on the device till they can be sent: never held back offline.
-      mutations: { networkMode: "always" }
+      queries: { retry: (failures, error) => failures < 1 && !isSignedOut(error) && !isClientTooOld(error) }
     },
     queryCache: new QueryCache({ onError: requestFailed }),
     mutationCache: new MutationCache({ onError: requestFailed })

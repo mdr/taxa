@@ -28,8 +28,5 @@ export type Me = z.infer<typeof MeSchema>
 
 export const AGENT_CONTEXT_HEADER = "X-Taxa-Agent-Context"
 
-/** Who a page expects to be signed in as: a page left open after someone else signs in is refused, so it can't act or keep answers as them. */
-export const PERSON_HEADER = "X-Taxa-Person"
-
 /** The time zone a person's browser or CLI is in, which keeps theirs up to date: an agent's is ignored. */
 export const TIME_ZONE_HEADER = "X-Taxa-Time-Zone"

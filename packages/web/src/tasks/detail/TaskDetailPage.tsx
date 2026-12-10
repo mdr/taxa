@@ -40,8 +40,8 @@ import { filedRequest } from "../filing/filing.ts"
 export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
   const query = useTask(taskRef)
   const page = useRef<HTMLElement>(null)
-  // The copy is always current: what changes from here on is pointed out.
-  useRemoteFieldTints(() => page.current ?? undefined, query.data)
+  // What was kept from an earlier visit is caught up with, not pointed out.
+  useRemoteFieldTints(() => page.current ?? undefined, query.isFetchedAfterMount ? query.data : undefined)
   const domains = useDomains()
   const changes = useTaskChanges()
   const { change: changeTask } = changes
@@ -193,11 +193,8 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
         )}
         <NotesEditor
           key={task.id}
-          draftKey={`notes:${task.id}`}
           notes={task.notes}
-          save={(notes, base) =>
-            changeTask(task, { type: TaskChangeType.UPDATE, request: { set: { notes } }, base: { notes: base } })
-          }
+          save={(notes) => change({ type: TaskChangeType.UPDATE, request: { set: { notes } } })}
         />
         <Checklist key={`${task.id}-checklist`} task={task} change={change} />
         <ActivityList key={`${task.id}-timeline`} task={task} domains={domains.data ?? []} change={change} />

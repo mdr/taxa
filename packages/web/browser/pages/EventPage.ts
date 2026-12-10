@@ -5,6 +5,7 @@ import { eventMenuTestIds } from "../../src/events/page/EventMenuTestIds.ts"
 import { eventPageTestIds } from "../../src/events/page/EventPageTestIds.ts"
 import { eventPropertiesTestIds } from "../../src/events/page/EventPropertiesTestIds.ts"
 import { eventTimelineTestIds } from "../../src/events/page/EventTimelineTestIds.ts"
+import { EVENT_CONFLICT_NOTICE } from "../../src/events/page/event-page-service.ts"
 import { placePropertyTestIds } from "../../src/events/page/PlacePropertyTestIds.ts"
 import { propertyFormTestIds } from "../../src/events/page/PropertyFormTestIds.ts"
 import { whenPropertyTestIds } from "../../src/events/page/WhenPropertyTestIds.ts"
@@ -181,6 +182,10 @@ export class EventPage extends PageObject {
 
   async expectNoProblem(): Promise<void> {
     await expect(this.#id(eventPageTestIds.problem)).toHaveCount(0)
+  }
+
+  async expectConflictNotice(): Promise<void> {
+    await this.expectProblem(EVENT_CONFLICT_NOTICE)
   }
 
   async delete(): Promise<void> {

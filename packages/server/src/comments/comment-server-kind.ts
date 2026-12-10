@@ -24,9 +24,8 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
     [CommentOp.CREATE]: bound({
       operation: COMMENT_OPERATIONS.CREATE,
       code: LOG_CODES.comment.added,
-      // Its task locked, so comments added at once are numbered one after another, and none lands on one being deleted for good.
       resolve: async ({ tx, caller }, { task, body }) => ({
-        taskId: (await findTask(tx, caller.user.id, lookupOf(task), true)).row.id,
+        taskId: (await findTask(tx, caller.user.id, lookupOf(task))).row.id,
         body
       })
     }),
@@ -40,11 +39,6 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
   idOf: commentId,
   entityOf: (id) => id,
   domainOf: async (tx, { taskId }) => (await findAnyTask(tx, { type: "ID", id: taskId })).row.domainId,
-  // Whoever sees its task: the task's domain, narrowed to one person while it's in their Inbox.
-  audience: async (tx, { taskId }) => {
-    const { row } = await findAnyTask(tx, { type: "ID", id: taskId })
-    return { domainId: row.domainId, userId: row.inboxUserId ?? undefined }
-  },
   find: async (tx, viewer, record) => {
     const row = await findComment(tx, viewer, record, true)
     return { id: row.id, held: heldOf(row) }
@@ -59,7 +53,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
       )
   },
   exists: commentIdExists,
-  insert: async (tx, id, { taskId, body }, { caller, madeAt }) => {
+  insert: async (tx, id, { taskId, body }, { caller, now }) => {
     await tx.insert(comments).values({
       id,
       number: sql<CommentNumber>`(select coalesce(max(${comments.number}), 0) + 1 from ${comments} where ${comments.taskId} = ${taskId})`,
@@ -68,7 +62,7 @@ export const COMMENT_SERVER_KIND: CommentServerKind = {
       agentId: caller.agent?.id,
       agentContext: caller.agentContext,
       body,
-      createdAt: new Date(madeAt),
+      createdAt: new Date(now),
       version: 1
     })
   },

@@ -40,30 +40,6 @@ export const laterChangeBy = async (
   return (await actorsNamed(db, [ids]))(ids)
 }
 
-/** Who last changed a record after a version, other than the caller: whose change removing it would lose. */
-export const laterChangeByOther = async (
-  db: Db,
-  entityId: EntityId,
-  version: Version,
-  caller: Caller
-): Promise<Actor | undefined> => {
-  const later = await db
-    .select({ userId: activity.userId, agentId: activity.agentId, agentContext: activity.agentContext })
-    .from(activity)
-    .where(and(eq(activity.entityId, entityId), gt(activity.version, version)))
-    .orderBy(desc(activity.sequence))
-  const found = later.find(
-    ({ userId, agentId }) => userId !== caller.user.id || (agentId ?? undefined) !== caller.agent?.id
-  )
-  if (!found) return undefined
-  const ids = {
-    userId: found.userId,
-    agentId: found.agentId ?? undefined,
-    agentContext: found.agentContext ?? undefined
-  }
-  return (await actorsNamed(db, [ids]))(ids)
-}
-
 /**
  * Whether taking back a change redoes something: it does if that change undid
  * one, unless that one was itself an undo, and so on down the chain. Undo,

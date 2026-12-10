@@ -3,13 +3,12 @@ import { useEffect, useRef, type ReactNode } from "react"
 import styles from "./SettingsDialog.module.css"
 import { settingsDialogTestIds } from "./SettingsDialogTestIds.ts"
 import { chooseTheme, Theme, useTheme } from "./theme.ts"
-import { appSignOut } from "../sign-in/app-sign-out.ts"
+import { signOut } from "../sign-in/sign-in.ts"
 import { useShortcutActions, useSingleKeys } from "../shortcuts/shortcut-service.ts"
 import { useMe } from "../tasks/task-queries.ts"
 import { appAnalytics } from "../telemetry/app-telemetry.ts"
 import { ANALYTICS_CODES } from "../telemetry/codes.ts"
 import { trackUi, UiEvent } from "../telemetry/ui-tracking.ts"
-import { OfflineSettings } from "./OfflineSettings.tsx"
 
 const MAC = navigator.userAgent.includes("Mac")
 
@@ -66,7 +65,7 @@ const Account = () => {
         <button
           type="button"
           className={styles.signOut}
-          onClick={() => void appSignOut.ask()}
+          onClick={() => void signOut()}
           data-testid={settingsDialogTestIds.signOut}
           data-track="SettingsDialog.signOut"
         >
@@ -134,7 +133,6 @@ export const SettingsDialog = () => {
           </span>
         </label>
       </section>
-      <OfflineSettings />
       <Account />
     </dialog>
   )

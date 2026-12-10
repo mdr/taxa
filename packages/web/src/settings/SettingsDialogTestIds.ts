@@ -4,7 +4,5 @@ export const settingsDialogTestIds = {
   theme: "SettingsDialog.theme",
   singleKeys: "SettingsDialog.singleKeys",
   signedInAs: "SettingsDialog.signedInAs",
-  signOut: "SettingsDialog.signOut",
-  offlineKept: "SettingsDialog.offlineKept",
-  fetchAgain: "SettingsDialog.fetchAgain"
+  signOut: "SettingsDialog.signOut"
 }

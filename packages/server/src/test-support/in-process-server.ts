@@ -32,7 +32,6 @@ import type { EntityId } from "../activity/entity-id.ts"
 import { applyOp } from "../kinds/apply-op.ts"
 import type { ServerKind } from "../kinds/server-kind.ts"
 import { timeZone as zoneNamed, type TimeZone } from "@taxa/shared/dates/plain-date"
-import { membership, writeChanges } from "../changes/change-log.ts"
 
 const LONDON = zoneNamed("Europe/London")
 
@@ -52,8 +51,6 @@ export interface InProcessOptions {
   signIn?: (publicUrl: URL) => SignInOptions
   /** The oldest version of each kind of client allowed to call. */
   minimumClients?: ClientMinimums
-  /** Its database, closed with it, instead of a fresh PGlite one. */
-  database?: Database
 }
 
 const listen = (server: ServerType): Promise<number> =>
@@ -98,11 +95,10 @@ export class InProcessServer {
     devLogin,
     webRoot,
     signIn,
-    minimumClients,
-    database: given
+    minimumClients
   }: InProcessOptions = {}): Promise<InProcessServer> {
     const clock = new FakeClock(startAt)
-    const database = given ?? (await pgliteDatabase())
+    const database = await pgliteDatabase()
     const logs: LogRecord[] = []
     const logger = createLogger<ServerLogCode>(clock, [(record) => logs.push(record)])
     // Sign-in needs the server's address, known only once it's listening: the app comes after.
@@ -188,10 +184,7 @@ export class InProcessServer {
     const {
       user: { id: userId }
     } = await user.client.me()
-    await this.#database.db.transaction(async (tx) => {
-      await tx.insert(domainMembers).values({ domainId, userId })
-      await writeChanges(tx, [membership(domainId, userId, 1)], { caller: undefined, now: this.clock.now() })
-    })
+    await this.#database.db.insert(domainMembers).values({ domainId, userId })
   }
 
   /** Asks the core for an operation directly, as a door would for this caller. */
@@ -250,24 +243,6 @@ export class InProcessServer {
         )
       }))
     )
-  }
-
-  /**
-   * Adds a trail of tasks, each following on from the last, the first from
-   * this one, as no person would make by hand: the last of them.
-   */
-  async followOnTrail(from: TaskId, length: number): Promise<TaskId> {
-    // Made up from each step's number, with a version 4 uuid's fixed digits, so each is a valid id.
-    const step = (n: string): string =>
-      `overlay(overlay(md5('trail ' || ${n}) placing '4' from 13) placing '8' from 17)::uuid`
-    await this.#database.db.execute(
-      sql.raw(`insert into tasks (id, number, domain_id, title, notes, status, priority, created_at, updated_at, follows_on_id, version)
-        select ${step("n")}, (select max(number) from tasks) + n, domain_id, 'Step ' || n, '', status, priority,
-          created_at, updated_at, case when n = 1 then id else ${step("n - 1")} end, 1
-        from tasks, generate_series(1, ${length}) n where tasks.id = '${taskId(from)}'`)
-    )
-    const found = await this.#database.db.execute(sql.raw(`select ${step(String(length))} as id`))
-    return (found as { rows: { id: TaskId }[] }).rows[0]!.id
   }
 
   /** Makes the database fail any change to this task, as a fault partway through a request would. */

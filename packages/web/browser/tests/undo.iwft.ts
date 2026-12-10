@@ -184,7 +184,6 @@ test("undoing and redoing while an agent changes the same task, live", async ({ 
   await home.keyboard.press("mod+Shift+z")
   await home.undoNotice.expectSays("Redid: Renamed H-1")
   await home.expectTasks(["H-1 Fix the kitchen tap"])
-  await taxa.expectTask("H-1", { title: "Fix the kitchen tap" })
 
   // Renamed again by the agent, Matt's rename can't be undone without losing that.
   await claude.changeTask("H-1", { title: "Fix the kitchen tap today" })

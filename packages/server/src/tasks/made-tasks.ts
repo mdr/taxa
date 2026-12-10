@@ -5,7 +5,7 @@ import { ProblemType } from "@taxa/shared/api/problem"
 import type { TaskId } from "@taxa/shared/ids"
 import { LoggedChecklistItemSchema } from "@taxa/shared/tasks/checklist"
 import type { Db } from "../database/database.ts"
-import { activity, comments, domains, tasks } from "../database/schema.ts"
+import { activity, domains, tasks } from "../database/schema.ts"
 import { ProblemError } from "../http/problem-error.ts"
 
 const itemsOf = (value: unknown): z.infer<typeof LoggedChecklistItemSchema>[] => {
@@ -40,15 +40,8 @@ const refOf = async (tx: Db, id: TaskId): Promise<string> => {
   return found ? `${found.prefix ?? "IN"}-${found.number}` : "That task"
 }
 
-/**
- * Whether nothing's been done to a task since it was made, or brought back by
- * a redo: its last change is that, and no one's commented on it. Locked
- * first, so a change being made to it now is seen.
- */
+/** Whether nothing's been done to a task since it was made, or brought back by a redo: its last change is that. */
 const untouched = async (tx: Db, id: TaskId): Promise<boolean> => {
-  await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).for("update")
-  const [comment] = await tx.select({ id: comments.id }).from(comments).where(eq(comments.taskId, id)).limit(1)
-  if (comment) return false
   const [last] = await tx
     .select({ type: activity.type, changes: activity.changes })
     .from(activity)

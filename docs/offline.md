@@ -1,5 +1,10 @@
 # Offline
 
+> **Shelved, 10 December 2026.** `main` was put back to v0.17.0's code.
+> Stage 0 (the generic core) is in v0.17.0 and on `main`. Stages 1 to 4, and
+> every _As built_ or _Since_ note about them below, describe code that's
+> only on the `offline-shelved` branch, not on `main`.
+
 Status: **Agreed** (4 December 2026): the pattern and decisions 1–9 below,
 and Stage 0 first. Stage 0 is built: the contract,
 `applyOp`, tasks, comments, events, day plans and sessions on it, and

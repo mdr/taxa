@@ -32,9 +32,6 @@ export type TaskNumber = Flavour<number, "TaskNumber">
 /** An activity's place in the log of every change. */
 export type ActivitySequence = Flavour<number, "ActivitySequence">
 
-/** A change's place in the change log, which the feed counts by: one up for each record changed, server-wide. */
-export type ChangeSequence = Flavour<number, "ChangeSequence">
-
 /** An event's number, unique across the installation: the `7` of `H-E7`. */
 export type EventNumber = Flavour<number, "EventNumber">
 

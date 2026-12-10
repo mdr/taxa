@@ -1,12 +1,11 @@
 import type { DomainId } from "@taxa/shared/ids"
-import type { Kind, KindName } from "@taxa/shared/kinds/kind"
+import type { Kind } from "@taxa/shared/kinds/kind"
 import type { Held, Operation, Outcome } from "@taxa/shared/kinds/operation"
 import type { LoggedChange } from "@taxa/shared/kinds/revert"
 import type { LogFields } from "@taxa/shared/telemetry/log"
 import type { Instant, Version } from "@taxa/shared/units"
 import type { EntityId } from "../activity/entity-id.ts"
 import type { Caller } from "../auth/caller.ts"
-import type { Audience, ChangeRow } from "../changes/change-log.ts"
 import type { Db } from "../database/database.ts"
 import type { ServerLogCode, ServerLogger } from "../telemetry/log.ts"
 
@@ -17,19 +16,6 @@ export interface OpRun {
   now: Instant
   /** Log lines to write once it's committed, in order. */
   committed: ((log: ServerLogger) => void)[]
-  /** The records changed, for the change log, written just before it commits. */
-  changed: ChangeRow[]
-  /** The operation's id, when it's asked with one. */
-  opId?: string | undefined
-  /** When the person made it, if that was earlier than now (queued offline): when they did what it records. */
-  madeAt?: Instant | undefined
-}
-
-/** A record under another, whose audience follows it: a task's comment. */
-interface Child {
-  kind: KindName
-  id: string
-  version: Version
 }
 
 /** The record an operation is for: found, or about to be made. */
@@ -68,8 +54,6 @@ export interface BoundOperation<State, Id, Request, Resolved> {
 interface Made {
   caller: Caller
   now: Instant
-  /** When the person made it, clamped (docs/offline.md, "Time"): a record made offline was created then, not when it arrived. */
-  madeAt: Instant
 }
 
 interface Saved<State> {
@@ -90,10 +74,6 @@ export interface ServerKind<State, Shown, Id extends string> {
   idOf(text: string): Id
   /** The domain whose members see a record, for its activity: where it's in, or where its parent is. */
   domainOf(tx: Db, state: State): Promise<DomainId | undefined>
-  /** Who sees a record, for the change log: its domain, narrowed or not, or its one person. */
-  audience(tx: Db, state: State): Promise<Audience>
-  /** The records under it, whose audience changes with its own: a task's comments. */
-  children?(tx: Db, id: Id): Promise<Child[]>
   /** The record named, locked until the transaction ends: one the viewer can see, or any if there's no viewer. */
   find(tx: Db, viewer: Caller | undefined, record: string): Promise<Target<State, Id> & { held: Held<State> }>
   /** Refuses a caller who can see a record but isn't allowed to change it, before its version is checked. */
@@ -112,7 +92,7 @@ export interface ServerKind<State, Shown, Id extends string> {
   /** Says "that event" where a refused undo would name the fields it would put back: for a kind whose fields are none of a reader's concern. */
   refusesByRecord?: true
   /** Refuses an undo that the fields alone can't rule out. */
-  refuseUndo?(tx: Db, change: LoggedChange, name: string, id: string): Promise<void>
+  refuseUndo?(tx: Db, change: LoggedChange, name: string): Promise<void>
 }
 
 /** An operation bound to the server, its request's types checked against each other and then forgotten. */

@@ -14,7 +14,6 @@ import {
   type DraggableSyntheticListeners,
   type UniqueIdentifier
 } from "@dnd-kit/core"
-import { taskPath } from "../../tasks/task-path.ts"
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -107,7 +106,7 @@ const keyHandler = (listeners: DraggableSyntheticListeners): KeyboardEventHandle
 
 /** The task's title, going to its page; not dragged as a link, so dragging moves the row. */
 const TaskLink = ({ task }: { task: Task }) => (
-  <Link href={taskPath(task)} className={styles.taskLink} draggable={false}>
+  <Link href={`/tasks/${task.ref}`} className={styles.taskLink} draggable={false}>
     {task.title}
   </Link>
 )

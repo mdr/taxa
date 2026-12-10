@@ -148,13 +148,6 @@
       "when": 1796425558545,
       "tag": "0020_event_comment_numbers",
       "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "7",
-      "when": 1796462102887,
-      "tag": "0021_change_log",
-      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,3 @@
-import { KindName } from "@taxa/shared/kinds/kind"
 import { eq } from "drizzle-orm"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { DomainId, TaskId } from "@taxa/shared/ids"
@@ -16,9 +15,7 @@ import { ProblemError } from "../http/problem-error.ts"
 import { applyWithin } from "../kinds/apply-op.ts"
 import type { Change, OpRun, ServerKind } from "../kinds/server-kind.ts"
 import { logStopped, stopDeletedTask } from "../sessions/deleted-tasks.ts"
-import { sessionsShowingChanged } from "../sessions/sessions-showing.ts"
 import { commentWithChange } from "./change-comments.ts"
-import { linkedItemsChanged } from "./linked-items.ts"
 import { madeTasksReverted } from "./made-tasks.ts"
 import { occurrencesRecorded, occurrencesReverted } from "./occurrence-effects.ts"
 
@@ -70,20 +67,9 @@ export const taskEffects = async (run: OpRun, change: TaskChange, taskKind: Task
     await commentWithChange(run, id, version, change.request)
     if (isOp(change.type, TaskOp.CHECKLIST)) await itemMadeTask(run, change, taskKind)
   }
-  await linkedItemsChanged(run, change)
-  await sessionsShowingChanged(run, change)
   if (outcome.deletion === Deletion.DELETE || outcome.deletion === Deletion.UNCREATE)
-    for (const stopped of await stopDeletedTask(tx, id, now)) {
-      // Not through the core, so the change log is told here: its person's copy of the session must hear of it.
-      run.changed.push({
-        kind: KindName.SESSION,
-        recordId: stopped.id,
-        version: stopped.version,
-        fields: ["current"],
-        userId: stopped.userId
-      })
+    for (const stopped of await stopDeletedTask(tx, id, now))
       run.committed.push((log) => logStopped(log, caller, stopped, id))
-    }
 }
 
 /** Refuses to move a task back into a domain that's been deleted since it left. */

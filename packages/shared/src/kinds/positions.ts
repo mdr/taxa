@@ -68,12 +68,6 @@ export const indexAfter = (items: readonly Positioned[], anchor: string | undefi
   return at < 0 ? items.length : at + 1
 }
 
-/** Where an item goes before `anchor`, among `items` (in order, without the item itself): last if the anchor has gone. */
-export const indexBefore = (items: readonly Positioned[], anchor: string): number => {
-  const at = items.findIndex(({ id }) => id === anchor)
-  return at < 0 ? items.length : at
-}
-
 /** Positions for so many new items at an index among `items` (in order), one after another. */
 export const positionsAt = (items: readonly Positioned[], index: number, count: number): Position[] => {
   const after = items[index]?.position

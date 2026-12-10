@@ -1,10 +1,7 @@
-import { realClock } from "@taxa/shared/clock"
 import type { AddCommentRequest, Comment, EditCommentRequest } from "@taxa/shared/comments/comment"
-import { CommentOp } from "@taxa/shared/comments/kind/comment-operations"
-import { uuidv7, type CommentId } from "@taxa/shared/ids"
-import { CoreOp, KindName } from "@taxa/shared/kinds/kind"
+import type { CommentId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
-import type { Made, StoreChanges } from "../../store/store-service.ts"
+import type { Version } from "@taxa/shared/units"
 import { normaliseNotes } from "../../notes/notes-markdown.ts"
 import { NotesMode, type NotesModeStore } from "../../notes/notes-mode.ts"
 import { problemMessage } from "../../api/problem-message.ts"
@@ -13,24 +10,12 @@ import { createServiceContext, useService, useServiceState } from "../../service
 import type { UndoActions } from "../../undo/undo-service.ts"
 import type { Analytics } from "../../telemetry/analytics.ts"
 import { ANALYTICS_CODES, type AnalyticsCode } from "../../telemetry/codes.ts"
-import type { Drafts } from "../../local/drafts.ts"
 
-/** How comments are changed: through the store, shown at once and sent when the server can be reached. */
 export interface CommentsApi {
-  addComment: (taskId: string, request: AddCommentRequest) => Promise<Made<KindName.COMMENT>>
-  /** `base` is the comment as it was when editing began: what the server merges the edit from. */
-  editComment: (id: CommentId, request: EditCommentRequest, base: string) => Promise<Made<KindName.COMMENT>>
-  deleteComment: (id: CommentId) => Promise<Made<KindName.COMMENT>>
+  addComment: (ref: string, request: AddCommentRequest, idempotencyKey?: string) => Promise<Comment>
+  editComment: (id: CommentId, request: EditCommentRequest, ifMatch?: Version) => Promise<Comment>
+  deleteComment: (id: CommentId, ifMatch?: Version) => Promise<Comment>
 }
-
-/** Comments changed through the store. */
-export const storeComments = (store: StoreChanges): CommentsApi => ({
-  addComment: (taskId, { body }) =>
-    store.change(KindName.COMMENT, CommentOp.CREATE, uuidv7(realClock.now()), { task: taskId, body }),
-  editComment: (id, { body }, base) =>
-    store.change(KindName.COMMENT, CommentOp.EDIT, id, { body }, { base: { body: base } }),
-  deleteComment: (id) => store.change(KindName.COMMENT, CoreOp.DELETE, id, {})
-})
 
 /** The tab's history of changes, which comments' changes join, to undo. */
 export type CommentHistory = Pick<UndoActions, "changeComment">
@@ -42,8 +27,8 @@ export interface CommentsState {
   draft: string
   /** Waiting for the server to add it. */
   posting: boolean
-  /** The comment being edited, what it said then, and what it says so far. */
-  editing: { id: CommentId; base: string; body: string } | undefined
+  /** The comment being edited, and what it says so far. */
+  editing: { id: CommentId; body: string } | undefined
   /** Why the last change couldn't be made. */
   problem: string | undefined
 }
@@ -64,42 +49,29 @@ export class CommentsService extends AbstractService<CommentsState> implements C
   readonly #api: CommentsApi
   readonly #history: CommentHistory
   readonly #task: Pick<Task, "id" | "ref">
+  readonly #refresh: () => Promise<void>
   readonly #analytics: Analytics
   readonly #modes: NotesModeStore
-  readonly #drafts: Drafts | undefined
 
+  /** `refresh` reloads the comments shown, once they've changed. */
   constructor(
     api: CommentsApi,
     history: CommentHistory,
     task: Pick<Task, "id" | "ref">,
+    refresh: () => Promise<void>,
     analytics: Analytics,
-    modes: NotesModeStore,
-    drafts?: Drafts
+    modes: NotesModeStore
   ) {
     super({ mode: modes.load(), draft: "", posting: false, editing: undefined, problem: undefined })
     this.#api = api
     this.#history = history
     this.#task = task
+    this.#refresh = refresh
     this.#analytics = analytics
     this.#modes = modes
-    this.#drafts = drafts
-    // A comment written and not sent before the page went comes back, unless writing has begun again.
-    void drafts?.recall(this.#draftKey).then((text) => {
-      if (text !== undefined && this.state.draft === "") this.setState({ draft: text })
-    })
   }
 
-  /** What an unsent comment on this task is kept under across a reload. */
-  get #draftKey(): string {
-    return `comment:${this.#task.id}`
-  }
-
-  readonly write = (draft: string): void => {
-    // The editor reports its text as it's made, before anything's written: that's no change, and keeps a draft.
-    if (draft === this.state.draft) return
-    this.setState({ draft })
-    this.#drafts?.keep(this.#draftKey, draft)
-  }
+  readonly write = (draft: string): void => this.setState({ draft })
 
   /** Adds the comment written so far, if there's anything in it. */
   readonly post = async (): Promise<void> => {
@@ -108,21 +80,21 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     this.setState({ posting: true, problem: undefined })
     await this.#attempt(
       async () => {
+        // A fresh key per comment, so a retried request can't add it twice.
         const added = await this.#history.changeComment({
           id: undefined,
-          make: () => this.#api.addComment(this.#task.id, { body: draft }),
+          make: () => this.#api.addComment(this.#task.id, { body: draft }, crypto.randomUUID()),
           label: `Commented on ${this.#task.ref}`
         })
         this.#track(ANALYTICS_CODES.comment.added, "commented", added)
         this.setState({ draft: "" })
-        this.#drafts?.forget(this.#draftKey)
       },
       () => this.setState({ posting: false })
     )
   }
 
   readonly startEditing = (comment: Comment): void =>
-    this.setState({ editing: { id: comment.id, base: comment.body, body: comment.body }, problem: undefined })
+    this.setState({ editing: { id: comment.id, body: comment.body }, problem: undefined })
 
   readonly writeEdit = (body: string): void => {
     const { editing } = this.state
@@ -143,7 +115,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     await this.#attempt(async () => {
       const edited = await this.#history.changeComment({
         id: comment.id,
-        make: () => this.#api.editComment(comment.id, { body: editing.body }, editing.base),
+        make: () => this.#api.editComment(comment.id, { body: editing.body }, comment.version),
         label: `Edited a comment on ${this.#task.ref}`
       })
       this.#track(ANALYTICS_CODES.comment.edited, "edited a comment", edited)
@@ -155,7 +127,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
     await this.#attempt(async () => {
       const deleted = await this.#history.changeComment({
         id: comment.id,
-        make: () => this.#api.deleteComment(comment.id),
+        make: () => this.#api.deleteComment(comment.id, comment.version),
         label: `Deleted a comment on ${this.#task.ref}`,
         deletes: true
       })
@@ -179,6 +151,7 @@ export class CommentsService extends AbstractService<CommentsState> implements C
       this.setState({ problem: problemMessage(error) })
     }
     always()
+    await this.#refresh()
   }
 
   #track(code: AnalyticsCode, msg: string, comment: Comment): void {

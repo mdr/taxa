@@ -61,16 +61,8 @@ describe("SessionRunService", () => {
     await run.finish(session, SessionOutcome.DONE)
     await run.finish({ ...session, current: { taskId: passport.id, since: session.startedAt } }, SessionOutcome.STOPPED)
     expect(api.updated).toEqual([
-      {
-        id: session.id,
-        request: { finish: SessionOutcome.DONE, finishing: boilers.id, start: passport.id },
-        ifMatch: 4
-      },
-      {
-        id: session.id,
-        request: { finish: SessionOutcome.STOPPED, finishing: passport.id, start: boilers.id },
-        ifMatch: 4
-      }
+      { id: session.id, request: { finish: SessionOutcome.DONE, start: passport.id }, ifMatch: 4 },
+      { id: session.id, request: { finish: SessionOutcome.STOPPED, start: boilers.id }, ifMatch: 4 }
     ])
     expect(changed).toHaveLength(2)
     expect(telemetry.tracked()).toEqual([
@@ -128,16 +120,12 @@ describe("SessionRunService", () => {
     await Promise.all([finishing, undoing])
     expect(history.asked).toEqual([])
     expect(api.updated.map(({ request, ifMatch }) => [request, ifMatch])).toEqual([
-      [{ finish: SessionOutcome.DONE, finishing: boilers.id, start: passport.id }, 4],
+      [{ finish: SessionOutcome.DONE, start: passport.id }, 4],
       [{ start: boilers.id }, 5]
     ])
 
     await run.redoLast({ ...session, version: 6 }, history)
-    expect(api.updated.at(-1)?.request).toEqual({
-      finish: SessionOutcome.DONE,
-      finishing: boilers.id,
-      start: passport.id
-    })
+    expect(api.updated.at(-1)?.request).toEqual({ finish: SessionOutcome.DONE, start: passport.id })
     expect(history.asked).toEqual([])
   })
 

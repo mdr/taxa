@@ -3,18 +3,17 @@ import { taskId, uuidv7 } from "@taxa/shared/ids"
 import { ChecklistChangeType } from "@taxa/shared/tasks/checklist"
 import { TASK_KIND } from "@taxa/shared/tasks/kind/task-kind"
 import { TASK_OPERATIONS, TaskOp } from "@taxa/shared/tasks/kind/task-operations"
-import { comments, tasks } from "../database/schema.ts"
-import { domainForNewTask, fileInto, findDomain } from "../domains/domain-store.ts"
+import { tasks } from "../database/schema.ts"
+import { domainForNewTask, findDomain } from "../domains/domain-store.ts"
 import { asAsked, bound } from "../kinds/server-kind.ts"
 import { LOG_CODES } from "../telemetry/log.ts"
-import { followsOnIdFor, refuseLoop } from "./follow-ons.ts"
+import { followsOnIdFor } from "./follow-ons.ts"
 import { commentWithChange } from "./change-comments.ts"
 import { refuseDeletedDomain, taskEffects, type TaskServerKind } from "./task-effects.ts"
 import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.ts"
 import { findAnyTask, findTask, taskIdExists } from "./task-store.ts"
 import { lookupOf } from "./task-lookup.ts"
 import { taskFrom } from "./tasks-shown.ts"
-import { KindName } from "@taxa/shared/kinds/kind"
 
 const operations: TaskServerKind["operations"] = {
   [TaskOp.CREATE]: bound({
@@ -22,7 +21,7 @@ const operations: TaskServerKind["operations"] = {
     code: LOG_CODES.task.created,
     resolve: async ({ tx, caller }, { id: _id, domain, followsOn, ...request }, { id }) => ({
       ...request,
-      domainId: (await fileInto(tx, await domainForNewTask(tx, caller.user.id, domain))).id,
+      domainId: (await domainForNewTask(tx, caller.user.id, domain)).id,
       followsOnId: followsOn === undefined ? undefined : await followsOnIdFor(tx, caller, followsOn, id)
     })
   }),
@@ -33,8 +32,7 @@ const operations: TaskServerKind["operations"] = {
       ...request,
       set: {
         ...set,
-        domainId:
-          domain === undefined ? undefined : (await fileInto(tx, await findDomain(tx, caller.user.id, domain))).id,
+        domainId: domain === undefined ? undefined : (await findDomain(tx, caller.user.id, domain)).id,
         followsOnId: followsOn === undefined ? undefined : await followsOnIdFor(tx, caller, followsOn, id)
       }
     })
@@ -75,24 +73,20 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   idOf: taskId,
   entityOf: (id) => id,
   domainOf: (_tx, { domainId }) => Promise.resolve(domainId),
-  audience: (_tx, { domainId, inboxUserId }) => Promise.resolve({ domainId, userId: inboxUserId }),
-  children: async (tx, id) =>
-    (await tx.select({ id: comments.id, version: comments.version }).from(comments).where(eq(comments.taskId, id))).map(
-      (comment) => ({ kind: KindName.COMMENT, ...comment })
-    ),
   find: async (tx, viewer, record) => {
     const lookup = lookupOf(record)
     const found = viewer ? await findTask(tx, viewer.user.id, lookup, true) : await findAnyTask(tx, lookup, true)
     return { id: found.row.id, held: heldOf(found) }
   },
   exists: taskIdExists,
-  insert: async (tx, id, state, { now, madeAt }) => {
+  insert: async (tx, id, state, { now }) => {
+    const at = new Date(now)
     await tx.insert(tasks).values({
       id,
       ...valuesOf(state),
       horizonSetAt: horizonSetAtFor(state, now),
-      createdAt: new Date(madeAt),
-      updatedAt: new Date(now),
+      createdAt: at,
+      updatedAt: at,
       version: 1
     })
   },
@@ -116,8 +110,5 @@ export const TASK_SERVER_KIND: TaskServerKind = {
   }),
   effects: taskEffects,
   unchanged: (run, id, request) => commentWithChange(run, id, undefined, request),
-  refuseUndo: async (tx, change, name, id) => {
-    await refuseDeletedDomain(tx, change, name)
-    await refuseLoop(tx, change, name, id)
-  }
+  refuseUndo: refuseDeletedDomain
 }

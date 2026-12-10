@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm"
 import { ProblemType } from "@taxa/shared/api/problem"
 import type { DomainPrefix } from "@taxa/shared/domains/domain"
 import type { DomainId, TaskId, UserId } from "@taxa/shared/ids"
@@ -85,36 +85,8 @@ export const findTasks = async (
 export const taskIdExists = async (db: Db, id: TaskId): Promise<boolean> =>
   (await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id))).length > 0
 
-/** A task if it's live and this person can see it, locked until the transaction ends. */
-export const findLiveTaskForUpdate = async (tx: Db, userId: UserId, id: TaskId): Promise<FoundTask | undefined> => {
-  const [found] = await selectVisible(tx, userId, and(isNull(tasks.deletedAt), eq(tasks.id, id))).for("update", {
-    of: tasks
-  })
-  return found && foundOf(found)
-}
-
 /** The live tasks among these that this person can see. */
 export const findTasksWithIds = async (db: Db, userId: UserId, ids: readonly TaskId[]): Promise<FoundTask[]> =>
   ids.length === 0
     ? []
     : (await selectVisible(db, userId, and(isNull(tasks.deletedAt), inArray(tasks.id, [...ids])))).map(foundOf)
-
-/** A page of the tasks this person can see, deleted or not, by id: for a snapshot. */
-export const visibleTasksAfter = async (
-  db: Db,
-  userId: UserId,
-  { after, limit, domainId }: { after: TaskId | undefined; limit: number; domainId: DomainId | undefined }
-): Promise<FoundTask[]> =>
-  (
-    await selectVisible(
-      db,
-      userId,
-      and(
-        eq(tasks.uncreated, false),
-        after === undefined ? undefined : gt(tasks.id, after),
-        domainId === undefined ? undefined : eq(tasks.domainId, domainId)
-      )
-    )
-      .orderBy(asc(tasks.id))
-      .limit(limit)
-  ).map(foundOf)

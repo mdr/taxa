@@ -1,5 +1,4 @@
 import { formatDay } from "@taxa/shared/dates/date-format"
-import { taskPath } from "../../task-path.ts"
 import { RowTags } from "./RowTags.tsx"
 import { sameTag } from "@taxa/shared/tasks/tags"
 import type { Domain } from "@taxa/shared/domains/domain"
@@ -143,7 +142,7 @@ export const TaskRow = ({
           />
         ) : (
           <Link
-            href={taskPath(task)}
+            href={`/tasks/${task.ref}`}
             className={styles.title}
             // Before the link's own click, which ignores shift: selecting, a click chooses it; shift-click starts selecting.
             // ⌘-click still opens it in a new tab.

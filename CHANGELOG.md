@@ -6,51 +6,6 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
-### New
-
-- **The web app opens with no network.** Once it's been opened, the app's own files are kept on the device, so it opens without a connection.
-- **Updates arrive by themselves, without losing what you're writing.** The app checks for a new version when it comes back into view and every hour. With nothing being written it updates at once, or as soon as it's out of sight; while you're writing it shows "A new version of Taxa is ready" and waits.
-- **A feed of what's changed.** `GET /api/changes?since=N` answers each task, event, comment, day plan and session you can see that changed since point N in the server's change log, once, as it is now, or as gone when you can no longer see it (it moved out of your sight, or was purged), and tells you when you join or leave a domain; it ends with the point to ask from next. `GET /api/changes/snapshot` gives everything you can see, a page at a time, to start from. `taxa changes --since N` reads it from the CLI, for agents keeping track over a long piece of work. The live stream's first event, `hello`, now says the server's build and where the log is.
-- **Changes made elsewhere show without fetching every list again.** The web app keeps its own copy of your tasks, comments and events, kept up from the feed of what's changed, and works out each list from it, so a change by someone else, or by an agent, updates only what it touches.
-- **Your tasks, comments and events can be read offline.** The web app keeps its copy on the device, so it opens straight to what was last kept, with or without a connection, and catches up from there. Settings → Offline says what's kept and when it last caught up.
-- **Everything can be changed offline, and is sent when the connection's back.** Adding and changing tasks, ticking them off, checklists, comments, events, Today's order, sessions, and undo and redo all happen at once, with or without a connection: each change is kept on the device and sent, in order, as soon as Taxa can reach the server, even after the page has been closed. A task added offline shows as `H-…` until the server gives it its number, and opens and changes like any other. Offline, the app says that changes are kept and how many are waiting; once they're in it says "3 changes sent". Signed out, it offers to sign in to send them, and after three days unsent it says how long they've waited. Signing out offline can't end the session, so it offers to remove the offline copy from the device instead.
-- **Couldn't be sent.** A change the server won't take (the task was deleted for good meanwhile, say) is kept under **Couldn't be sent** with the reason, and **Try again**, **Copy** (what you wrote) and **Discard**, until you deal with it.
-- **One endpoint for every change.** `POST /api/ops` takes any change to a task, event, comment, day plan or session as one operation with an id of its own: sent again, it's done once. It can say when the change was made (`madeAt`, for a change made offline: a tick on Monday sent on Wednesday counts as Monday's) and which version its sender had seen (`seen`), and its answer says what it replaced of someone else's. It's what the web app sends its queue to; agents can keep using the routes they use now.
-- **What you're writing survives a reload.** A comment you haven't sent comes back after a reload or an update, and notes you were in the middle of are saved. They're kept on the device until they're sent or saved.
-
-### Changed
-
-- **Changes that cross someone else's keep both.** The web app no longer refuses a change because the task, event or comment changed elsewhere (by an agent, another person or another tab) since the page last saw it, with "your change wasn't saved, make it again": each change says only what it changes, so both are kept. Where one really replaced the other's value, the timeline says so, with **Put back**.
-- **Notes edited in two places are merged.** When notes (or an event's notes, or a comment) are saved whole by someone who hadn't seen a change made meanwhile, the two are merged paragraph by paragraph: changes to different paragraphs are both kept, paragraphs both added in the same place are both kept, and only where both changed the same one is the later kept, with a line in the timeline to put the other back. That holds for edits from your own other devices too. `POST /api/ops` takes the text a change started from (`base`) to merge from.
-- **Undo works offline.** ⌘Z takes back the last change at once, sent or not; if the server later finds it can't be undone (it's been changed elsewhere since), it says why, as before.
-- **Signing out sends what's waiting first**, asks before losing any change that can't be sent ("2 changes haven't been sent. Sign out and lose them?"), and deletes the copy kept on the device. Offline, it says it can't sign out until the server can be reached.
-
-### Fixed
-
-- **Notes changed elsewhere while you're writing aren't doubled.** Finishing your own edit could save the paragraph added elsewhere twice.
-- **A comment made with a tick isn't lost.** When a repeating task turned out to be done already, the comment sent with your tick was dropped with it; it's now kept under **Couldn't be sent**, to copy.
-- **A checklist item made a task shows ticked as soon as that task's done**, in every open tab and on every device, and its link follows when the task is moved, deleted or restored.
-- **Undoing the adding of a task, event or comment no longer takes someone else's changes with it.** If another person or an agent has changed it since, undo says so and leaves it; you can still delete it.
-- **Follow-ons can't make a loop**, even when two links are made at the same moment, or an undo puts an old one back.
-- **A task finished just as a session stops stays done.** It could be put back to open.
-- **Editing a comment keeps a change made to it elsewhere meanwhile**, where it's to another paragraph.
-- **Ticking a repeating task counts for the day you clicked**, even if it has moved on since.
-- **Dragging tasks in Today ends in the order you left them**, with two devices dragging at once. A move can now say `before` a task as well as `after` one.
-- **Empty Bin no longer deletes a task restored a moment before.**
-- **Undoing the adding of a task no longer deletes comments made on it since.** Undo says so; you can still delete it.
-- **Two comments added to a task at once are both kept.**
-- **A change sent again after its task was deleted for good** is refused, rather than made a second time.
-- **A page opened before someone else signed in on the same browser stops sending changes as the first person.** It says someone else has signed in.
-- **Follow-on loops are refused however long the trail.** It stopped looking after 1,000 steps.
-- **A session shows its task again when the task's restored**, and drops it when it's deleted or moves out of sight.
-- **Two changes that clash on the server are retried** instead of failing with "Something went wrong".
-- **Renaming two tags at once can't lose either rename.**
-- **A task can't be filed into a domain that's being deleted.** It's refused with the domain's name.
-- **Making a domain sent twice at once makes one domain.**
-- **A task changed in a way this version can't read is no longer shown as it was.** It's kept for an update that can read it.
-- **A deleted task doesn't come back** when the answer to a change made to it arrives after the deletion.
-- **Changes from two tabs are sent in the order they were made.**
-
 ## 0.17.0 (2026-12-05)
 
 ### New

@@ -449,8 +449,7 @@ the Zod schemas in `shared`.
   to, and undoing it puts back each field it changed, unless one has been
   changed since. Undo takes things back to as they were: undoing an
   addition uncreates the task, gone from everywhere, the Bin too (kept a
-  day, for redoing, then deleted for good), unless someone else has changed
-  it since, and undoing making a checklist
+  day, for redoing, then deleted for good), and undoing making a checklist
   item a task uncreates that task too, unless it's changed since. Undoing a
   deletion restores it, and an undo is itself an entry, so undoing it redoes.
   `taxa undo` names the change by its number in the log rather than taking

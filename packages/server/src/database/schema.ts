@@ -38,15 +38,7 @@ import type {
 } from "@taxa/shared/ids"
 import type { OccurrenceOutcome, Repeat } from "@taxa/shared/tasks/repeat"
 import type { Energy, Horizon, Priority, TaskStatus } from "@taxa/shared/tasks/task"
-import type {
-  ActivitySequence,
-  ChangeSequence,
-  CommentNumber,
-  EventNumber,
-  Minutes,
-  TaskNumber,
-  Version
-} from "@taxa/shared/units"
+import type { ActivitySequence, CommentNumber, EventNumber, Minutes, TaskNumber, Version } from "@taxa/shared/units"
 
 // Drizzle's column builder types are too intricate to write out.
 // oxlint-disable-next-line typescript/explicit-function-return-type
@@ -397,43 +389,3 @@ export const events = pgTable(
   },
   (table) => [index("events_days").on(table.firstDay, table.lastDay), index("events_domain").on(table.domainId)]
 )
-
-/**
- * What changed, never how: a row for each record changed, numbered in the
- * order their transactions commit, for the feed to read (docs/offline.md,
- * section 3). Its domains and people aren't references: a domain deleted
- * leaves its rows, which say it's gone.
- */
-export const changeLog = pgTable(
-  "change_log",
-  {
-    sequence: bigserial("sequence", { mode: "number" }).$type<ChangeSequence>().primaryKey(),
-    at: instant("at").notNull(),
-    /** Its kind's name, or MEMBERSHIP for someone joining or leaving a domain. */
-    kind: text("kind").notNull(),
-    recordId: text("record_id").notNull(),
-    version: integer("version").$type<Version>().notNull(),
-    /** The names of the fields changed. */
-    fields: text("fields").array().notNull(),
-    /** The domain it's seen in after the change. */
-    domainId: uuid("domain_id"),
-    /** The domain it was seen in before, if that changed. */
-    leftDomainId: uuid("left_domain_id"),
-    /** Whose it is, or who alone can see it. */
-    userId: uuid("user_id"),
-    actorUserId: uuid("actor_user_id"),
-    actorAgentId: uuid("actor_agent_id"),
-    opId: text("op_id")
-  },
-  (table) => [
-    index("change_log_domain").on(table.domainId, table.sequence),
-    index("change_log_left_domain").on(table.leftDomainId, table.sequence),
-    index("change_log_user").on(table.userId, table.sequence)
-  ]
-)
-
-/** Facts about this server's data: the feed's id, which a restored backup keeps telling clients apart by. */
-export const serverMeta = pgTable("server_meta", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull()
-})

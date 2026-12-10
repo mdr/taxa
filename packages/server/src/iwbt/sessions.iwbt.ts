@@ -1,9 +1,6 @@
 import { describe, expect } from "vite-plus/test"
-import { uuidv7 } from "@taxa/shared/ids"
-import { KindName } from "@taxa/shared/kinds/kind"
-import { FeedRecordType } from "@taxa/shared/api/changes"
 import { ProblemType } from "@taxa/shared/api/problem"
-import { SessionOutcome, type Session } from "@taxa/shared/sessions/session"
+import { SessionOutcome } from "@taxa/shared/sessions/session"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { LOG_CODES } from "../telemetry/log.ts"
@@ -151,52 +148,6 @@ describe("sessions", () => {
     expect(await matt.client.occurrences(anki.ref)).toEqual([])
   })
 
-  it("merge a note changed offline with a change made since, from the note it began from", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const session = await matt.client.createSession({
-      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
-      items: [{ taskId: tap.id, minutes: 15 }],
-      start: tap.id
-    })
-    await matt.client.updateSession(session.id, { set: { note: "Washer\n\nPlumber" } })
-    // Changed on another device meanwhile.
-    await matt.client.updateSession(session.id, { set: { note: "Washer\n\nPlumber on Monday" } })
-
-    const answer = await matt.client.op({
-      id: uuidv7(Date.now()),
-      kind: KindName.SESSION,
-      type: "UPDATE",
-      record: session.id,
-      request: { set: { note: "15mm washer\n\nPlumber" } },
-      base: { note: "Washer\n\nPlumber" }
-    })
-    expect((answer.record as { note: string }).note).toBe("15mm washer\n\nPlumber on Monday")
-  })
-
-  it("refuse to finish a task that's no longer the one under way, leaving it as it is", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Matt", "M")
-    const tap = await matt.addTask("Fix the tap")
-    const radiators = await matt.addTask("Bleed the radiators")
-    const session = await matt.client.createSession({
-      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
-      items: [
-        { taskId: tap.id, minutes: 15 },
-        { taskId: radiators.id, minutes: 30 }
-      ],
-      start: tap.id
-    })
-    // Moved on, on another device.
-    await matt.client.updateSession(session.id, { finish: SessionOutcome.STOPPED, start: radiators.id })
-
-    await expect(
-      matt.client.updateSession(session.id, { finish: SessionOutcome.DONE, finishing: tap.id })
-    ).rejects.toMatchObject({ problem: { type: ProblemType.VERSION_CONFLICT } })
-    expect(await matt.client.task(radiators.ref)).toMatchObject({ status: TaskStatus.IN_PROGRESS })
-  })
-
   it("stop a task deleted while under way, and keep its place for when it's restored", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
@@ -261,43 +212,6 @@ describe("sessions", () => {
     ).rejects.toThrow()
     expect(await matt.client.session(session.id)).toEqual(session)
     expect((await matt.client.task(tap.ref)).status).toBe(TaskStatus.IN_PROGRESS)
-  })
-
-  it("are told of again when a task in them is restored or moved where they can see it, so it shows", async ({
-    server
-  }) => {
-    const matt = await server.user("Matt")
-    const jo = await server.user("Jo")
-    await matt.addDomain("Home", "H")
-    const house = await jo.addDomain("Jo's", "J")
-    await server.shareDomain(house.id, matt)
-    const tap = await matt.addTask("Fix the tap", { domain: "H", inbox: false })
-    const shed = await matt.addTask("Clear the shed", { domain: "J", inbox: false })
-    const session = await matt.client.createSession({
-      endsAt: new Date(server.clock.now() + 60 * MINUTE).toISOString(),
-      items: [
-        { taskId: tap.id, minutes: 15 },
-        { taskId: shed.id, minutes: 30 }
-      ]
-    })
-    const planned = async (since: number): Promise<string[] | undefined> => {
-      const found = (await matt.client.changes(since)).records.find(
-        (record) => record.type === FeedRecordType.PUT && record.id === session.id
-      )
-      return found?.type === FeedRecordType.PUT
-        ? (found.value as Session).items.map(({ task }) => task.title)
-        : undefined
-    }
-
-    await matt.client.deleteTask(tap.id)
-    let { cursor } = await matt.client.changes(0)
-    await matt.client.restoreTask(tap.id)
-    expect(await planned(cursor)).toEqual(["Fix the tap", "Clear the shed"])
-
-    await jo.changeTask(shed.id, { inbox: true })
-    ;({ cursor } = await matt.client.changes(0))
-    await jo.changeTask(shed.id, { inbox: false })
-    expect(await planned(cursor)).toEqual(["Fix the tap", "Clear the shed"])
   })
 
   it("are logged, once per change, with what changed", async ({ server }) => {

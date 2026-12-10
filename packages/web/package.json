@@ -27,11 +27,9 @@
     "@tiptap/pm": "3.34.0",
     "@tiptap/react": "3.34.0",
     "@tiptap/starter-kit": "3.34.0",
-    "idb": "^8.0.4",
     "lucide-react": "^1.73.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "workbox-window": "^7.4.1",
     "wouter": "^3.13.0"
   },
   "devDependencies": {
@@ -43,8 +41,6 @@
     "@vitejs/plugin-react": "^5.0.0",
     "lightningcss": "^1.33.0",
     "vite": "catalog:",
-    "vite-plugin-pwa": "^2.0.0",
-    "vite-plus": "catalog:",
-    "workbox-build": "^7.4.1"
+    "vite-plus": "catalog:"
   }
 }

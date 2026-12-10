@@ -5,7 +5,6 @@ import { TaxaApiError, TaxaClient } from "@taxa/shared/api/taxa-client"
 import { dateIn } from "@taxa/shared/dates/plain-date"
 import { DEFAULT_SERVER, DEFAULT_WEB, ExitCode, type CliIo } from "./cli-io.ts"
 import { WHOAMI_COMMAND } from "./commands/account-commands.ts"
-import { CHANGES_COMMAND } from "./commands/changes-command.ts"
 import { GENERIC_COMMANDS } from "./commands/generic-commands.ts"
 import { GROUPS } from "./commands/groups.ts"
 import { NothingError, UsageError, type Command, type CommandGroup } from "./command.ts"
@@ -16,7 +15,7 @@ import { colorChoiceOf, PLAIN, styleFor, type Style } from "./format/style.ts"
 import { connectionFrom, CredentialsError, parseCredentials, type Connection } from "./credentials/credentials.ts"
 
 /** The commands that stand alone, not in a group. */
-const COMMANDS: Command[] = [...GENERIC_COMMANDS, WHOAMI_COMMAND, CHANGES_COMMAND]
+const COMMANDS: Command[] = [...GENERIC_COMMANDS, WHOAMI_COMMAND]
 
 const GLOBAL_OPTIONS = {
   json: { type: "boolean", default: false },

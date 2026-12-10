@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 import type { UserId } from "@taxa/shared/ids"
 import { inProcessChangeFeed, type Change } from "./change-feed.ts"
 
-const change = (...audience: string[]): Change => ({ audience: audience as UserId[], head: 1 })
+const change = (...audience: string[]): Change => ({ audience: audience as UserId[] })
 
 describe("a change feed in one process", () => {
   it("tells each listener of each change, until it stops listening", async () => {

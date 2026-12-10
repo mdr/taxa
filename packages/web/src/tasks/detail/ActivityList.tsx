@@ -1,4 +1,3 @@
-import { appStore } from "../../store/app-store.ts"
 import { browserTimeZone } from "../../dates/browser-time-zone.ts"
 import { activityParts } from "@taxa/shared/activity/activity-text"
 import type { Activity } from "@taxa/shared/activity/activity"
@@ -14,19 +13,21 @@ import { relativeTime } from "../../dates/relative-time.ts"
 import { useToday } from "../../dates/use-today.ts"
 import { useActivity, useComments, useMe } from "../task-queries.ts"
 import { useUndo } from "../../undo/undo-service.ts"
+import { useQueryClient } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { useRemoteChanges } from "../../live/use-remote-changes.ts"
 import { useListMotion } from "../../live/list-motion.ts"
 import type { Tracked } from "../../live/remote-changes.ts"
+import { queryKeys } from "../../api/query-keys.ts"
+import { taxaApi } from "../../api/taxa-api.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
 import { localNotesModeStore } from "../../notes/notes-mode.ts"
 import { CommentCard } from "../comments/CommentCard.tsx"
 import { CommentComposer } from "../comments/CommentComposer.tsx"
-import { CommentsContext, CommentsService, storeComments } from "../comments/comments-service.ts"
+import { CommentsContext, CommentsService } from "../comments/comments-service.ts"
 import { MarkdownView } from "../../notes/MarkdownView.tsx"
 import { TaskChangeType, type TaskChange } from "../changes/task-changes-service.ts"
 import { hiddenCount, timeline, TimelineEntryType, type TimelineEntry } from "./timeline.ts"
-import { appDrafts } from "../../local/app-drafts.ts"
 
 interface RowContext {
   today: IsoDate
@@ -118,9 +119,18 @@ export const ActivityList = ({
   const activity = useActivity(task.id)
   const comments = useComments(task.id)
   const me = useMe()
+  const queryClient = useQueryClient()
   const history = useUndo()
   const [commenting] = useState(
-    () => new CommentsService(storeComments(appStore), history, task, appAnalytics, localNotesModeStore, appDrafts)
+    () =>
+      new CommentsService(
+        taxaApi,
+        history,
+        task,
+        () => queryClient.invalidateQueries({ queryKey: queryKeys.comments(task.id) }),
+        appAnalytics,
+        localNotesModeStore
+      )
   )
   const [all, setAll] = useState(false)
   const hidden = hiddenCount(activity.data ?? [])
@@ -130,8 +140,8 @@ export const ActivityList = ({
     () => shown.current ?? undefined,
     useRemoteChanges(
       `${task.id} ${all}`,
-      // A timeline kept from an earlier visit is caught up with, not pointed out; the copy is always current.
-      activity.isFetchedAfterMount && comments.data !== undefined
+      // Kept from an earlier visit, it's caught up with, not pointed out.
+      activity.isFetchedAfterMount && comments.isFetchedAfterMount
         ? entries.map((item) => tracked(task.id, item))
         : undefined
     )

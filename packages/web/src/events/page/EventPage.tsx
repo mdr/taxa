@@ -8,10 +8,11 @@ import { eventPageTestIds } from "./EventPageTestIds.ts"
 import { EventMenu } from "./EventMenu.tsx"
 import { EventProperties } from "./EventProperties.tsx"
 import { EventTimeline } from "./EventTimeline.tsx"
-import { storeEventCache } from "./event-cache.ts"
+import { queryEventCache } from "./event-cache.ts"
 import { EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
 import { useEvent } from "../event-queries.ts"
 import { problemMessage } from "../../api/problem-message.ts"
+import { taxaApi } from "../../api/taxa-api.ts"
 import { useDomains } from "../../domains/domain-queries.ts"
 import { NotesEditor } from "../../notes/NotesEditor.tsx"
 import { useServiceState } from "../../services/service-hooks.ts"
@@ -25,16 +26,13 @@ import {
 import { TitleField } from "../../tasks/detail/TitleField.tsx"
 import { TODAY_PATH } from "../../tasks/when/when-paths.ts"
 import { appAnalytics, appLogger } from "../../telemetry/app-telemetry.ts"
-import { appStore } from "../../store/app-store.ts"
 
 /** Everything about one event, changed in place, with who has changed it and how. */
 export const EventPage = ({ id }: { id: EventId }) => {
   const query = useEvent(id)
   const domains = useDomains()
   const queryClient = useQueryClient()
-  const [service] = useState(
-    () => new EventPageService(appStore, storeEventCache(appStore, queryClient), appAnalytics, appLogger)
-  )
+  const [service] = useState(() => new EventPageService(taxaApi, queryEventCache(queryClient), appAnalytics, appLogger))
   const problem = useServiceState(service, (state) => state.problem)
   const [, navigate] = useLocation()
   const { requestFocus } = useShortcutActions()
@@ -105,11 +103,8 @@ export const EventPage = ({ id }: { id: EventId }) => {
       )}
       <NotesEditor
         key={event.id}
-        draftKey={`notes:${event.id}`}
         notes={event.notes}
-        save={(notes, base) =>
-          service.change(event, { type: EventChangeType.UPDATE, request: { set: { notes } }, base: { notes: base } })
-        }
+        save={(notes) => change({ type: EventChangeType.UPDATE, request: { set: { notes } } })}
       />
       <EventTimeline event={event} domains={domains.data ?? []} change={change} />
     </article>

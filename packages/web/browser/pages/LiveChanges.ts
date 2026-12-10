@@ -1,4 +1,3 @@
-import { CHANGES_PATH } from "@taxa/shared/api/changes"
 import { expect, type Page } from "@playwright/test"
 import { expectHolds } from "./holds.ts"
 import { PageObject } from "./steps.ts"
@@ -19,11 +18,10 @@ export class LiveChanges extends PageObject {
     this.#page = page
   }
 
-  /** Does something, and waits for the page to read what changed because of it. */
+  /** Does something, and waits for the page to fetch its tasks again because of it. */
   async refreshedBy(action: () => Promise<unknown>): Promise<void> {
     const refreshed = this.#page.waitForResponse(
-      // The page's copy reads the feed on from where it was.
-      (response) => response.request().method() === "GET" && new URL(response.url()).pathname === CHANGES_PATH
+      (response) => response.request().method() === "GET" && new URL(response.url()).pathname.startsWith("/api/tasks")
     )
     await action()
     await refreshed

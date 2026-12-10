@@ -1,7 +1,4 @@
 import { SessionOutcome, type Session } from "@taxa/shared/sessions/session"
-import { taskPath } from "../../tasks/task-path.ts"
-import { appStore } from "../../store/app-store.ts"
-import { storeSessions } from "../session-api.ts"
 import { sessionTimeline, SlotState, type Slot, type Timeline } from "@taxa/shared/sessions/session-timeline"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import type { Instant } from "@taxa/shared/units"
@@ -18,6 +15,7 @@ import { clockTime, countdown, durationText, minutesText, timeSpan } from "../se
 import { summaryPath } from "../session-paths.ts"
 import { useNow } from "../use-now.ts"
 import { MORE_MINUTES, SessionRunService, toDoOf } from "./session-run-service.ts"
+import { taxaApi } from "../../api/taxa-api.ts"
 import { useServiceState } from "../../services/service-hooks.ts"
 import { ShortcutGroup, ShortcutScope, useShortcuts } from "../../shortcuts/shortcut-service.ts"
 import { appAnalytics } from "../../telemetry/app-telemetry.ts"
@@ -57,7 +55,7 @@ const NowCard = ({ slot, busy, finish, moreTime }: NowCardProps) => {
         <StatusIcon status={TaskStatus.IN_PROGRESS} /> Now · {item.task.ref}
       </span>
       <h2 className={styles.currentTitle} data-testid={sessionPageTestIds.currentTitle}>
-        <Link href={taskPath(item.task)}>{item.task.title}</Link>
+        <Link href={`/tasks/${item.task.ref}`}>{item.task.title}</Link>
       </h2>
       <div className={styles.clock}>
         <span
@@ -127,7 +125,7 @@ const NextCard = ({ slot, busy, start }: { slot: Slot | undefined; busy: boolean
       <>
         <span className={styles.now}>Up next · {slot.item.task.ref}</span>
         <h2 className={styles.currentTitle}>
-          <Link href={taskPath(slot.item.task)}>{slot.item.task.title}</Link>
+          <Link href={`/tasks/${slot.item.task.ref}`}>{slot.item.task.title}</Link>
         </h2>
         <div className={styles.actions}>
           <button
@@ -170,7 +168,7 @@ const SlotList = ({ timeline, endsAt }: { timeline: Timeline; endsAt: Instant })
           className={`${styles.slotTitle} ${slot.state === SlotState.DONE ? styles.slotDone : ""}`}
           data-testid={sessionPageTestIds.slotTitle}
         >
-          <Link href={taskPath(slot.item.task)}>{slot.item.task.title}</Link>
+          <Link href={`/tasks/${slot.item.task.ref}`}>{slot.item.task.title}</Link>
         </span>
         <span className={styles.slotNote} data-testid={sessionPageTestIds.slotNote}>
           {slotNote(slot)}
@@ -228,7 +226,7 @@ const statusText = (session: Session, timeline: Timeline): { text: string; spare
 /** A session under way: the task now, what's next, and moving on. */
 export const SessionNow = ({ session }: { session: Session }) => {
   const listener = useSessionListener()
-  const [run] = useState(() => new SessionRunService(storeSessions(appStore), appAnalytics, listener))
+  const [run] = useState(() => new SessionRunService(taxaApi, appAnalytics, listener))
   const busy = useServiceState(run, (state) => state.busy)
   const problem = useServiceState(run, (state) => state.problem)
   const [replanning, setReplanning] = useState(false)

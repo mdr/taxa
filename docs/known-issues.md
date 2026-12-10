@@ -1,5 +1,10 @@
 # Known issues
 
+> **Shelved, 10 December 2026.** These are problems in the offline work on
+> the `offline-shelved` branch. `main` was put back to v0.17.0's code, so most
+> don't apply to it. Many bugs that v0.17.0 also has were fixed on that
+> branch, in `b718170` and `280dd29`; see those commits.
+
 Problems found and not yet fixed, to come back to. Each comes from the third
 outside review, [multi-tab-external-review-3.md](research/multi-tab-external-review-3.md),
 under the number given; the review has the steps and its suggested fixes.

@@ -49,55 +49,6 @@ describe("undo", () => {
     expect(await matt.client.tasks({ deleted: "true" })).toEqual([])
   })
 
-  it("won't take back a task added once someone else has changed it, nor one brought back by a redo", async ({
-    server
-  }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Home", "H")
-    const claude = await matt.agent("Claude Code")
-    const tap = await matt.addTask("Fix the tap", { domain: "H" })
-    await matt.client.updateTask(tap.id, { set: { priority: Priority.HIGH } })
-    const undone = await matt.client.undoTask(tap.id, tap.version)
-    const redone = await matt.client.undoTask(tap.id, undone.version)
-
-    await claude.client.updateTask(tap.id, { set: { notes: "Washer size 22mm" } })
-    await matt.client.updateTask(tap.id, { set: { priority: Priority.LOW } })
-    for (const version of [tap.version, redone.version]) {
-      const refused = await expectProblem(matt.client.undoTask(tap.id, version), ProblemType.VERSION_CONFLICT)
-      expect(refused.message).toBe(
-        "Can't undo that: Claude Code for Matt changed H-1 since, and undoing it would lose their change. Delete it instead."
-      )
-    }
-    expect((await matt.client.task(tap.id)).notes).toBe("Washer size 22mm")
-  })
-
-  it("won't take back a task added once someone else has commented on it", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Home", "H")
-    const claude = await matt.agent("Claude Code")
-    const tap = await matt.addTask("Fix the tap", { domain: "H" })
-    await claude.client.addComment(tap.id, { body: "Washer size 22mm" })
-
-    const refused = await expectProblem(matt.client.undoTask(tap.id, tap.version), ProblemType.VERSION_CONFLICT)
-    expect(refused.message).toBe(
-      "Can't undo that: Claude Code for Matt commented on H-1 since, and undoing it would lose that. Delete it instead."
-    )
-    expect((await matt.client.comments(tap.id)).map(({ body }) => body)).toEqual(["Washer size 22mm"])
-  })
-
-  it("won't put back a follow-on link that would now make a loop", async ({ server }) => {
-    const matt = await server.user("Matt")
-    await matt.addDomain("Home", "H")
-    const disks = await matt.addTask("Buy disks", { domain: "H" })
-    const photos = await matt.addTask("Copy the photos", { domain: "H", followsOn: disks.ref })
-    const other = await matt.addTask("Clear the shed", { domain: "H" })
-    const moved = await matt.client.updateTask(photos.id, { set: { followsOn: other.ref } })
-    await matt.client.updateTask(disks.id, { set: { followsOn: photos.ref } })
-
-    await expectProblem(matt.client.undoTask(photos.id, moved.version), ProblemType.VERSION_CONFLICT)
-    expect((await matt.client.task(photos.id)).followsOnId).toBe(other.id)
-  })
-
   it("puts a deleted task back in the bin, undoing restoring it", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

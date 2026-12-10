@@ -47,22 +47,13 @@ type ResolvedUpdate = Omit<UpdateTask, "set"> & {
   }
 }
 
-/** The ids given, in turn, then new ones. */
-const givenIds = (ids: readonly string[] | undefined, newId: () => string): (() => string) => {
-  const given = [...(ids ?? [])]
-  return () => given.shift() ?? newId()
-}
-
 const create: CreatingOperation<TaskState, CreateTask, ResolvedCreate> = {
   request: CreateTaskRequestSchema,
   creates: true,
   activity: ActivityType.TASK_CREATED,
   effects: false,
   offline: true,
-  apply: (
-    { domainId, inbox, title, followsOnId, tags, repeat, checklist, checklistIds, ...fields },
-    { actor, today, newId }
-  ) => {
+  apply: ({ domainId, inbox, title, followsOnId, tags, repeat, checklist, ...fields }, { actor, today, newId }) => {
     // Jotted down by a person without saying when it's for, it waits in the Inbox to be sorted out. An agent's
     // goes there only when asked: it's filled in as it's added, not a thought to come back to.
     const jotted = actor.agentId === undefined && fields.scheduled === undefined && fields.horizon === undefined
@@ -71,10 +62,7 @@ const create: CreatingOperation<TaskState, CreateTask, ResolvedCreate> = {
       set: { ...fields, tags: withTags([], tags ?? []), ...(followsOnId && { followsOnId }) },
       clear: []
     }).state
-    const state = {
-      ...repeating(blank, edited, repeat, today),
-      checklist: newItems(checklist ?? [], givenIds(checklistIds, newId))
-    }
+    const state = { ...repeating(blank, edited, repeat, today), checklist: newItems(checklist ?? [], newId) }
     return { state, changes: changesFromNothing(TASK_FIELDS, state) }
   }
 }

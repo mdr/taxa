@@ -1,5 +1,10 @@
 # Taxa: syncing from several tabs
 
+> **Shelved, 10 December 2026.** `main` was put back to v0.17.0's code. The
+> offline app this design would change is on the `offline-shelved` branch, as
+> are the fixes for the two bugs listed at the end (`b718170`) and the model
+> scripts named below (`docs/research/*.mjs`, `*-model.ts`).
+
 **Status, 2026-12-09: on hold. Not built, and not yet shown correct.** This is the best design so far: the sixth draft with thirteen changes from its third outside review. Each of three outside reviews found new faults. The last one kept the central mechanism and found faults around it. Nobody has reviewed or modelled the design as written here. Bugs in the current app are being fixed separately; the two that were waiting on this design are listed at the end.
 
 ## Summary

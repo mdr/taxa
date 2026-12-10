@@ -181,8 +181,7 @@ describe("comments", () => {
     await matt.client.purgeTask(tap.ref)
     expect(await server.storedComments(tap.id)).toEqual([{ body: "", logged: [{}, {}] }])
     await expectProblem(matt.client.restoreComment(comment.id), ProblemType.NOT_FOUND)
-    // Its key's kept, without what was written, so a late retry isn't added again.
     const retried = await matt.addTask("Book the dentist")
-    await expectProblem(matt.client.addComment(retried.ref, { body: "New" }, "key-1"), ProblemType.NOT_FOUND)
+    expect((await matt.client.addComment(retried.ref, { body: "New" }, "key-1")).body).toBe("New")
   })
 })

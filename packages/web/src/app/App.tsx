@@ -1,5 +1,4 @@
 import { QueryClientProvider } from "@tanstack/react-query"
-import { storeSessions } from "../sessions/session-api.ts"
 import { queryClient } from "./query-client.ts"
 import { tagFromPath } from "../tags/tag-paths.ts"
 import { useCallback, useEffect, useState } from "react"
@@ -36,9 +35,11 @@ import { UpdateNotice } from "../update/UpdateNotice.tsx"
 import { SignInPage } from "../sign-in/SignInPage.tsx"
 import { isSignedOut } from "../sign-in/sign-in.ts"
 import { problemMessage } from "../api/problem-message.ts"
+import { taxaApi } from "../api/taxa-api.ts"
 import { useLiveChanges } from "../api/use-live-changes.ts"
 import { ChangeOrder } from "../tasks/changes/change-order.ts"
-import { storeTaskCache } from "../tasks/changes/task-cache.ts"
+import { queryCommentCache } from "../tasks/comments/comment-cache.ts"
+import { queryTaskCache } from "../tasks/changes/task-cache.ts"
 import { TaskChangesContext, TaskChangesService, useTaskChanges } from "../tasks/changes/task-changes-service.ts"
 import { realScheduler } from "../services/scheduler.ts"
 import { appAnalytics, appLogger } from "../telemetry/app-telemetry.ts"
@@ -68,10 +69,6 @@ import {
   useShortcutActions,
   useShortcuts
 } from "../shortcuts/shortcut-service.ts"
-import { appStore } from "../store/app-store.ts"
-import { useStorePeople } from "../store/use-store-people.ts"
-import { SyncNotices } from "./SyncNotices.tsx"
-import { SignOutDialog } from "../sign-in/SignOutDialog.tsx"
 
 const NotFound = () => (
   <section data-testid={appTestIds.notFound}>
@@ -147,7 +144,6 @@ const Layout = () => {
   const menuOpen = useMenuOpen()
   const followingOn = useFollowingOn()
   const history = useUndo()
-  useStorePeople()
   const undoNotice = useUndoNotice()
   useShortcuts(ShortcutScope.APP, appShortcuts(location, navigate, shortcuts, history))
   const [listsOpen, setListsOpen] = useState(false)
@@ -178,8 +174,6 @@ const Layout = () => {
       <Sidebar open={listsOpen} onClose={closeLists} />
       {listsOpen && <ListsScrim onClose={closeLists} />}
       <main className={styles.main}>
-        <SyncNotices />
-        <SignOutDialog />
         {domains.isSuccess && <Pages />}
         {domains.isError && (
           <p role="alert" data-testid={appTestIds.problem}>
@@ -199,17 +193,24 @@ const Layout = () => {
 
 export const App = () => {
   const [order] = useState(() => new ChangeOrder())
-  const [undo] = useState(() => new UndoService(appStore, appAnalytics, realScheduler, order))
+  const [undo] = useState(
+    () =>
+      new UndoService(
+        taxaApi,
+        queryTaskCache(queryClient),
+        queryCommentCache(queryClient),
+        appAnalytics,
+        realScheduler,
+        order
+      )
+  )
   const [taskChanges] = useState(
-    () => new TaskChangesService(appStore, storeTaskCache(appStore, queryClient), appAnalytics, appLogger, undo, order)
+    () => new TaskChangesService(taxaApi, queryTaskCache(queryClient), appAnalytics, appLogger, undo, order)
   )
   const [shortcuts] = useState(() => new ShortcutService(realScheduler, localShortcutSettings, appAnalytics))
   // Here, not on the planner's page, so a plan being made survives a look at one of its tasks.
   const [sessionPlan] = useState(
-    () =>
-      new SessionPlanService(storeSessions(appStore), realClock, appAnalytics, (session) =>
-        sessionChanged(queryClient, session)
-      )
+    () => new SessionPlanService(taxaApi, realClock, appAnalytics, (session) => sessionChanged(queryClient, session))
   )
   const [followOn] = useState(() => new FollowOnService(appAnalytics))
   useUiTracking(appAnalytics)
