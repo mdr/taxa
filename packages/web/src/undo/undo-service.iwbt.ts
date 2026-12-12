@@ -95,7 +95,10 @@ class SlowServer implements TaskChangesApi, UndoApi, CommentsApi {
 class FakeCommentCache implements CommentCache {
   shown = 0
 
-  readonly show = (): Promise<void> => Promise.resolve(void this.shown++)
+  readonly show = (): Promise<void> => {
+    this.shown++
+    return Promise.resolve()
+  }
 }
 
 interface Setup {

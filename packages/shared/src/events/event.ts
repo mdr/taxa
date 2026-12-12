@@ -32,7 +32,7 @@ const AtTimeSchema = z
     end: IsoTimeSchema.optional()
   })
   .refine(({ start, end }) => end === undefined || end > start, {
-    message: "It should end after it starts, on the same day.",
+    error: "It should end after it starts, on the same day.",
     path: ["end"]
   })
 
@@ -43,7 +43,7 @@ const WholeDaysSchema = z
     /** The last day, the same as `from` for a single day. */
     to: IsoDateSchema
   })
-  .refine(({ from, to }) => to >= from, { message: "The last day should be on or after the first.", path: ["to"] })
+  .refine(({ from, to }) => to >= from, { error: "The last day should be on or after the first.", path: ["to"] })
 
 /** When an event is: at a time, or across whole days. */
 export const EventWhenSchema = z.discriminatedUnion("kind", [AtTimeSchema, WholeDaysSchema])
@@ -135,7 +135,7 @@ export const ListEventsQuerySchema = z
     domain: z.string().optional()
   })
   .refine(({ from, to }) => from === undefined || to === undefined || to >= from, {
-    message: "`to` should be on or after `from`.",
+    error: "`to` should be on or after `from`.",
     path: ["to"]
   })
 

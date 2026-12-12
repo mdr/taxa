@@ -50,10 +50,7 @@ export const isCarriedOver = (task: Pick<Task, "scheduled">, today: IsoDate): bo
   task.scheduled !== undefined && task.scheduled < today
 
 /** The days a repeating task that skips them has missed, until its next change records them; none if it's under way. */
-export const daysMissed = (
-  task: Pick<Task, "scheduled" | "repeat" | "status">,
-  today: IsoDate
-): CaughtUp | undefined =>
+export const daysMissed = (task: Pick<Task, "scheduled" | "repeat" | "status">, today: IsoDate): CaughtUp | undefined =>
   task.repeat && task.scheduled && task.status === TaskStatus.OPEN
     ? caughtUp(task.repeat, task.scheduled, today)
     : undefined

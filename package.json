@@ -5,7 +5,7 @@
   "type": "module",
   "engines": {
     "node": "24.x",
-    "pnpm": "11.x"
+    "pnpm": "12.x"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter ./packages/web --filter ./packages/server dev",
@@ -25,10 +25,10 @@
     "@stryker-mutator/api": "^10.1.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@types/node": "^24.0.0",
-    "eslint-plugin-sonarjs": "^4.2.2",
-    "knip": "^6.38.0",
-    "oxlint-plugin-eslint": "1.87.0",
+    "@types/node": "^24.19.4",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "knip": "^6.55.0",
+    "oxlint-plugin-eslint": "1.97.0",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"
   }

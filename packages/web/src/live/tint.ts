@@ -5,8 +5,8 @@ const TINT = "remote-tint"
 
 export const tint = (element: Element): void => {
   element.removeAttribute(REMOTE_ATTRIBUTE)
-  // Taken out and put back, the tint starts again, as for a second change soon after the first.
-  void (element as HTMLElement).offsetWidth
+  // Taken out, laid out and put back, the tint starts again, as for a second change soon after the first.
+  element.getBoundingClientRect()
   element.setAttribute(REMOTE_ATTRIBUTE, "")
   // Its own tint's end, not one of what's inside it, as a tick's glow.
   const ended = (event: Event): void => {

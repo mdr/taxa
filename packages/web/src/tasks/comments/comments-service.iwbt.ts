@@ -22,7 +22,10 @@ describe("CommentsService", () => {
       matt.client,
       noHistory,
       tap,
-      () => Promise.resolve(void refreshed++),
+      () => {
+        refreshed++
+        return Promise.resolve()
+      },
       telemetry.analytics,
       new FakeModeStore()
     )

@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@taxa/shared": "workspace:*",
-    "zod": "^4.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@taxa/server": "workspace:*",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.19.4"
   }
 }

@@ -19,7 +19,14 @@ describe("BinService", () => {
     for (const { ref } of await matt.client.tasks()) await matt.client.deleteTask(ref)
     const telemetry = testTelemetry()
     let refreshed = 0
-    const bin = new BinService(matt.client, () => Promise.resolve(void refreshed++), telemetry.analytics)
+    const bin = new BinService(
+      matt.client,
+      () => {
+        refreshed++
+        return Promise.resolve()
+      },
+      telemetry.analytics
+    )
     const deleted = (await matt.client.tasks({ deleted: "true" })).find(({ id }) => id === tap.id)!
 
     bin.ask({ type: BinQuestionType.ONE, task: deleted })

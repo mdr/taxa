@@ -31,8 +31,10 @@ export const followLink = (link: FollowedLink, newTab: boolean, following: LinkF
 
 /** The link or task ref the cursor is on, if any. */
 export const linkAtCursor = (state: EditorState): FollowedLink | undefined => {
-  const { $from } = state.selection
-  const link = $from.marks().find((mark) => mark.type.name === "link")
+  const { $from, empty } = state.selection
+  // A selection from a link's first letter, as a double-click on its first word makes, is in it too.
+  const marks = empty ? $from.marks() : ($from.nodeAfter?.marks ?? [])
+  const link = marks.find((mark) => mark.type.name === "link")
   if (link) return { href: String(link.attrs["href"]), task: false }
   const ref = refAt(state, $from.pos)
   return ref === undefined ? undefined : { href: `/tasks/${ref}`, task: true }
