@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.19.0 (2026-12-12)
+
 ### Changed
 
 - **A link in notes opens with a click.** Clicking or tapping a link, or a task's ref such as P-52, in a task's notes or the comment box now follows it, rather than putting the cursor in it. To change a link, ⌥-click it (Alt-click off a Mac), move onto it with the arrow keys, or touch and hold it on a phone; its bar now shows just under the link. ⌥Enter follows the link the cursor is on, and ⌘-click opens it in a new tab.

@@ -1,7 +1,7 @@
 {
   "name": "@taxa/cli",
   "private": true,
-  "version": "0.18.0",
+  "version": "0.19.0",
   "type": "module",
   "bin": {
     "taxa": "src/taxa.ts"

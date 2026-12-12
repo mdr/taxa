@@ -1,7 +1,7 @@
 {
   "name": "@taxa/server",
   "private": true,
-  "version": "0.18.0",
+  "version": "0.19.0",
   "type": "module",
   "scripts": {
     "dev": "node --watch --import @oxc-node/core/register src/main.ts",
