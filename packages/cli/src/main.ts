@@ -1,4 +1,3 @@
-#!/usr/bin/env -S node --experimental-transform-types --disable-warning=ExperimentalWarning
 import { timeZone } from "@taxa/shared/dates/plain-date"
 import { text } from "node:stream/consumers"
 import { realClock } from "@taxa/shared/clock"

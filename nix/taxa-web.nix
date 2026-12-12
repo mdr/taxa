@@ -49,7 +49,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # Vite+'s native packages, one per platform, are large: fetched all at
     # once, some fail and pnpm skips them as optional, giving a store missing them.
     prePnpmInstall = "pnpm config set network-concurrency 4";
-    hash = "sha256-vLy/d3jbWeYD5LE4t9hQYO6I8szAEMLi0z4Noy+qWtU=";
+    hash = "sha256-tCM27A/SPZW2jXDfqSGMjKkjOKHw6eDlOvN1FoQJ+To=";
   };
 
   nativeBuildInputs = [

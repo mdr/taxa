@@ -18,10 +18,10 @@
           # The 1Password CLI is the one unfree package we use.
           config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [ "1password-cli" ];
         };
-        nodejs = pkgs.nodejs_24;
+        nodejs = pkgs.nodejs_26;
         # nixpkgs' pnpm bundles its own Node runtime. Rebuild it on the
         # shell's Node major so there is one Node here.
-        pnpm = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_24; };
+        pnpm = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_26; };
         # The same major as PGlite, which the in-process tests run on.
         postgresql = pkgs.postgresql_18;
 

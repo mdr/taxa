@@ -12,7 +12,7 @@ Taxa is a task manager for people and their agents. What it does and why is in `
 
 ## Code
 
-- Write TypeScript, not JavaScript, scripts included (a test fails on a tracked `.js`/`.mjs`/`.cjs`). Code runs on Node with `--experimental-transform-types`, so string enums work everywhere.
+- Write TypeScript, not JavaScript, scripts included (a test fails on a tracked `.js`/`.mjs`/`.cjs`). Node runs it through oxc-node (`--import @oxc-node/core/register`), which compiles what Node's type stripping can't, so string enums work everywhere.
 - String enums with ALL_CAPS names and values; reference members, not raw strings.
 - Except values whose literal types an outside library owns: an `as const` object, so its types apply.
 - Discriminators are called `type`. Variants are unions of named types, not a base interface plus intersections.

@@ -4,8 +4,8 @@
   "version": "0.18.0",
   "type": "module",
   "scripts": {
-    "dev": "node --watch --experimental-transform-types --disable-warning=ExperimentalWarning src/main.ts",
-    "start": "node --experimental-transform-types --disable-warning=ExperimentalWarning src/main.ts",
+    "dev": "node --watch --import @oxc-node/core/register src/main.ts",
+    "start": "node --import @oxc-node/core/register src/main.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit"
   },
@@ -13,6 +13,7 @@
     "@electric-sql/pglite": "^0.5.17",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
+    "@oxc-node/core": "^1.0.4",
     "@taxa/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.24",
@@ -21,7 +22,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11"
   }

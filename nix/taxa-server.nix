@@ -46,7 +46,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src pnpmWorkspaces pnpmInstallFlags;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-uAO302/iBhuxSCZbNA8v9ESU/Z+4+bUNa8SG2DYraa0=";
+    hash = "sha256-mtny1h5WojZnGG7vUscses2BzLJTNYbyQxGkO43VDQU=";
   };
 
   nativeBuildInputs = [
@@ -65,7 +65,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     cp -r package.json node_modules $app/
     cp -r packages/server packages/shared $app/packages/
     makeWrapper ${lib.getExe nodejs} $out/bin/taxa-server \
-      --add-flags "--experimental-transform-types --disable-warning=ExperimentalWarning $app/packages/server/src/main.ts" \
+      --add-flags "--import $app/packages/server/node_modules/@oxc-node/core/register.mjs $app/packages/server/src/main.ts" \
       --set-default TAXA_WEB_ROOT ${taxa-web} \
       --set-default TAXA_BUILD ${lib.escapeShellArg build}
     runHook postInstall

@@ -46,7 +46,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src pnpmWorkspaces pnpmInstallFlags;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-uAO302/iBhuxSCZbNA8v9ESU/Z+4+bUNa8SG2DYraa0=";
+    hash = "sha256-mtny1h5WojZnGG7vUscses2BzLJTNYbyQxGkO43VDQU=";
   };
 
   nativeBuildInputs = [
@@ -60,7 +60,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
     esbuild packages/cli/src/main.ts \
-      --bundle --platform=node --format=esm --target=node24 \
+      --bundle --platform=node --format=esm --target=node26 \
       --outfile=dist/taxa.mjs
     runHook postBuild
   '';
