@@ -580,7 +580,7 @@ offline editing from the start, even though it ships in stages.
 ## Technology
 
 - TypeScript throughout, in a pnpm monorepo: `shared`, `server`, `web`, `cli`.
-- Server: Hono on Node, Postgres with Drizzle. Postgres 17, the same major
+- Server: Hono on Node, Postgres with Drizzle. Postgres 18, the same major
   version as PGlite.
 - Web: React with Vite, and a PWA later. State and side effects live in
   services, after the Providerish pattern from earlier projects: a plain
@@ -599,7 +599,7 @@ offline editing from the start, even though it ships in stages.
   `taxa-server` package serves the built web app beside the API, and its
   NixOS module, `services.taxa`, runs it, dumping the database before a
   new build first starts (migrations only go forwards). The machine's own
-  config provides Postgres 17, the Tailscale Service and backups. Agents
+  config provides Postgres 18, the Tailscale Service and backups. Agents
   must be on the tailnet to reach it.
 
 ## Testing

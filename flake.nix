@@ -23,7 +23,7 @@
         # shell's Node major so there is one Node here.
         pnpm = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_24; };
         # The same major as PGlite, which the in-process tests run on.
-        postgresql = pkgs.postgresql_17;
+        postgresql = pkgs.postgresql_18;
 
         # Keep corepack inert so pnpm always comes from the Nix store.
         corepack = {

@@ -4,7 +4,7 @@
 # has people sign in instead, its client secret handed over as a credential.
 { pkgs, self }:
 let
-  postgresql = pkgs.postgresql_17;
+  postgresql = pkgs.postgresql_18;
   database = {
     enable = true;
     package = postgresql;
