@@ -45,11 +45,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src pnpmWorkspaces;
     inherit pnpm;
-    fetcherVersion = 4;
+    fetcherVersion = 5;
     # Vite+'s native packages, one per platform, are large: fetched all at
     # once, some fail and pnpm skips them as optional, giving a store missing them.
     prePnpmInstall = "pnpm config set network-concurrency 4";
-    hash = "sha256-yHy479zLY4b1aecclzYg8beVfAH45UanxyeF44cDVR4=";
+    hash = "sha256-vLy/d3jbWeYD5LE4t9hQYO6I8szAEMLi0z4Noy+qWtU=";
   };
 
   nativeBuildInputs = [
