@@ -47,7 +47,8 @@ export const TASK_FIELD_HELP = `  --domain PREFIX       The domain it's in; to a
                         when is; an agent's only with --inbox
   --filed               Filed: sorted out, out of your Inbox (taxa task file does just this)
   --repeat HOW          Make it repeat: daily, every weekday, every monday and thursday,
-                        monthly on the 1st, 3 days after done (none: stop it repeating)
+                        monthly on the 1st, yearly or every 2 years (on its scheduled date),
+                        3 days after done (none: stop it repeating)
   --missed WHAT         For a repeating task, days that go by undone: skip (each recorded
                         as missed, and it moves on) or carry-over (it waits till it's done).
                         By default, skipped if it's daily, otherwise carried over

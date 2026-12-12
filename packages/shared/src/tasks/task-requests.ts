@@ -11,7 +11,7 @@ import { ChecklistTextSchema, MAX_CHECKLIST_ITEMS } from "./checklist.ts"
 const TitleSchema = z.string().trim().min(1).max(500)
 
 /** The fields a task's owner sets directly. */
-const EditableFieldsSchema = z.object({
+const EditableFieldsSchema = z.strictObject({
   title: TitleSchema,
   notes: z.string().max(100_000),
   priority: z.enum(Priority),
@@ -59,7 +59,7 @@ export const CreateTaskRequestSchema = EditableFieldsSchema.partial().extend({
 export type CreateTaskRequest = z.input<typeof CreateTaskRequestSchema>
 
 /** Sets some fields and empties others; fields it doesn't mention stay as they are. */
-export const UpdateTaskRequestSchema = z.object({
+export const UpdateTaskRequestSchema = z.strictObject({
   set: EditableFieldsSchema.partial().default({}),
   clear: z.array(z.enum(ClearableField)).default([]),
   /** Tags to add, after those it has; any it has already, in any case, stay as they are. */
@@ -73,7 +73,7 @@ export const UpdateTaskRequestSchema = z.object({
 
 export type UpdateTaskRequest = z.input<typeof UpdateTaskRequestSchema>
 
-export const ChangeStatusRequestSchema = z.object({
+export const ChangeStatusRequestSchema = z.strictObject({
   status: z.enum(TaskStatus),
   /** For WAITING. */
   waitingOn: z.string().trim().max(500).optional(),
@@ -93,7 +93,7 @@ export const ChangeStatusRequestSchema = z.object({
 export type ChangeStatusRequest = z.input<typeof ChangeStatusRequestSchema>
 
 /** Doing or skipping a repeating task's occurrence: missed ones aren't recorded this way. */
-export const RecordOccurrenceRequestSchema = z.object({
+export const RecordOccurrenceRequestSchema = z.strictObject({
   outcome: z.enum([OccurrenceOutcome.DONE, OccurrenceOutcome.SKIPPED]),
   /** The date it's for, which must be the task's scheduled date, so a retry, or another tab, can't do it twice. By default, whatever it's at. */
   date: IsoDateSchema.optional(),
@@ -102,7 +102,7 @@ export const RecordOccurrenceRequestSchema = z.object({
 
 export type RecordOccurrenceRequest = z.input<typeof RecordOccurrenceRequestSchema>
 
-export const UndoTaskRequestSchema = z.object({
+export const UndoTaskRequestSchema = z.strictObject({
   /** The version the change to undo brought the task to, as its activity says. */
   version: z.number().int().min(1)
 })

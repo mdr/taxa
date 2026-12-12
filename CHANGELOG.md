@@ -6,6 +6,14 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Changed
+
+- **A field the API doesn't know is refused, not ignored.** A request whose JSON has a field Taxa doesn't recognise, such as `"estimate": 30` for `"estimateMinutes": 30`, now fails with a 400 that names it ("Unrecognized key: estimate"), and changes nothing. `taxa task add -` refuses such JSON before sending it. Before, the field was dropped without a word, and the rest went ahead.
+
+### Fixed
+
+- **The CLI's help mentions repeating yearly.** `taxa task add` and `taxa task edit` have always taken `--repeat yearly` and `--repeat "every 2 years"`, but the help didn't say so. A yearly task comes round on the date it's scheduled for: `--repeat yearly --scheduled 2027-11-26` is every year on 26 November.
+
 ## 0.19.0 (2026-12-12)
 
 ### Changed

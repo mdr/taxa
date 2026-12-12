@@ -84,7 +84,9 @@ const scheduleOnly = (repeat: RepeatFields, context: z.RefinementCtx): void => {
 export const RepeatRequestSchema = RepeatFieldsSchema.extend({
   /** The date it counts from; by default, the task's scheduled date, or today. */
   starts: IsoDateSchema.optional()
-}).superRefine(scheduleOnly)
+})
+  .strict()
+  .superRefine(scheduleOnly)
 
 export type RepeatRequest = z.input<typeof RepeatRequestSchema>
 

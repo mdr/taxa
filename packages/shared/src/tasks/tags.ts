@@ -43,7 +43,7 @@ export const TagSummarySchema = z.object({
 
 export type TagSummary = z.infer<typeof TagSummarySchema>
 
-export const RenameTagRequestSchema = z.object({ from: TagSchema, to: TagSchema })
+export const RenameTagRequestSchema = z.strictObject({ from: TagSchema, to: TagSchema })
 
 export type RenameTagRequest = z.input<typeof RenameTagRequestSchema>
 

@@ -50,6 +50,9 @@ export const EventWhenSchema = z.discriminatedUnion("kind", [AtTimeSchema, Whole
 
 export type EventWhen = z.infer<typeof EventWhenSchema>
 
+/** Strict for requests only: responses keep accepting fields a newer server adds. */
+const EventWhenRequestSchema = z.discriminatedUnion("kind", [AtTimeSchema.strict(), WholeDaysSchema.strict()])
+
 /** The first and last days an event touches. */
 export const daysOf = (when: EventWhen): { first: IsoDate; last: IsoDate } =>
   when.kind === WhenKind.TIME ? { first: when.date, last: when.date } : { first: when.from, last: when.to }
@@ -87,11 +90,11 @@ export const EventSchema = z.object({
 export type Event = z.infer<typeof EventSchema>
 
 /** The fields that can be set on an event. */
-const EditableFieldsSchema = z.object({
+const EditableFieldsSchema = z.strictObject({
   title: TitleSchema,
   notes: z.string().max(100_000),
   place: PlaceSchema,
-  when: EventWhenSchema,
+  when: EventWhenRequestSchema,
   firmness: z.enum(Firmness),
   source: SourceSchema,
   /** The domain it's in, by prefix or id: who can see it. */
@@ -102,7 +105,7 @@ export const CreateEventRequestSchema = EditableFieldsSchema.partial().extend({
   /** Chosen by the client (a UUIDv7), so it can show the event at once. */
   id: EventIdSchema.optional(),
   title: TitleSchema,
-  when: EventWhenSchema
+  when: EventWhenRequestSchema
 })
 
 export type CreateEventRequest = z.input<typeof CreateEventRequestSchema>
@@ -114,14 +117,14 @@ export enum ClearableEventField {
 }
 
 /** Sets some fields and empties others; fields it doesn't mention stay as they are. */
-export const UpdateEventRequestSchema = z.object({
+export const UpdateEventRequestSchema = z.strictObject({
   set: EditableFieldsSchema.partial().default({}),
   clear: z.array(z.enum(ClearableEventField)).default([])
 })
 
 export type UpdateEventRequest = z.input<typeof UpdateEventRequestSchema>
 
-export const UndoEventRequestSchema = z.object({
+export const UndoEventRequestSchema = z.strictObject({
   /** The version the change to undo brought the event to. */
   version: z.number().int().min(1)
 })

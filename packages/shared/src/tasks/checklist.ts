@@ -71,7 +71,7 @@ export enum ChecklistChangeType {
 }
 
 export const ChecklistRequestSchema = z.discriminatedUnion("type", [
-  z.object({
+  z.strictObject({
     type: z.literal(ChecklistChangeType.ADD),
     texts: z.array(ChecklistTextSchema).min(1).max(MAX_CHECKLIST_ITEMS),
     /** The new items' ids, one for each text, chosen by the client (UUIDv7s); made by the server if not given. An item already there isn't added again. */
@@ -79,16 +79,20 @@ export const ChecklistRequestSchema = z.discriminatedUnion("type", [
     /** After this item; at the end otherwise, and if it's gone. */
     after: ChecklistItemIdSchema.optional()
   }),
-  z.object({ type: z.literal(ChecklistChangeType.TICK), item: ChecklistItemIdSchema, done: z.boolean() }),
-  z.object({ type: z.literal(ChecklistChangeType.RENAME), item: ChecklistItemIdSchema, text: ChecklistTextSchema }),
-  z.object({ type: z.literal(ChecklistChangeType.REMOVE), item: ChecklistItemIdSchema }),
-  z.object({
+  z.strictObject({ type: z.literal(ChecklistChangeType.TICK), item: ChecklistItemIdSchema, done: z.boolean() }),
+  z.strictObject({
+    type: z.literal(ChecklistChangeType.RENAME),
+    item: ChecklistItemIdSchema,
+    text: ChecklistTextSchema
+  }),
+  z.strictObject({ type: z.literal(ChecklistChangeType.REMOVE), item: ChecklistItemIdSchema }),
+  z.strictObject({
     type: z.literal(ChecklistChangeType.MOVE),
     item: ChecklistItemIdSchema,
     /** After this item; first otherwise, and last if it's gone. */
     after: ChecklistItemIdSchema.optional()
   }),
-  z.object({
+  z.strictObject({
     type: z.literal(ChecklistChangeType.MAKE_TASK),
     item: ChecklistItemIdSchema,
     /** The new task's id, chosen by the client (a UUIDv7). */

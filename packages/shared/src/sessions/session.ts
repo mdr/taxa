@@ -54,7 +54,7 @@ export type Session = z.infer<typeof SessionSchema>
 export const CurrentSessionSchema = z.object({ session: SessionSchema.optional() })
 export type CurrentSession = z.infer<typeof CurrentSessionSchema>
 
-const PlannedTaskSchema = z.object({ taskId: TaskIdSchema, minutes: PlannedMinutesSchema })
+const PlannedTaskSchema = z.strictObject({ taskId: TaskIdSchema, minutes: PlannedMinutesSchema })
 export type PlannedTask = z.infer<typeof PlannedTaskSchema>
 
 const PlanSchema = z
@@ -62,7 +62,7 @@ const PlanSchema = z
   .max(100)
   .refine((items) => new Set(items.map(({ taskId }) => taskId)).size === items.length, "each task once")
 
-export const CreateSessionRequestSchema = z.object({
+export const CreateSessionRequestSchema = z.strictObject({
   id: SessionIdSchema.optional(),
   /** When the time you have ends; the session starts now. */
   endsAt: z.iso.datetime(),
@@ -78,11 +78,11 @@ export type CreateSessionRequest = z.input<typeof CreateSessionRequestSchema>
  * replan, start a task, end the session. Once a session has ended, only its
  * note can change.
  */
-export const UpdateSessionRequestSchema = z.object({
+export const UpdateSessionRequestSchema = z.strictObject({
   /** Moves on from the current task: DONE ticks it off, STOPPED leaves it open. */
   finish: z.enum(SessionOutcome).optional(),
   set: z
-    .object({
+    .strictObject({
       endsAt: z.iso.datetime().optional(),
       /** The whole plan, in order: time spent on tasks kept in it is kept. */
       items: PlanSchema.optional(),

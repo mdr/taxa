@@ -12,6 +12,8 @@ describe("repeatFromPhrase", () => {
     expect(repeatFromPhrase("every three weeks")).toEqual({ every: 3, unit: RepeatUnit.WEEK, from: SCHEDULE })
     expect(repeatFromPhrase("fortnightly")).toEqual({ every: 2, unit: RepeatUnit.WEEK, from: SCHEDULE })
     expect(repeatFromPhrase("yearly")).toEqual({ every: 1, unit: RepeatUnit.YEAR, from: SCHEDULE })
+    expect(repeatFromPhrase("every year")).toEqual({ every: 1, unit: RepeatUnit.YEAR, from: SCHEDULE })
+    expect(repeatFromPhrase("every 2 years")).toEqual({ every: 2, unit: RepeatUnit.YEAR, from: SCHEDULE })
   })
 
   it("understands days of the week and of the month", () => {

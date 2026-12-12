@@ -12,7 +12,7 @@ export const AgentSchema = z.object({
 
 export type Agent = z.infer<typeof AgentSchema>
 
-export const CreateAgentRequestSchema = z.object({ name: z.string().trim().min(1).max(100) })
+export const CreateAgentRequestSchema = z.strictObject({ name: z.string().trim().min(1).max(100) })
 
 /** An API key's secret, which callers send as a bearer token. */
 export const ApiKeySecretSchema = z.string().startsWith("taxa_").brand<"ApiKeySecret">()
@@ -30,7 +30,7 @@ export const ApiKeySchema = z.object({
 
 export type ApiKey = z.infer<typeof ApiKeySchema>
 
-export const CreateKeyRequestSchema = z.object({
+export const CreateKeyRequestSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   /** The agent the key acts as; without one, the key acts as you. */
   agentId: AgentIdSchema.optional()

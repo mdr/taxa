@@ -35,7 +35,7 @@ export type Comment = z.infer<typeof CommentSchema>
 /** A comment to save with a change to its task, shown with it in the timeline: why, or what happened. */
 export const CommentWithChangeSchema = BodySchema.optional()
 
-export const AddCommentRequestSchema = z.object({
+export const AddCommentRequestSchema = z.strictObject({
   /** Chosen by the client (a UUIDv7), so it can show the comment at once. */
   id: CommentIdSchema.optional(),
   body: BodySchema
@@ -43,9 +43,9 @@ export const AddCommentRequestSchema = z.object({
 
 export type AddCommentRequest = z.input<typeof AddCommentRequestSchema>
 
-export const EditCommentRequestSchema = z.object({ body: BodySchema })
+export const EditCommentRequestSchema = z.strictObject({ body: BodySchema })
 
-export const UndoCommentRequestSchema = z.object({
+export const UndoCommentRequestSchema = z.strictObject({
   /** The version the change to undo brought the comment to. */
   version: z.number().int().min(1)
 })

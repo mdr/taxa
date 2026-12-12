@@ -16,6 +16,7 @@ export const REPEAT_EXAMPLES = [
   "every 3 months on the last friday",
   "monthly on the last working day",
   "yearly",
+  "every 2 years",
   "3 days after done"
 ] as const
 

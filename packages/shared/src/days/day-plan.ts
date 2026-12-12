@@ -22,14 +22,14 @@ export const DayPlanSchema = z.object({
 
 export type DayPlan = z.infer<typeof DayPlanSchema>
 
-export const SetDayPlanRequestSchema = z.object({
+export const SetDayPlanRequestSchema = z.strictObject({
   taskIds: z.array(TaskIdSchema).max(MOST_PLANNED)
 })
 
 export type SetDayPlanRequest = z.input<typeof SetDayPlanRequestSchema>
 
 /** Moves one task in a day's plan, leaving the rest where they are, so two such moves made at once both hold. */
-export const MoveInDayPlanRequestSchema = z.object({
+export const MoveInDayPlanRequestSchema = z.strictObject({
   task: TaskIdSchema,
   /** After this task; first otherwise, and last if it isn't in the plan. */
   after: TaskIdSchema.optional()

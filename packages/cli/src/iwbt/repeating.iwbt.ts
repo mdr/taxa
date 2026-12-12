@@ -56,6 +56,34 @@ describe("repeating tasks in the CLI", () => {
     expect(wrong.exitCode).toBe(ExitCode.USAGE)
   })
 
+  it("repeat yearly on the date they're scheduled for", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    await taxaAs(server, matt.secret, [
+      "task",
+      "add",
+      "Renew the TV licence",
+      "--repeat",
+      "yearly",
+      "--scheduled",
+      "2026-11-26"
+    ])
+    await taxaAs(server, matt.secret, [
+      "task",
+      "add",
+      "Renew the passport",
+      "--repeat",
+      "every 2 years",
+      "--scheduled",
+      "2026-03-02"
+    ])
+
+    expect((await taxaAs(server, matt.secret, ["show", "M-1"])).stdout).toContain("Repeats   Every year on 26 Nov")
+    expect((await matt.client.task("M-2")).repeat).toMatchObject({ every: 2, unit: RepeatUnit.YEAR })
+    await taxaAs(server, matt.secret, ["task", "done", "M-1"])
+    expect(await matt.client.task("M-1")).toMatchObject({ scheduled: "2027-11-26" })
+  })
+
   it("stop repeating with --repeat none, or when done for good", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

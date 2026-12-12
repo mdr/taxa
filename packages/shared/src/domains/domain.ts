@@ -29,7 +29,7 @@ export const DomainSchema = z.object({
 
 export type Domain = z.infer<typeof DomainSchema>
 
-export const CreateDomainRequestSchema = z.object({
+export const CreateDomainRequestSchema = z.strictObject({
   id: DomainIdSchema.optional(),
   name: z.string().trim().min(1).max(100),
   /** Any case: it's kept in capitals. */
