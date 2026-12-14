@@ -121,6 +121,18 @@ test("with one domain, an event's page has none to choose; and there's no page f
   await (await tab.openEvent("0190a1b2-0000-7000-8000-5e5510000002")).expectNotFound()
 })
 
+test("an event's page is also at its ref, as a task's is", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  const added = await taxa.matt.client.addEvent({ title: "Talk", when: THURSDAY_EVENING })
+  const tab = await taxa.openTab("Matt")
+
+  const byRef = await tab.openEvent(added.ref)
+  await byRef.expectTitle("Talk")
+  await byRef.expectWhen("Thu 8 Jan, 19:00–20:30")
+  await (await tab.openEvent(added.ref.replace("H-", "").toLowerCase())).expectTitle("Talk")
+  await (await tab.openEvent("H-E99")).expectNotFound()
+})
+
 test("a change to an event based on an old version is refused, and the latest shown", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   const added = await taxa.matt.client.addEvent({ title: "Talk", when: THURSDAY_EVENING })

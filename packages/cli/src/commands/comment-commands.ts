@@ -1,6 +1,6 @@
 import { parseCommentLookup } from "@taxa/shared/comments/comment-ref"
 import { KindName } from "@taxa/shared/kinds/kind"
-import { taskUrl } from "../format/task-url.ts"
+import { taskUrl } from "../format/web-url.ts"
 import { ExitCode } from "../cli-io.ts"
 import { oneArgument, print, stringOption, UsageError, type Command, type CommandContext } from "../command.ts"
 import { activityLines } from "../format/activity-format.ts"

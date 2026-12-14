@@ -29,6 +29,21 @@ export const useAddEvent = (): UseMutationResult<Event, Error, CreateEventReques
 export const useEvent = (id: EventId): UseQueryResult<Event> =>
   useQuery({ queryKey: queryKeys.event(id), queryFn: () => taxaApi.event(id) })
 
+/** The id of the event a ref names (`H-E7`, `E7`), putting the event where useEvent finds it. */
+export const useEventIdByRef = (ref: string): UseQueryResult<EventId> => {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: queryKeys.eventRef(ref.toUpperCase()),
+    queryFn: async () => {
+      const event = await taxaApi.event(ref)
+      queryClient.setQueryData(queryKeys.event(event.id), event)
+      return event.id
+    },
+    // The number in a ref is the event's for good.
+    staleTime: Infinity
+  })
+}
+
 /** Every change to an event, oldest first. */
 export const useEventActivity = (id: EventId): UseQueryResult<Activity[]> =>
   useQuery({ queryKey: queryKeys.eventActivity(id), queryFn: () => taxaApi.eventActivity(id) })

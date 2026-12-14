@@ -1,7 +1,8 @@
 import type { ParseArgsOptionsConfig } from "node:util"
 import type { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { Task } from "@taxa/shared/tasks/task"
-import { taskUrl } from "./format/task-url.ts"
+import type { Event } from "@taxa/shared/events/event"
+import { eventUrl, taskUrl } from "./format/web-url.ts"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import type { CliIo, ExitCode } from "./cli-io.ts"
 import type { Style } from "./format/style.ts"
@@ -69,6 +70,14 @@ export type LinkedTask = Task & { url: string }
 export const linked = (context: CommandContext, task: Task): LinkedTask => ({
   ...task,
   url: taskUrl(context.web, task.ref)
+})
+
+/** An event as `taxa` prints it with --json: the API's, with a link to it in the web app. */
+export type LinkedEvent = Event & { url: string }
+
+export const linkedEvent = (context: CommandContext, event: Event): LinkedEvent => ({
+  ...event,
+  url: eventUrl(context.web, event.ref)
 })
 
 /** Any schema that checks text and brands it as an id. */

@@ -26,5 +26,7 @@ export const queryKeys = {
   events: (from: string, to: string): unknown[] => ["events", from, to],
   /** An event shown on its own. */
   event: (id: string): unknown[] => ["event", id],
+  /** Which event a ref (`H-E7`, `E7`) names. */
+  eventRef: (ref: string): unknown[] => ["event-ref", ref],
   eventActivity: (id: string): unknown[] => ["event-activity", id]
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 import { TaskRefSchema } from "@taxa/shared/tasks/task-ref"
-import { taskUrl } from "./task-url.ts"
+import { taskUrl } from "./web-url.ts"
 
 describe("taskUrl", () => {
   it("is the task's page in the web app, however its address ends", () => {

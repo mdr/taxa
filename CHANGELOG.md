@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Events have links, as tasks do.** An event's page is now at its ref as well as its id, such as `/events/P-E3`, and `E3` or `p-e3` work too. `taxa event show`, `event add` and the other event commands print that link under the event's title, and give it as `url` with `--json`, including `taxa event list --json`.
+
 ### Changed
 
 - **A field the API doesn't know is refused, not ignored.** A request whose JSON has a field Taxa doesn't recognise, such as `"estimate": 30` for `"estimateMinutes": 30`, now fails with a 400 that names it ("Unrecognized key: estimate"), and changes nothing. `taxa task add -` refuses such JSON before sending it. Before, the field was dropped without a word, and the rest went ahead.

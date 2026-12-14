@@ -4,6 +4,7 @@ import { parseEventLookup } from "@taxa/shared/events/event-ref"
 import { ClearableEventField, Firmness, type Event, type UpdateEventRequest } from "@taxa/shared/events/event"
 import { ExitCode } from "../cli-io.ts"
 import {
+  linkedEvent,
   oneArgument,
   print,
   stringOption,
@@ -35,8 +36,16 @@ const domainNamer = async (context: CommandContext): Promise<(id: string) => str
 
 const showEvent = async (context: CommandContext, event: Event, heading?: string): Promise<void> => {
   const domainName = await domainNamer(context)
-  print(context, event, () => {
-    const card = eventCard(event, domainName(event.domainId), context.today(), context.io.timeZone, context.style)
+  const linked = linkedEvent(context, event)
+  print(context, linked, () => {
+    const card = eventCard(
+      event,
+      linked.url,
+      domainName(event.domainId),
+      context.today(),
+      context.io.timeZone,
+      context.style
+    )
     return heading === undefined ? card : `${heading}\n\n${card}`
   })
 }
@@ -88,7 +97,11 @@ Each day with anything on, and what: whole days first, then by time. Each event'
     const to = dateOption(values, "to", today) ?? addDays(from, DEFAULT_DAYS - 1)
     if (to < from) throw new UsageError("--to should be on or after --from.")
     const found = await context.client.events({ from, to, domain: stringOption(values, "domain") })
-    print(context, found, () => eventDays(found, from, to, today))
+    print(
+      context,
+      found.map((each) => linkedEvent(context, each)),
+      () => eventDays(found, from, to, today)
+    )
     return ExitCode.OK
   }
 }
@@ -168,7 +181,7 @@ const deleteEvent: Command = {
   options: { ...VERSION_OPTION },
   run: async (context, values, positionals) => {
     const deleted = await context.client.deleteEvent(eventRefFrom(positionals), ifVersion(values))
-    print(context, deleted, () => `Deleted ${deleted.ref}  ${deleted.title}`)
+    print(context, linkedEvent(context, deleted), () => `Deleted ${deleted.ref}  ${deleted.title}`)
     return ExitCode.OK
   }
 }
@@ -210,7 +223,7 @@ Exit 3 if what the change did has been changed since.`,
     const id = eventRefFrom(positionals)
     const version = undoVersion(values, "taxa log")
     const undone = await context.client.undoEvent(id, version)
-    print(context, undone, () => `Undid change ${version} to ${undone.ref}  ${undone.title}`)
+    print(context, linkedEvent(context, undone), () => `Undid change ${version} to ${undone.ref}  ${undone.title}`)
     return ExitCode.OK
   }
 }

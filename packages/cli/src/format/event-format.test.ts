@@ -21,12 +21,19 @@ const talk: Event = {
   version: 1
 }
 
+const URL = "https://taxa.example.com/events/H-E1"
 const LONDON = timeZone("Europe/London")
 
 describe("eventCard", () => {
+  it("links to the event in the web app, under its title", () => {
+    expect(eventCard(talk, URL, "Home", "2026-12-02", LONDON)).toMatch(
+      /^H-E1 {2}Botany talk\nhttps:\/\/taxa\.example\.com\/events\/H-E1\n/
+    )
+  })
+
   it("says where an event is plainly, and as a link to Google Maps where the terminal can open one", () => {
-    expect(eventCard(talk, "Home", "2026-12-02", LONDON)).toContain("\nWhere: Royal Botanic Garden, Edinburgh\n")
-    const styled = eventCard(talk, "Home", "2026-12-02", LONDON, styleFor(ColorChoice.ALWAYS, {}, { columns: 80 }))
+    expect(eventCard(talk, URL, "Home", "2026-12-02", LONDON)).toContain("\nWhere: Royal Botanic Garden, Edinburgh\n")
+    const styled = eventCard(talk, URL, "Home", "2026-12-02", LONDON, styleFor(ColorChoice.ALWAYS, {}, { columns: 80 }))
     expect(styled).toContain(
       "\u001B]8;;https://www.google.com/maps/search/?api=1&query=Royal%20Botanic%20Garden%2C%20Edinburgh\u001B\\"
     )

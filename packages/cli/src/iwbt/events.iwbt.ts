@@ -11,6 +11,21 @@ describe("taxa events", () => {
   const taxaAs = (server: InProcessServer, secret: string, argv: string[]): Promise<CliRun> =>
     runTaxaAs({ httpUrl: server.httpUrl, secret, clock: server.clock, agentContext: "mdr/life-admin" }, argv)
 
+  it("gives each event's link in the web app, by its ref, as for tasks", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    await taxaAs(server, matt.secret, ["event", "add", "Bins", "--on", "tue"])
+
+    const shown = JSON.parse((await taxaAs(server, matt.secret, ["event", "show", "E1", "--json"])).stdout) as {
+      url: string
+    }
+    expect(shown.url).toBe("http://localhost:5173/events/M-E1")
+    const listed = JSON.parse((await taxaAs(server, matt.secret, ["event", "list", "--json"])).stdout) as {
+      url: string
+    }[]
+    expect(listed.map(({ url }) => url)).toEqual(["http://localhost:5173/events/M-E1"])
+  })
+
   it("adds events at a time or on whole days, firm or loose, and lists them by day", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")
@@ -29,7 +44,9 @@ describe("taxa events", () => {
       "Email: Your order is on its way"
     ])
     expect(parcel.exitCode).toBe(ExitCode.OK)
-    expect(parcel.stdout).toMatch(/^Added\n\nM-E1 {2}Parcel\nThu 8 Jan, 10:00–14:00 · might happen · Matt\n/)
+    expect(parcel.stdout).toMatch(
+      /^Added\n\nM-E1 {2}Parcel\nhttp:\/\/localhost:5173\/events\/M-E1\nThu 8 Jan, 10:00–14:00 · might happen · Matt\n/
+    )
     expect(parcel.stdout).toContain(
       "From: Email: Your order is on its way\nAdded by Claude Code for Matt (mdr/life-admin)"
     )

@@ -10,7 +10,7 @@ import { EventProperties } from "./EventProperties.tsx"
 import { EventTimeline } from "./EventTimeline.tsx"
 import { queryEventCache } from "./event-cache.ts"
 import { EventChangeType, EventPageService, type EventChange } from "./event-page-service.ts"
-import { useEvent } from "../event-queries.ts"
+import { useEvent, useEventIdByRef } from "../event-queries.ts"
 import { problemMessage } from "../../api/problem-message.ts"
 import { taxaApi } from "../../api/taxa-api.ts"
 import { useDomains } from "../../domains/domain-queries.ts"
@@ -26,6 +26,20 @@ import {
 import { TitleField } from "../../tasks/detail/TitleField.tsx"
 import { TODAY_PATH } from "../../tasks/when/when-paths.ts"
 import { appAnalytics, appLogger } from "../../telemetry/app-telemetry.ts"
+
+/** An event's page reached by its ref (`H-E7`, `E7`), as a task's is: found, then shown as by its id. */
+export const EventByRefPage = ({ eventRef }: { eventRef: string }) => {
+  const found = useEventIdByRef(eventRef)
+  if (found.isPending) return undefined
+  if (found.isError) {
+    return (
+      <p className={styles.problem} role="alert" data-testid={eventPageTestIds.error}>
+        {problemMessage(found.error)}
+      </p>
+    )
+  }
+  return <EventPage id={found.data} />
+}
 
 /** Everything about one event, changed in place, with who has changed it and how. */
 export const EventPage = ({ id }: { id: EventId }) => {

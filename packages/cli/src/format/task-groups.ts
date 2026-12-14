@@ -3,7 +3,7 @@ import { formatDay } from "@taxa/shared/dates/date-format"
 import { checklistProgress, progressText } from "@taxa/shared/tasks/checklist"
 import { Horizon, Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { cut, shownLength, type Style } from "./style.ts"
-import { taskUrl } from "./task-url.ts"
+import { taskUrl } from "./web-url.ts"
 
 /** The heading a task is listed under, in the order they come. */
 enum Group {

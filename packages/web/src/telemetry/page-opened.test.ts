@@ -21,6 +21,7 @@ describe("pageOpened", () => {
       page: Page.EVENT,
       eventId: "0190a1b2-0000-7000-8000-5e5510000002"
     })
+    expect(pageOpened("/events/h-e7")).toEqual({ page: Page.EVENT, eventRef: "H-E7" })
     expect(pageOpened("/elsewhere")).toEqual({ page: Page.NOT_FOUND })
   })
 })

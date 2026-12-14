@@ -14,7 +14,7 @@ import { localTime } from "./local-time.ts"
 import { markdownText } from "./markdown-format.ts"
 import { cut, wrap, type Style } from "./style.ts"
 import { mark } from "./task-groups.ts"
-import { taskUrl } from "./task-url.ts"
+import { taskUrl } from "./web-url.ts"
 
 /** How wide the checklist's bar is drawn. */
 const BAR = 24

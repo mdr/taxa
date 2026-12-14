@@ -1,7 +1,7 @@
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import type { Style } from "./style.ts"
 import { mark } from "./task-groups.ts"
-import { taskUrl } from "./task-url.ts"
+import { taskUrl } from "./web-url.ts"
 
 const VERB_COLOUR: Record<TaskStatus, keyof Pick<Style, "green" | "amber" | "violet" | "dim" | "bold">> = {
   [TaskStatus.DONE]: "green",

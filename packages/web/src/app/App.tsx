@@ -20,8 +20,8 @@ import { SessionPlanContext, SessionPlanService } from "../sessions/plan/session
 import { sessionChanged } from "../sessions/session-queries.ts"
 import { realClock } from "@taxa/shared/clock"
 import { DEADLINES_PATH } from "../deadlines/deadlines.ts"
-import { EventIdSchema } from "@taxa/shared/ids"
-import { EventPage } from "../events/page/EventPage.tsx"
+import { parseEventLookup } from "@taxa/shared/events/event-ref"
+import { EventByRefPage, EventPage } from "../events/page/EventPage.tsx"
 
 const INBOX_LIST: TaskList = { type: ListType.INBOX }
 const IN_PROGRESS_LIST: TaskList = { type: ListType.IN_PROGRESS }
@@ -110,10 +110,15 @@ const Pages = () => (
       <BinPage />
     </Route>
     <Route path="/tasks/:ref">{({ ref }) => <TaskDetailPage key={ref} taskRef={ref} />}</Route>
-    <Route path="/events/:id">
-      {({ id }) => {
-        const eventId = EventIdSchema.safeParse(id)
-        return eventId.success ? <EventPage key={id} id={eventId.data} /> : <NotFound />
+    <Route path="/events/:name">
+      {({ name }) => {
+        const lookup = parseEventLookup(name)
+        if (lookup === undefined) return <NotFound />
+        return lookup.type === "ID" ? (
+          <EventPage key={name} id={lookup.id} />
+        ) : (
+          <EventByRefPage key={name} eventRef={name} />
+        )
       }}
     </Route>
     <Route path={SESSION_PATH}>

@@ -1,3 +1,4 @@
+import { parseEventLookup } from "@taxa/shared/events/event-ref"
 import type { LogFields } from "@taxa/shared/telemetry/log"
 
 export enum Page {
@@ -35,7 +36,11 @@ export const pageOpened = (location: string): LogFields => {
   const [, section, name] = location.split("/")
   if (section === "domains" && name) return { page: Page.DOMAIN, domainPrefix: name.toUpperCase() }
   if (section === "tasks" && name) return { page: Page.TASK, taskRef: name.toUpperCase() }
-  if (section === "events" && name) return { page: Page.EVENT, eventId: name }
+  if (section === "events" && name) {
+    return parseEventLookup(name)?.type === "NUMBER"
+      ? { page: Page.EVENT, eventRef: name.toUpperCase() }
+      : { page: Page.EVENT, eventId: name }
+  }
   if (section === "sessions" && name) return { page: Page.SESSION_SUMMARY, sessionId: name }
   return { page: Page.NOT_FOUND }
 }

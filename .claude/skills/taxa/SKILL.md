@@ -39,9 +39,10 @@ act as your user themselves. `TAXA_SERVER` says where the server is
 ## Reading
 
 Use `--json` whenever you'll act on the output: it prints exactly what
-the API answered, with each task's `url` in the web app added. Give your user
-that link whenever you mention a task you added or changed; `taxa task add`
-and `taxa show` print it too.
+the API answered, with each task's and event's `url` in the web app added.
+Give your user that link whenever you mention a task or event you added or
+changed; `taxa task add`, `taxa show`, `taxa event add` and `taxa event show`
+print it too.
 
 ```sh
 taxa task list --json                    # active tasks, most urgent first

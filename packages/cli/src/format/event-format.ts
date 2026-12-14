@@ -42,6 +42,7 @@ const placeText = (place: string, style: Style): string => {
 /** Everything about an event, as `taxa event show` shows it. */
 export const eventCard = (
   event: Event,
+  url: string,
   domainName: string | undefined,
   today: IsoDate,
   timeZone: TimeZone,
@@ -49,6 +50,7 @@ export const eventCard = (
 ): string =>
   [
     `${event.ref}  ${event.title}`,
+    url,
     [whenText(event.when, today), FIRMNESS_TEXT[event.firmness], domainName].filter(Boolean).join(" · "),
     ...(event.place === undefined ? [] : [`Where: ${placeText(event.place, style)}`]),
     ...(event.source === undefined ? [] : [`From: ${event.source}`]),
