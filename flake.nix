@@ -4,9 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # Node 26.15.1, which fixes CVE-2026-143945, prebuilt on cache.nixos.org.
+    # Drop once nixpkgs-unstable has it.
+    nixpkgs-node.url = "github:NixOS/nixpkgs/bf739b22bcdea90da7c80cbff4fbdf1ebb53c26c";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, nixpkgs-node, flake-utils }:
     {
       # `services.taxa`, for the machine that hosts it.
       nixosModules.default = import ./nix/module.nix self;
@@ -17,6 +20,11 @@
           inherit system;
           # The 1Password CLI is the one unfree package we use.
           config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [ "1password-cli" ];
+          overlays = [
+            (final: prev: {
+              nodejs-slim_26 = nixpkgs-node.legacyPackages.${system}.nodejs-slim_26;
+            })
+          ];
         };
         nodejs = pkgs.nodejs_26;
         # nixpkgs' pnpm bundles its own Node runtime. Rebuild it on the

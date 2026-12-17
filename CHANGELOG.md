@@ -16,6 +16,7 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### Fixed
 
+- **The server and CLI run on Node 26.15.1, which fixes a critical security hole.** Before it, malformed JSON sent to the server could crash it or let someone run code on the machine it runs on ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). Upgrade and restart the server.
 - **The CLI's help mentions repeating yearly.** `taxa task add` and `taxa task edit` have always taken `--repeat yearly` and `--repeat "every 2 years"`, but the help didn't say so. A yearly task comes round on the date it's scheduled for: `--repeat yearly --scheduled 2027-11-26` is every year on 26 November.
 
 ## 0.19.0 (2026-12-12)
