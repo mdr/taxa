@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.20.0 (2026-12-17)
+
 ### New
 
 - **Events have links, as tasks do.** An event's page is now at its ref as well as its id, such as `/events/P-E3`, and `E3` or `p-e3` work too. `taxa event show`, `event add` and the other event commands print that link under the event's title, and give it as `url` with `--json`, including `taxa event list --json`.
