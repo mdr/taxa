@@ -66,6 +66,7 @@ with `X` and `I`, replanning, and a summary at the end. Not yet in the CLI.
 - Being in a domain: the whole app follows the one you're in, like switching accounts (once there's a second domain). Deleting an empty domain (done)
 - Time zones, and times pinned to a zone: first, each person's zone kept up to date from the browser and the CLI (done)
 - Repeating tasks: on a schedule or counted from completion, carrying missed ones over, with doing, skipping, undo, sessions, the CLI, and the web's Repeat setting and history, and skipping missed days, caught up on the next change (done)
+- A repeating task's history, deeper: the weekday grid and streak on its page, "Show all history" with a year's grid and figures, steps of its own for rules that aren't daily, and `taxa task history` with `--json`
 - Markdown normalisation in the API, whoever writes, and links for task references
 
 ## Stage 3: Agents as collaborators

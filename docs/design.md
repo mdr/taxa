@@ -305,8 +305,30 @@ Each time it comes round is an **occurrence**, kept as its history.
 - The day it comes round is worked out in the time zone of whoever acts on
   it, as today is for them.
 - Deleting a repeating task for good wipes its occurrences with it.
+- **Its history, deeper** (next): the strip becomes a grid, Monday to
+  Sunday, of the last six weeks, so a pattern shows (Sundays slipping),
+  with the last 30 days ("26 of 29 done") and its streak beside it, and
+  "Show all history" opening the whole of it: its current and longest
+  streak and the share done over 30 and 90 days and since it began, a
+  grid of the last twelve months in which choosing a day says when it
+  was done and by whom, and the share done by day of the week.
+  - _Counting:_ a skip doesn't break a streak and isn't counted in the
+    share done, as skipping is a choice and missing isn't. The figures
+    come from one function in `shared`, for the web app and the CLI alike.
+  - _Rules that aren't daily_ count in their own steps: every 2 weeks, a
+    square per occurrence, with how late each was done ("+1 day"); on
+    chosen weekdays, the days it isn't due show as dots, not misses; from
+    completion ("3 days after it's done"), the days between each time it
+    was done, against the days it asks for.
+  - _In the CLI:_ `taxa task history H-142`, every occurrence with the
+    streak and counts above it, narrowed with `--since 2026-12-01`, or
+    `--weeks 6` for a grid of weeks in text (✓ done, – skipped, ✗ missed);
+    with `--json`, the occurrences and those figures.
+  - The API stays as it is: the occurrences endpoint already gives the
+    whole history. It can give the figures too if another client needs
+    them.
 - Later: Today showing what was done today, repeating or not, for the rest
-  of the day; streaks.
+  of the day.
 
 ## Dates, times and time zones
 
@@ -483,6 +505,13 @@ the Zod schemas in `shared`.
   (`taxa task add`, `taxa show` and `--json`), so agents can hand people one. In v1, tasks are created with explicit
   flags (`taxa task add "Pay council tax" --domain H --due friday`). A Claude
   Code skill teaches agents to use it.
+- **`--json` is the API's shape by default,** so an agent can move between
+  `taxa` and the API with one set of shapes, and what `show --json` prints
+  can go back in on stdin. Where a command adds to what the API gives (a
+  task's link) or puts several answers together or works figures out from
+  them (a repeating task's history and streaks), it prints a shape of its
+  own: the API's extended, as a schema in `shared`, and the figures from
+  the same function in `shared` that the web app uses, so the two agree.
 - **The attention list** (`taxa attention`) is what needs a person's
   attention: follow-ups that have come round, tasks due or overdue,
   new assignments, stale claims. The Today view and agents both read it.
