@@ -4,7 +4,7 @@ import type { Instant } from "@taxa/shared/units"
 
 const MINUTE = 60_000
 
-const clockTime = (at: Instant, timeZone: TimeZone): string =>
+export const clockTime = (at: Instant, timeZone: TimeZone): string =>
   new Date(at).toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })
 
 /** `just now`, `5 min ago`, `14:05`, `Yesterday 14:05`, `Fri 9 Jan`. */

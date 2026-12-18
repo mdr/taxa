@@ -1,5 +1,6 @@
 import { repeatPropertyTestIds } from "../../src/tasks/detail/properties/RepeatPropertyTestIds.ts"
-import { occurrenceStripTestIds } from "../../src/tasks/detail/OccurrenceStripTestIds.ts"
+import { historySectionTestIds } from "../../src/tasks/history/HistorySectionTestIds.ts"
+import { TaskHistoryPage } from "./TaskHistoryPage.ts"
 import type { When } from "@taxa/shared/tasks/when"
 import { expect, type Locator, type Page } from "@playwright/test"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
@@ -266,13 +267,18 @@ export class TaskDetailPage extends PageObject {
     await this.#choose(taskPropertiesTestIds.status, "SKIP")
   }
 
-  /** Its history: what each occurrence shown came to, oldest first, then the next, and what it says above them. */
-  async expectHistory(marks: string[], summary: string): Promise<void> {
-    const strip = this.#page.getByTestId(occurrenceStripTestIds.strip)
-    await expect(strip).toContainText(summary)
+  /** Its history: what each day or time shown came to, oldest first, then the one due, and what it says beside them. */
+  async expectHistory(marks: string[], says: string[]): Promise<void> {
+    const section = this.#page.getByTestId(historySectionTestIds.section)
+    for (const text of says) await expect(section).toContainText(text)
     await expect
-      .poll(() => strip.getByRole("img").evaluateAll((shown) => shown.map((mark) => mark.getAttribute("aria-label"))))
+      .poll(() => section.getByRole("img").evaluateAll((shown) => shown.map((mark) => mark.getAttribute("aria-label"))))
       .toEqual(marks)
+  }
+
+  async openHistory(): Promise<TaskHistoryPage> {
+    await this.#page.getByTestId(historySectionTestIds.showAll).click()
+    return new TaskHistoryPage(this.#page)
   }
 
   /** Today, soon, any time or someday; a day to come is its scheduled date. */

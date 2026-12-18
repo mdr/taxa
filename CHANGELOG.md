@@ -8,6 +8,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ### New
 
+- **A repeating task's page shows more of its history, and all of it is a click away.** The History box now shows the last six weeks as a grid, a row per week from Monday to Sunday, so days that slip stand out. Beside it are the last 30 days ("26 of 29 done") and its current and longest streak. **Show all history** opens a page with the whole of it. It has the streaks and the share done over 30 and 90 days and since it began, the last twelve months as a grid, and the share done on each day of the week. Click a day, or move with the arrow keys, to see when it was done and by whom. Skipped days don't break a streak and aren't counted as not done.
+- **History suits how a task repeats.** On chosen days of the week, days it isn't due show as dots rather than looking missed. Something further apart, like every 2 weeks or monthly, shows a square for each time, with how late it was done ("+1 day"). Something that repeats a while after it's done, like "3 days after it's done", shows the days between each time it was done, against the days it asks for.
 - **`taxa task history` shows all of a repeating task's history.** `taxa task history P-49` lists every time it came round, the latest first, with whether it was done, skipped or missed. Above the list are its current and longest streak and how much of it was done, such as "26 of 29 done (90%)". Skipped days don't break a streak and aren't counted as not done. `--since 2026-12-01` starts from a date, and `--weeks 6` shows the last six weeks as a grid, a row per week. With `--json`, you get the occurrences and those figures.
 
 ## 0.20.0 (2026-12-17)

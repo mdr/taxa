@@ -1,4 +1,4 @@
-import { OccurrenceStrip } from "./OccurrenceStrip.tsx"
+import { HistorySection } from "../history/HistorySection.tsx"
 import { Checklist } from "../checklist/Checklist.tsx"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { ChevronRight, Inbox, Layers, RotateCcw } from "lucide-react"
@@ -185,7 +185,7 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
         />
         <TaskProperties task={task} domains={domains.data ?? []} change={change} />
         <FollowOnLinks task={task} change={change} />
-        {task.repeat && <OccurrenceStrip task={task} />}
+        {task.repeat && <HistorySection task={task} repeat={task.repeat} />}
         {problem && (
           <p className={styles.problem} role="alert" data-testid={taskDetailPageTestIds.problem}>
             {problem}

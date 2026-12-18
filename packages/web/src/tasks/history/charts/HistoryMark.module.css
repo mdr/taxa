@@ -1,0 +1,48 @@
+.mark {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  border: 1.5px solid transparent;
+}
+
+.mark[data-size="MEDIUM"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.3rem;
+}
+
+.mark[data-size="SMALL"] {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-width: 1px;
+  border-radius: 0.15rem;
+}
+
+.mark[data-mark="DONE"] {
+  background: var(--status-done);
+}
+
+/* Struck through: not done, by choice. */
+.mark[data-mark="SKIPPED"] {
+  border-color: var(--faint);
+  background: repeating-linear-gradient(135deg, var(--faint) 0 1.5px, transparent 1.5px 5px);
+}
+
+.mark[data-mark="MISSED"] {
+  border-style: dashed;
+  border-color: var(--danger);
+}
+
+.mark[data-mark="DUE"] {
+  border-width: 2px;
+  border-color: var(--text);
+}
+
+/* A dot: nothing came round that day. */
+.mark[data-mark="NOT_DUE"] {
+  background: radial-gradient(circle, var(--faint) 0 0.12rem, transparent 0.13rem);
+}
+
+.mark[data-mark="BEFORE"] {
+  background: var(--hover);
+}

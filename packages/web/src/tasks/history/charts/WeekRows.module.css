@@ -1,0 +1,38 @@
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 3.25rem repeat(7, 1.5rem);
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.letter {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  text-align: center;
+}
+
+.label {
+  padding-right: 0.25rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  text-align: right;
+}
+
+.day {
+  display: flex;
+}

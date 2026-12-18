@@ -8,6 +8,7 @@ import { appTestIds } from "./AppTestIds.ts"
 import { Sidebar } from "./Sidebar.tsx"
 import { ListsScrim, PhoneBar } from "./PhoneBar.tsx"
 import { TaskDetailPage } from "../tasks/detail/TaskDetailPage.tsx"
+import { TaskHistoryPage } from "../tasks/history/TaskHistoryPage.tsx"
 import { TaskListPage } from "../tasks/list/TaskListPage.tsx"
 import { ListType, type TaskList } from "../tasks/list/task-list.ts"
 import { IN_PROGRESS_PATH } from "../tasks/in-progress.ts"
@@ -109,6 +110,7 @@ const Pages = () => (
     <Route path={BIN_PATH}>
       <BinPage />
     </Route>
+    <Route path="/tasks/:ref/history">{({ ref }) => <TaskHistoryPage key={ref} taskRef={ref} />}</Route>
     <Route path="/tasks/:ref">{({ ref }) => <TaskDetailPage key={ref} taskRef={ref} />}</Route>
     <Route path="/events/:name">
       {({ name }) => {

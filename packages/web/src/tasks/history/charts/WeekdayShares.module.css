@@ -1,0 +1,39 @@
+.shares {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2.75rem;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.75rem;
+}
+
+.day {
+  color: var(--muted);
+}
+
+.track {
+  display: block;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: var(--hover);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  background: var(--status-done);
+}
+
+.percent {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -297,29 +297,31 @@ Each time it comes round is an **occurrence**, kept as its history.
   deleting it, so redo can bring it back. Unticking a ticked repeating task,
   in a list or a session, undoes the tick.
 - **On its page:** Repeat beside When, saying how it repeats and what
-  happens to a missed day; a strip of recent occurrences (done, skipped,
-  missed, and the one that's due, if any); each occurrence in the timeline; Done and Skip this one.
+  happens to a missed day; its history (below); each occurrence in the
+  timeline; Done and Skip this one.
 - **In the CLI:** `taxa task add "Revise Anki cards" --repeat daily`, `taxa task edit
   H-142 --repeat none`, with a strict set of phrases ("every weekday",
   "every 2 weeks on monday", "monthly on the 1st", "3 days after done").
 - The day it comes round is worked out in the time zone of whoever acts on
   it, as today is for them.
 - Deleting a repeating task for good wipes its occurrences with it.
-- **Its history, deeper** (next): the strip becomes a grid, Monday to
-  Sunday, of the last six weeks, so a pattern shows (Sundays slipping),
-  with the last 30 days ("26 of 29 done") and its streak beside it, and
-  "Show all history" opening the whole of it: its current and longest
-  streak and the share done over 30 and 90 days and since it began, a
-  grid of the last twelve months in which choosing a day says when it
-  was done and by whom, and the share done by day of the week.
+- **Its history:** on its page, a grid, Monday to Sunday, of the last six
+  weeks, so a pattern shows (Sundays slipping), with the last 30 days
+  ("26 of 29 done") and its streak beside it, and "Show all history"
+  opening the whole of it on a page of its own (`/tasks/H-142/history`):
+  its current and longest streak and the share done over 30 and 90 days
+  and since it began, a grid of the last twelve months in which choosing
+  a day (or moving with the arrow keys) says when it was done and by whom,
+  and the share done by day of the week.
   - _Counting:_ a skip doesn't break a streak and isn't counted in the
     share done, as skipping is a choice and missing isn't. The figures
     come from one function in `shared`, for the web app and the CLI alike.
-  - _Rules that aren't daily_ count in their own steps: every 2 weeks, a
-    square per occurrence, with how late each was done ("+1 day"); on
-    chosen weekdays, the days it isn't due show as dots, not misses; from
-    completion ("3 days after it's done"), the days between each time it
-    was done, against the days it asks for.
+  - _Rules that aren't daily_ count in their own steps: on chosen
+    weekdays, the grid of weeks, with the days it isn't due as dots, not
+    misses; further apart on a schedule (every 2 weeks, monthly), a
+    square per occurrence, with how late each was done ("+1 day"), the
+    last 12 on its page; from completion ("3 days after it's done"), the
+    days between each time it was done, against the days it asks for.
   - _In the CLI:_ `taxa task history H-142`, every occurrence with the
     streak and counts above it, narrowed with `--since 2026-12-01`, or
     `--weeks 6` for a grid of weeks in text (✓ done, – skipped, ✗ missed);

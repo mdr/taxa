@@ -1,4 +1,4 @@
-import { MissedDays, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
+import { MissedDays, OccurrenceOutcome, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { test } from "../fixtures/taxa-fixture.ts"
 
@@ -32,13 +32,13 @@ test("a task made to repeat from its page, done and skipped there, with its hist
 
   await detail.setRepeat("Every day")
   await detail.expectRepeat("Every day")
-  await detail.expectHistory(["Mon 5 Jan: due"], "Nothing done yet · due today")
+  await detail.expectHistory(["Mon 5 Jan: due"], ["Nothing yet", "Due today"])
   await detail.setStatus(TaskStatus.DONE)
-  await detail.expectHistory(["Mon 5 Jan: done"], "1 of the last 1 done · next tomorrow")
+  await detail.expectHistory(["Mon 5 Jan: done"], ["1 of 1 done", "Next tomorrow"])
   await detail.skipThisTime()
-  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: skipped"], "1 of the last 2 done · next Wed 7 Jan")
+  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: skipped"], ["1 of 1 done", "1 skipped", "Next Wed 7 Jan"])
   await detail.keyboard.press("mod+z")
-  await detail.expectHistory(["Mon 5 Jan: done"], "1 of the last 1 done · next tomorrow")
+  await detail.expectHistory(["Mon 5 Jan: done"], ["1 of 1 done", "Next tomorrow"])
   await taxa.expectTask("H-1", { scheduled: "2026-01-06" })
 
   await detail.typeRepeat("every monday and thursday")
@@ -85,12 +85,12 @@ test("days missed show on Today and in the history, and are recorded with its ne
   const detail = await tab.openTask("H-1")
   await detail.expectHistory(
     ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: due"],
-    "0 of the last 3 done · due today"
+    ["0 of 3 done", "Due today"]
   )
   await detail.setStatus(TaskStatus.DONE)
   await detail.expectHistory(
     ["Mon 5 Jan: missed", "Tue 6 Jan: missed", "Wed 7 Jan: missed", "Thu 8 Jan: done"],
-    "1 of the last 4 done · next tomorrow"
+    ["1 of 4 done", "Next tomorrow"]
   )
   await detail.setMissedDays("CARRY_OVER")
   await taxa.expectTask("H-1", { repeat: { ...DAILY, missed: MissedDays.CARRY_OVER, starts: "2026-01-05" } })
@@ -113,4 +113,80 @@ test("a task made to repeat monthly on a weekday as it falls in the month, or ty
 
   await detail.typeRepeat("monthly on the last working day")
   await detail.expectRepeat("Monthly on the last working day")
+})
+
+test("all of a repeating task's history: its streaks, a year of days, and when and by whom each was done", async ({
+  taxa
+}) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Revise Anki cards", { domain: "H", repeat: DAILY })
+  // Monday to Thursday: done, skipped, done, done; then Friday goes by.
+  const { DONE, SKIPPED } = OccurrenceOutcome
+  for (const outcome of [DONE, SKIPPED, DONE, DONE] as const) {
+    const { scheduled } = await taxa.matt.client.task("H-1")
+    await taxa.matt.client.recordOccurrence("H-1", { outcome, date: scheduled })
+    taxa.server.advance(DAY)
+  }
+  taxa.server.advance(DAY)
+  const days = ["Mon 5 Jan: done", "Tue 6 Jan: skipped", "Wed 7 Jan: done", "Thu 8 Jan: done", "Fri 9 Jan: missed"]
+
+  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+  await detail.expectHistory(
+    [...days, "Sat 10 Jan: due"],
+    ["3 of 4 done", "75% · 1 skipped", "0 days", "Longest 3 days"]
+  )
+  const history = await detail.openHistory()
+  await history.expectFigure("Current streak", "0 days")
+  await history.expectFigure("Longest streak", "3 days", "Mon 5 Jan to Thu 8 Jan")
+  await history.expectFigure("Since Mon 5 Jan", "75%", "3 of 4 done, 1 skipped")
+  await history.expectDays([...days, "Sat 10 Jan: due"])
+  await history.expectChosen("Fri 9 Jan", "It's recorded as missed when it next changes")
+  await history.choose("Wed 7 Jan: done")
+  await history.expectChosen("Wed 7 Jan", "by Matt")
+  await history.keyboard.press("ArrowDown")
+  await history.expectChosen("Thu 8 Jan", "Done on Thu 8 Jan at")
+  await history.expectAccessible()
+
+  const back = await history.backToTask()
+  await back.expectRepeat("Every day")
+})
+
+test("one that comes round every 2 weeks shows each time and how late; one counted from when it's done, the days between", async ({
+  taxa
+}) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Put the bins out", {
+    domain: "H",
+    repeat: { every: 2, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE }
+  })
+  await taxa.matt.addTask("Water the ferns", {
+    domain: "H",
+    repeat: { every: 3, unit: RepeatUnit.DAY, from: RepeatFrom.COMPLETION }
+  })
+  const done = async (ref: string): Promise<void> => {
+    const { scheduled } = await taxa.matt.client.task(ref)
+    await taxa.matt.client.recordOccurrence(ref, { outcome: OccurrenceOutcome.DONE, date: scheduled })
+  }
+  await done("H-1")
+  await done("H-2")
+  taxa.server.advance(4 * DAY)
+  await done("H-2")
+  taxa.server.advance(3 * DAY)
+  await done("H-2")
+  // Tuesday 20th: the bins, a day late.
+  taxa.server.advance(8 * DAY)
+  await done("H-1")
+
+  const tab = await taxa.openTab("Matt")
+  const bins = await tab.openTask("H-1")
+  await bins.expectHistory(
+    ["Mon 5 Jan: done", "Mon 19 Jan: done, +1 day late"],
+    ["Last 12 times", "2 of 2 done", "Next Mon 2 Feb"]
+  )
+  const ferns = await tab.openTask("H-2")
+  await ferns.expectHistory(
+    ["Fri 9 Jan: done 4 days after the time before", "Mon 12 Jan: done 3 days after the time before"],
+    ["3 of 3 done"]
+  )
+  await ferns.expectAccessible()
 })
