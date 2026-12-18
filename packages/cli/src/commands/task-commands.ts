@@ -23,6 +23,7 @@ import { taskGroups } from "../format/task-groups.ts"
 import { taskCard } from "../format/task-card.ts"
 import { confirmation } from "../format/confirmation.ts"
 import { eachTask, MANY_HELP, REFS } from "./each-task.ts"
+import { history } from "./history-command.ts"
 import { latestComments } from "../format/comment-format.ts"
 import { recentOccurrences } from "../format/occurrence-format.ts"
 import { readStdinJson, STDIN } from "../input/stdin-json.ts"
@@ -309,4 +310,4 @@ const log: Command = {
   }
 }
 
-export const TASK_COMMANDS: Command[] = [add, list, show, edit, file, log]
+export const TASK_COMMANDS: Command[] = [add, list, show, edit, file, log, history]

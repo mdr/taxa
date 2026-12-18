@@ -2,7 +2,8 @@ import { describe, expect } from "vite-plus/test"
 import type { InProcessServer } from "@taxa/server/src/test-support/in-process-server"
 import { useInProcessServer } from "@taxa/server/src/test-support/use-in-process-server"
 import { TaskStatus } from "@taxa/shared/tasks/task"
-import { MissedDays, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
+import { MissedDays, OccurrenceOutcome, RepeatFrom, RepeatUnit } from "@taxa/shared/tasks/repeat"
+import { TaskHistorySchema } from "@taxa/shared/tasks/history/task-history"
 import { ExitCode } from "../cli-io.ts"
 import { runTaxaAs, type CliRun } from "../test-support/test-cli.ts"
 
@@ -103,5 +104,65 @@ describe("repeating tasks in the CLI", () => {
     const wrong = await taxaAs(server, matt.secret, ["task", "edit", gym.ref, "--repeat", "now and then"])
     expect(wrong.exitCode).toBe(ExitCode.USAGE)
     expect(wrong.stderr).toContain("every weekday")
+  })
+
+  it("show their history with taxa task history, as a list, a grid of weeks or JSON", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    await taxaAs(server, matt.secret, ["task", "add", "Revise Anki cards", "--repeat", "daily"])
+    await taxaAs(server, matt.secret, ["task", "done", "M-1"])
+    server.clock.advance(86_400_000)
+    await taxaAs(server, matt.secret, ["task", "skip", "M-1"])
+    server.clock.advance(86_400_000)
+    await taxaAs(server, matt.secret, ["task", "done", "M-1"])
+    server.clock.advance(2 * 86_400_000)
+
+    expect((await taxaAs(server, matt.secret, ["task", "history", "M-1"])).stdout).toBe(
+      [
+        "M-1  Revise Anki cards",
+        "Every day; missed days skipped",
+        "",
+        "Streak    0 days; longest 2 days (Mon 5 Jan – Wed 7 Jan)",
+        "Since     Mon 5 Jan: 2 of 3 done (67%), 1 skipped",
+        "",
+        "Fri 9 Jan  due",
+        "Thu 8 Jan  missed",
+        "Wed 7 Jan  done",
+        "Tue 6 Jan  skipped",
+        "Mon 5 Jan  done",
+        ""
+      ].join("\n")
+    )
+    expect((await taxaAs(server, matt.secret, ["task", "history", "M-1", "--since", "2026-01-07"])).stdout).toContain(
+      "Since     Wed 7 Jan: 1 of 2 done (50%)\n\nFri 9 Jan  due\nThu 8 Jan  missed\nWed 7 Jan  done\n"
+    )
+    expect((await taxaAs(server, matt.secret, ["task", "history", "M-1", "--weeks", "1"])).stdout).toContain(
+      "Week of  M T W T F S S   Done\n5 Jan    ✓ – ✓ ✗ ○       2 of 3\n"
+    )
+
+    const json = TaskHistorySchema.parse(
+      JSON.parse((await taxaAs(server, matt.secret, ["task", "history", "M-1", "--json"])).stdout)
+    )
+    expect(json).toMatchObject({
+      ref: "M-1",
+      missedSinceLastChange: ["2026-01-08"],
+      streak: 0,
+      longestStreak: { done: 2, from: "2026-01-05", to: "2026-01-07" },
+      tally: { done: 2, skipped: 1, missed: 1 }
+    })
+    expect(json.url).toMatch(/\/tasks\/M-1$/)
+    expect(json.occurrences.map(({ outcome }) => outcome)).toEqual([
+      OccurrenceOutcome.DONE,
+      OccurrenceOutcome.SKIPPED,
+      OccurrenceOutcome.DONE
+    ])
+    expect(json.shareDone).toBeCloseTo(2 / 3)
+
+    const both = await taxaAs(server, matt.secret, ["task", "history", "M-1", "--since", "today", "--weeks", "2"])
+    expect(both.exitCode).toBe(ExitCode.USAGE)
+    await taxaAs(server, matt.secret, ["task", "add", "Floss"])
+    const none = await taxaAs(server, matt.secret, ["task", "history", "M-2"])
+    expect(none.exitCode).not.toBe(ExitCode.OK)
+    expect(none.stderr).toContain("M-2 doesn't repeat, so has no history.")
   })
 })

@@ -111,6 +111,7 @@ taxa task add "Renew the TV licence" --repeat yearly --scheduled 2027-11-26  # e
                                                 # yearly and every 2 years come round on its date
 taxa task done H-142                     # done this time; taxa show lists what's happened lately
 taxa task skip H-142                     # not this time
+taxa task history H-142                  # every time it came round, its streak and share done; --since DATE, --weeks N, --json
 taxa task edit H-142 --missed carry-over # or skip: what becomes of days that go by undone
 taxa task edit H-142 --repeat none       # stop it repeating; taxa task done H-142 --stop-repeating ends it
 ```

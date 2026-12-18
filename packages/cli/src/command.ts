@@ -12,7 +12,7 @@ export type OptionValues = Record<string, string | boolean | (string | boolean)[
 export interface CommandContext {
   client: TaxaClient
   io: CliIo
-  /** --json: print what the API answered, for machines. */
+  /** --json: print data for machines, in the API's shapes unless a command's own (in `shared`) says more. */
   json: boolean
   /** The web app, where links to tasks go. */
   web: string
@@ -59,7 +59,7 @@ export const oneArgument = (positionals: string[], what: string): string => {
   return argument
 }
 
-/** Prints the API's answer as JSON with --json, or else as people read it. */
+/** Prints `data` as JSON with --json, or else as people read it. */
 export const print = (context: CommandContext, data: unknown, human: () => string): void => {
   context.io.stdout(context.json ? `${JSON.stringify(data, undefined, 2)}\n` : `${human()}\n`)
 }

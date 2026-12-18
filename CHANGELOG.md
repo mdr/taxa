@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **`taxa task history` shows all of a repeating task's history.** `taxa task history P-49` lists every time it came round, the latest first, with whether it was done, skipped or missed. Above the list are its current and longest streak and how much of it was done, such as "26 of 29 done (90%)". Skipped days don't break a streak and aren't counted as not done. `--since 2026-12-01` starts from a date, and `--weeks 6` shows the last six weeks as a grid, a row per week. With `--json`, you get the occurrences and those figures.
+
 ## 0.20.0 (2026-12-17)
 
 ### New

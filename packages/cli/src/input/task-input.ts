@@ -70,7 +70,7 @@ const choice = <T extends string>(choices: Record<string, T>, text: string, what
   return found
 }
 
-const dateOption = (values: OptionValues, name: string, today: IsoDate): IsoDate | undefined => {
+export const dateOption = (values: OptionValues, name: string, today: IsoDate): IsoDate | undefined => {
   const text = stringOption(values, name)
   if (text === undefined) return undefined
   const date = parseDateInput(text, today)
