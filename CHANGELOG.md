@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.21.0 (2026-12-18)
+
 ### New
 
 - **A repeating task's page shows more of its history, and all of it is a click away.** The History box now shows the last six weeks as a grid, a row per week from Monday to Sunday, so days that slip stand out. Beside it are the last 30 days ("26 of 29 done") and its current and longest streak. **Show all history** opens a page with the whole of it. It has the streaks and the share done over 30 and 90 days and since it began, the last twelve months as a grid, and the share done on each day of the week. Click a day, or move with the arrow keys, to see when it was done and by whom. Skipped days don't break a streak and aren't counted as not done.
