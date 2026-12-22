@@ -151,6 +151,40 @@ test("all of a repeating task's history: its streaks, a year of days, and when a
   await back.expectRepeat("Every day")
 })
 
+test("a day gone by, opened from the task's page, marked done after all, then undone", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Revise Anki cards", { domain: "H", repeat: DAILY })
+  // Monday and Tuesday done; Wednesday goes by, and Thursday's done. It's Friday.
+  for (const advance of [DAY, 2 * DAY, DAY]) {
+    const { scheduled } = await taxa.matt.client.task("H-1")
+    await taxa.matt.client.recordOccurrence("H-1", { outcome: OccurrenceOutcome.DONE, date: scheduled })
+    taxa.server.advance(advance)
+  }
+
+  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+  await detail.expectHistory(
+    ["Mon 5 Jan: done", "Tue 6 Jan: done", "Wed 7 Jan: missed", "Thu 8 Jan: done", "Fri 9 Jan: due"],
+    ["3 of 4 done", "1 day"]
+  )
+  const history = await detail.openHistoryDay("Wed 7 Jan: missed")
+  await history.expectChosen("Wed 7 Jan", "Recorded as missed on Thu 8 Jan")
+  await history.markDone()
+  await history.expectChosen("Wed 7 Jan", "Done on Wed 7 Jan, recorded Fri 9 Jan at")
+  await history.expectFigure("Current streak", "4 days")
+  await taxa.expectOccurrences("H-1", ["2026-01-08 DONE", "2026-01-07 DONE", "2026-01-06 DONE", "2026-01-05 DONE"])
+  await history.expectAccessible()
+
+  await history.keyboard.press("mod+z")
+  await history.expectChosen("Wed 7 Jan", "Recorded as missed on Thu 8 Jan")
+  await history.expectFigure("Current streak", "1 day")
+
+  // Today's, done from here, moves it on.
+  await history.choose("Fri 9 Jan: due")
+  await history.markDone()
+  await history.expectChosen("Fri 9 Jan", "Done on Fri 9 Jan at")
+  await taxa.expectTask("H-1", { scheduled: "2026-01-10" })
+})
+
 test("one that comes round every 2 weeks shows each time and how late; one counted from when it's done, the days between", async ({
   taxa
 }) => {

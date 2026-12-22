@@ -4,6 +4,7 @@ import { ChecklistChangeType, type ChecklistRequest } from "@taxa/shared/tasks/c
 import { STATUS_TEXT } from "@taxa/shared/tasks/task-text"
 import type { UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
 import { TaskChangeType, type TaskChange } from "../tasks/changes/task-changes-service.ts"
+import { shortDate } from "../tasks/history/history-text.ts"
 
 const statusLabel = (status: TaskStatus, ref: string): string => {
   switch (status) {
@@ -57,6 +58,8 @@ export const changeLabel = (change: TaskChange, task: Task): string => {
         : statusLabel(change.request.status, task.ref)
     case TaskChangeType.OCCURRENCE:
       return change.request.outcome === OccurrenceOutcome.DONE ? `Did ${task.ref}` : `Skipped ${task.ref}`
+    case TaskChangeType.SET_OCCURRENCE:
+      return `Marked ${task.ref} ${change.request.outcome === OccurrenceOutcome.DONE ? "done" : "skipped"} for ${shortDate(change.date)}`
     case TaskChangeType.DELETE:
       return `Deleted ${task.ref}`
     case TaskChangeType.RESTORE:

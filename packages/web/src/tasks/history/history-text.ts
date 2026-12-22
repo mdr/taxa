@@ -1,5 +1,5 @@
 import { formatDay } from "@taxa/shared/dates/date-format"
-import { addDays, daysBetween, type IsoDate, type TimeZone } from "@taxa/shared/dates/plain-date"
+import { addDays, dateIn, daysBetween, type IsoDate, type TimeZone } from "@taxa/shared/dates/plain-date"
 import { actorText } from "@taxa/shared/identity/actor-text"
 import {
   currentStreak,
@@ -40,21 +40,29 @@ export const shortMonth = (date: IsoDate): string => MONTHS[Number(date.slice(5,
 /** `+1 day`, `+3 days`: how late it was done. */
 export const lateText = (days: number): string => (days === 1 ? "+1 day" : `+${days} days`)
 
-/** What became of a time it came round, and when and by whom: `Done on Fri 9 Jan at 08:12, by Matt`. */
+/**
+ * What became of a time it came round, and when and by whom: `Done on Fri 9
+ * Jan at 08:12, by Matt`; recorded on a later day, `Done on Fri 9 Jan,
+ * recorded Sun 11 Jan at 08:12, by Matt`.
+ */
 export const entryDetail = (entry: HistoryEntry, today: IsoDate, timeZone: TimeZone): string => {
   const { date, outcome, occurrence } = entry
   if (!occurrence) return "It's recorded as missed when it next changes"
   const on = formatDay(occurrence.on, today)
-  const at = clockTime(Date.parse(occurrence.at), timeZone)
+  const recordedAt = Date.parse(occurrence.at)
+  const recordedOn = dateIn(timeZone, recordedAt)
+  const time = clockTime(recordedAt, timeZone)
+  const when =
+    recordedOn === occurrence.on ? `${on} at ${time}` : `${on}, recorded ${formatDay(recordedOn, today)} at ${time}`
   const by = actorText(occurrence.by)
   switch (outcome) {
     case OccurrenceOutcome.DONE: {
       const late = daysBetween(date, occurrence.on)
       const lateness = late > 0 ? `, ${late === 1 ? "a day" : `${late} days`} late` : ""
-      return `Done on ${on} at ${at}, by ${by}${lateness}`
+      return `Done on ${when}, by ${by}${lateness}`
     }
     case OccurrenceOutcome.SKIPPED:
-      return `Skipped on ${on} at ${at}, by ${by}`
+      return `Skipped on ${when}, by ${by}`
     case OccurrenceOutcome.MISSED:
       return `Recorded as missed on ${on}, with ${by}'s next change`
   }

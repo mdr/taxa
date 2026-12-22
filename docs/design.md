@@ -302,9 +302,13 @@ Each time it comes round is an **occurrence**, kept as its history.
   harmless. Refused for a day to come, a day the rule doesn't fall on, or
   one before its start date: there's no backfilling history from before it
   repeated. Correcting one voids the row it replaces, so undo can bring it
-  back. On the history page and the task page's grid, choosing a day offers
-  Done and Skipped; Done can say it was done yesterday or another day;
-  `taxa task done H-142 --for 2026-12-21` (and `--on`, and `skip --for`).
+  back, unless the day has been recorded again since. On the history page,
+  the day chosen offers Mark done and Mark skipped (done on that day), and
+  each day in the task page's grid opens it there
+  (`/tasks/H-142/history?day=2026-12-21`); a day recorded later than it was
+  done says so ("Done on Mon 21 Dec, recorded Wed 23 Dec"). In the CLI,
+  `taxa task done H-142 --for 2026-12-21`, `--on` for the day it was done,
+  and `skip --for`.
 - **Undo** works as for any change. Recording an occurrence is its own kind
   of entry in the log, and undoing it is another, as with deleting and
   restoring: undo puts the dates back and voids the occurrence, rather than

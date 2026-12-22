@@ -1,3 +1,4 @@
+import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
 import { TaskStatus } from "@taxa/shared/tasks/task"
 import { makeTask } from "@taxa/shared/test-support/make-task"
 import { describe, expect, it } from "vite-plus/test"
@@ -25,6 +26,12 @@ describe("changeLabel", () => {
       `Changed the tags on ${task.ref}`
     )
     expect(changeLabel({ type: TaskChangeType.UPDATE, request: { clear: [] } }, task)).toBe(`Changed ${task.ref}`)
+    expect(
+      changeLabel(
+        { type: TaskChangeType.SET_OCCURRENCE, date: "2026-01-07", request: { outcome: OccurrenceOutcome.DONE } },
+        task
+      )
+    ).toBe(`Marked ${task.ref} done for 7 Jan`)
     expect(addedLabel(task)).toBe(`Added ${task.ref}`)
   })
 })

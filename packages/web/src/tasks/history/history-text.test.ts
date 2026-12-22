@@ -39,6 +39,13 @@ describe("entryDetail", () => {
     )
   })
 
+  it("says when it was recorded, if on a later day than it was done", () => {
+    const backdated = makeOccurrence("2026-01-09", { at: "2026-01-11T08:12:00.000Z" })
+    expect(
+      entryDetail({ date: backdated.date, outcome: backdated.outcome, occurrence: backdated }, today, LONDON)
+    ).toBe("Done on Fri 9 Jan, recorded Sun 11 Jan at 08:12, by Matt")
+  })
+
   it("says when it was skipped or recorded as missed, or that a missed day isn't recorded yet", () => {
     const skipped = makeOccurrence("2026-01-06", { outcome: OccurrenceOutcome.SKIPPED, at: "2026-01-06T09:30:00.000Z" })
     expect(entryDetail({ date: skipped.date, outcome: skipped.outcome, occurrence: skipped }, today, LONDON)).toBe(

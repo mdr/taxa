@@ -276,6 +276,12 @@ export class TaskDetailPage extends PageObject {
       .toEqual(marks)
   }
 
+  /** Opens a day in the history's grid, by what it says: `Fri 9 Jan: missed`. */
+  async openHistoryDay(day: string): Promise<TaskHistoryPage> {
+    await this.#page.getByTestId(historySectionTestIds.section).getByRole("link", { name: day, exact: true }).click()
+    return new TaskHistoryPage(this.#page)
+  }
+
   async openHistory(): Promise<TaskHistoryPage> {
     await this.#page.getByTestId(historySectionTestIds.showAll).click()
     return new TaskHistoryPage(this.#page)

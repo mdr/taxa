@@ -1,7 +1,13 @@
 import { ProblemType } from "@taxa/shared/api/problem"
 import { TaxaApiError } from "@taxa/shared/api/taxa-client"
 import type { TaskId } from "@taxa/shared/ids"
-import type { ChangeStatusRequest, RecordOccurrenceRequest, UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
+import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import type {
+  ChangeStatusRequest,
+  RecordOccurrenceRequest,
+  SetOccurrenceRequest,
+  UpdateTaskRequest
+} from "@taxa/shared/tasks/task-requests"
 import { TaskSchema, type Task } from "@taxa/shared/tasks/task"
 import type { ChecklistRequest } from "@taxa/shared/tasks/checklist"
 import type { Version } from "@taxa/shared/units"
@@ -24,6 +30,8 @@ export enum TaskChangeType {
   RESTORE = "RESTORE",
   /** A repeating task done or skipped this time, for the date it's at. */
   OCCURRENCE = "OCCURRENCE",
+  /** A repeating task done or skipped for a date: one gone by, recorded or corrected. */
+  SET_OCCURRENCE = "SET_OCCURRENCE",
   /** An item on its checklist added, ticked, reworded, removed or made a task. */
   CHECKLIST = "CHECKLIST"
 }
@@ -34,6 +42,7 @@ export type TaskChange =
   | { type: TaskChangeType.DELETE }
   | { type: TaskChangeType.RESTORE }
   | { type: TaskChangeType.OCCURRENCE; request: RecordOccurrenceRequest }
+  | { type: TaskChangeType.SET_OCCURRENCE; date: IsoDate; request: SetOccurrenceRequest }
   | { type: TaskChangeType.CHECKLIST; request: ChecklistRequest }
 
 /** What a change touched, for analytics: the fields it set or cleared, or the status it moved to. */
@@ -50,6 +59,7 @@ const changeFields = (change: TaskChange): LogFields => {
     case TaskChangeType.STATUS:
       return { status: change.request.status }
     case TaskChangeType.OCCURRENCE:
+    case TaskChangeType.SET_OCCURRENCE:
       return { outcome: change.request.outcome }
     case TaskChangeType.CHECKLIST:
       return { checklist: change.request.type }
@@ -66,6 +76,7 @@ export interface TaskChangesApi {
   deleteTask: (ref: string, ifMatch?: Version) => Promise<Task>
   restoreTask: (ref: string) => Promise<Task>
   recordOccurrence: (ref: string, request: RecordOccurrenceRequest) => Promise<Task>
+  setOccurrence: (ref: string, date: IsoDate, request: SetOccurrenceRequest) => Promise<Task>
   changeChecklist: (ref: string, request: ChecklistRequest) => Promise<Task>
   task: (ref: string) => Promise<Task>
 }
@@ -182,6 +193,9 @@ export class TaskChangesService extends AbstractService<TaskChangesState> implem
       case TaskChangeType.OCCURRENCE:
         // For the date it's at as this tab saw it, so it's never done twice.
         return this.#api.recordOccurrence(task.id, { ...change.request, date: change.request.date ?? task.scheduled })
+      case TaskChangeType.SET_OCCURRENCE:
+        // Says which date, and asked again changes nothing: it needs no version.
+        return this.#api.setOccurrence(task.id, change.date, change.request)
       case TaskChangeType.CHECKLIST:
         // Says which item, so it needs no version: it doesn't overwrite what it hasn't seen.
         return this.#api.changeChecklist(task.id, change.request)

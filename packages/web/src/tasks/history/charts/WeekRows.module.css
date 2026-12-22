@@ -36,3 +36,12 @@
 .day {
   display: flex;
 }
+
+a.day {
+  border-radius: 0.3rem;
+}
+
+a.day:hover {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 1px;
+}

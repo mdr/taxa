@@ -64,7 +64,7 @@ export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat })
       </div>
       <div className={styles.body}>
         <div className={styles.chart}>
-          <Chart drawn={drawn} due={due} today={today} />
+          <Chart drawn={drawn} due={due} today={today} historyPath={`/tasks/${task.ref}/history`} />
         </div>
         <div className={styles.side}>
           <dl className={styles.figures}>
@@ -93,15 +93,23 @@ export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat })
 const Chart = ({
   drawn: { view, entries, repeat },
   due,
-  today
+  today,
+  historyPath
 }: {
   drawn: Drawn
   due: IsoDate | undefined
   today: IsoDate
+  historyPath: string
 }) => {
   switch (view) {
     case HistoryView.WEEKS:
-      return <WeekRows weeks={markedWeeks(entries, RECENT_WEEKS, { today, due })} today={today} />
+      return (
+        <WeekRows
+          weeks={markedWeeks(entries, RECENT_WEEKS, { today, due })}
+          today={today}
+          dayHref={(date) => `${historyPath}?day=${date}`}
+        />
+      )
     case HistoryView.OCCURRENCES:
       return <OccurrenceMarks entries={entries.slice(-RECENT_TIMES)} due={due} today={today} />
     case HistoryView.GAPS: {

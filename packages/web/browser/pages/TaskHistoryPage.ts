@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test"
+import { dayActionsTestIds } from "../../src/tasks/history/DayActionsTestIds.ts"
 import { historyOverviewTestIds } from "../../src/tasks/history/HistoryOverviewTestIds.ts"
 import { taskHistoryPageTestIds } from "../../src/tasks/history/TaskHistoryPageTestIds.ts"
 import { expectAccessible } from "./accessibility.ts"
@@ -50,6 +51,15 @@ export class TaskHistoryPage extends PageObject {
     const chosen = this.#page.getByTestId(historyOverviewTestIds.chosen)
     await expect(chosen.getByRole("heading")).toHaveText(day)
     await expect(chosen).toContainText(detail)
+  }
+
+  /** Marks the day chosen done: one gone by, recorded or corrected, or today's. */
+  async markDone(): Promise<void> {
+    await this.#page.getByTestId(dayActionsTestIds.done).click()
+  }
+
+  async markSkipped(): Promise<void> {
+    await this.#page.getByTestId(dayActionsTestIds.skip).click()
   }
 
   async backToTask(): Promise<TaskDetailPage> {

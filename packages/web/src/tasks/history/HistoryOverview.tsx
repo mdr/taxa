@@ -1,9 +1,10 @@
 import { formatDay, formatNearDay } from "@taxa/shared/dates/date-format"
-import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import { isIsoDate, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { dueOf, historyOf } from "@taxa/shared/tasks/history/history"
 import type { Repeat } from "@taxa/shared/tasks/repeat"
 import type { Task } from "@taxa/shared/tasks/task"
 import { useState } from "react"
+import { useSearch } from "wouter"
 import { browserTimeZone } from "../../dates/browser-time-zone.ts"
 import { useToday } from "../../dates/use-today.ts"
 import { capitalised } from "../../ui/capitalised.ts"
@@ -13,6 +14,7 @@ import { HistoryMark, MarkSize } from "./charts/HistoryMark.tsx"
 import { OccurrenceMarks } from "./charts/OccurrenceMarks.tsx"
 import { WeekdayShares } from "./charts/WeekdayShares.tsx"
 import { YearGrid } from "./charts/YearGrid.tsx"
+import { DayActions } from "./DayActions.tsx"
 import { DayMark, gapsOf, HistoryView, historyView, markedWeeks, markOf, targetDays } from "./history-layout.ts"
 import { entryDetail, historyFigures, MARK_TEXT } from "./history-text.ts"
 import styles from "./HistoryOverview.module.css"
@@ -27,10 +29,17 @@ export const HistoryOverview = ({ task, repeat }: { task: Task; repeat: Repeat |
   const entries = historyOf(task, useOccurrences(task).data ?? [], today)
   const due = dueOf(task, today)
   const view = repeat ? historyView(repeat) : HistoryView.OCCURRENCES
-  const [choice, choose] = useState<IsoDate>()
+  const asked = new URLSearchParams(useSearch()).get("day") ?? undefined
+  const [choice, choose] = useState<IsoDate | undefined>(asked !== undefined && isIsoDate(asked) ? asked : undefined)
   const chosen = choice ?? entries.at(-1)?.date ?? due
   const chosenEntry = entries.find(({ date }) => date === chosen)
   const chosenMark = chosenEntry ? markOf(chosenEntry.outcome) : DayMark.DUE
+  // A day it came round, or the one it's at, once it's come: not one to come.
+  const settable =
+    repeat !== undefined &&
+    chosen !== undefined &&
+    chosen <= today &&
+    (chosenEntry !== undefined || chosen === task.scheduled)
   const choosing = { chosen, choose }
   return (
     <div className={styles.overview}>
@@ -86,6 +95,7 @@ export const HistoryOverview = ({ task, repeat }: { task: Task; repeat: Repeat |
                 ? entryDetail(chosenEntry, today, browserTimeZone())
                 : `It's due ${formatNearDay(chosen, today)}`}
             </p>
+            {settable && <DayActions task={task} date={chosen} mark={chosenMark} />}
           </section>
         )}
         {view === HistoryView.WEEKS && (

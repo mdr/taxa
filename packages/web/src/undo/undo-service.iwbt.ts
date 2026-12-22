@@ -2,7 +2,13 @@ import type { ChecklistRequest } from "@taxa/shared/tasks/checklist"
 import { FakeModeStore } from "../test-support/fake-mode-store.ts"
 import type { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { TaskId } from "@taxa/shared/ids"
-import type { ChangeStatusRequest, RecordOccurrenceRequest, UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
+import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import type {
+  ChangeStatusRequest,
+  RecordOccurrenceRequest,
+  SetOccurrenceRequest,
+  UpdateTaskRequest
+} from "@taxa/shared/tasks/task-requests"
 import type { Version } from "@taxa/shared/units"
 import { Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { describe, expect } from "vite-plus/test"
@@ -77,6 +83,9 @@ class SlowServer implements TaskChangesApi, UndoApi, CommentsApi {
   readonly restoreTask = (ref: string): Promise<Task> => this.#answer(() => this.#client.restoreTask(ref))
   readonly recordOccurrence = (ref: string, request: RecordOccurrenceRequest): Promise<Task> =>
     this.#answer(() => this.#client.recordOccurrence(ref, request))
+
+  readonly setOccurrence = (ref: string, date: IsoDate, request: SetOccurrenceRequest): Promise<Task> =>
+    this.#answer(() => this.#client.setOccurrence(ref, date, request))
   readonly changeChecklist = (ref: string, request: ChecklistRequest): Promise<Task> =>
     this.#answer(() => this.#client.changeChecklist(ref, request))
   readonly undoTask = (ref: string, version: Version): Promise<Task> =>

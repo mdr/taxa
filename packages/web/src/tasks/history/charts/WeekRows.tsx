@@ -1,4 +1,5 @@
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import { Link } from "wouter"
 import { DayMark, type MarkedWeek } from "../history-layout.ts"
 import { markLabel, shortDate } from "../history-text.ts"
 import { HistoryMark, MarkSize } from "./HistoryMark.tsx"
@@ -10,8 +11,22 @@ const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"]
 /** Days with nothing to say, which a screen reader passes over. */
 const SILENT = new Set([DayMark.BEFORE, DayMark.TO_COME])
 
-/** A few weeks, a row each, Monday first, so a pattern shows: Sundays slipping. */
-export const WeekRows = ({ weeks, today }: { weeks: MarkedWeek[]; today: IsoDate }) => (
+/** Days with nothing to do: not due, so not worth opening. */
+const CLOSED = new Set([DayMark.NOT_DUE])
+
+/**
+ * A few weeks, a row each, Monday first, so a pattern shows: Sundays
+ * slipping. Each day it came round links to it, by `dayHref`.
+ */
+export const WeekRows = ({
+  weeks,
+  today,
+  dayHref
+}: {
+  weeks: MarkedWeek[]
+  today: IsoDate
+  dayHref: (date: IsoDate) => string
+}) => (
   <div className={styles.grid} data-testid={weekRowsTestIds.grid}>
     <div className={styles.row} aria-hidden>
       <span />
@@ -30,7 +45,7 @@ export const WeekRows = ({ weeks, today }: { weeks: MarkedWeek[]; today: IsoDate
               <span key={date} className={styles.day} aria-hidden>
                 <HistoryMark mark={mark} size={MarkSize.MEDIUM} />
               </span>
-            ) : (
+            ) : CLOSED.has(mark) ? (
               <span
                 key={date}
                 className={styles.day}
@@ -40,6 +55,12 @@ export const WeekRows = ({ weeks, today }: { weeks: MarkedWeek[]; today: IsoDate
               >
                 <HistoryMark mark={mark} size={MarkSize.MEDIUM} />
               </span>
+            ) : (
+              <Link key={date} href={dayHref(date)} className={styles.day} title={markLabel(date, mark, today)}>
+                <span role="img" aria-label={markLabel(date, mark, today)}>
+                  <HistoryMark mark={mark} size={MarkSize.MEDIUM} />
+                </span>
+              </Link>
             )
           )}
         </li>

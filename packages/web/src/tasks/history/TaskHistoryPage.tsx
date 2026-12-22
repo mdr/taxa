@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react"
 import { Link, useLocation } from "wouter"
 import { problemMessage } from "../../api/problem-message.ts"
 import { ShortcutGroup, ShortcutScope, useShortcuts } from "../../shortcuts/shortcut-service.ts"
+import { useUndo } from "../../undo/undo-service.ts"
 import { useTask } from "../task-queries.ts"
 import { HistoryOverview } from "./HistoryOverview.tsx"
 import styles from "./TaskHistoryPage.module.css"
@@ -12,9 +13,11 @@ import { taskHistoryPageTestIds } from "./TaskHistoryPageTestIds.ts"
 export const TaskHistoryPage = ({ taskRef }: { taskRef: string }) => {
   const query = useTask(taskRef)
   const [, navigate] = useLocation()
+  const { undo } = useUndo()
   const taskPath = `/tasks/${query.data?.ref ?? taskRef}`
   useShortcuts(ShortcutScope.PAGE, [
-    { keys: ["Escape"], description: "Back to the task", group: ShortcutGroup.GO, run: () => navigate(taskPath) }
+    { keys: ["Escape"], description: "Back to the task", group: ShortcutGroup.GO, run: () => navigate(taskPath) },
+    { keys: ["mod+z"], description: "Undo the last change", group: ShortcutGroup.GENERAL, run: () => void undo() }
   ])
   if (query.isPending) return undefined
   if (query.isError) {
