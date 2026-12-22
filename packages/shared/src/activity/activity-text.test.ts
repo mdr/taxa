@@ -140,6 +140,25 @@ describe("activityText", () => {
     )
   })
 
+  it("says when a day gone by was corrected, and put back", () => {
+    const missed = {
+      id: "0190a1b2-0000-7000-8000-0000000000aa",
+      date: "2026-01-05",
+      outcome: "MISSED",
+      on: "2026-01-06"
+    }
+    const done = { id: "0190a1b2-0000-7000-8000-0000000000bb", date: "2026-01-05", outcome: "DONE", on: "2026-01-05" }
+    expect(said(ActivityType.TASK_OCCURRENCE_RECORDED, { occurrence: { from: missed, to: done } })).toBe(
+      "Matt marked Mon 5 Jan done, not missed"
+    )
+    expect(said(ActivityType.TASK_OCCURRENCE_UNDONE, { occurrence: { from: done, to: missed } })).toBe(
+      "Matt put Mon 5 Jan back to missed"
+    )
+    expect(said(ActivityType.TASK_OCCURRENCE_UNDONE, { occurrence: { from: done } })).toBe(
+      "Matt took back Mon 5 Jan as done"
+    )
+  })
+
   it("says which days were missed, caught up along with a change", () => {
     const missed = (dates: string[]): { id: string; date: string }[] =>
       dates.map((date, i) => ({ id: `0190a1b2-0000-7000-8000-00000000000${i}`, date }))

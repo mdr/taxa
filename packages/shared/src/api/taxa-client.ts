@@ -44,6 +44,7 @@ import {
 import {
   type ChangeStatusRequest,
   type RecordOccurrenceRequest,
+  type SetOccurrenceRequest,
   type CreateTaskRequest,
   type ListTasksQuery,
   type UpdateTaskRequest
@@ -189,6 +190,11 @@ export class TaxaClient {
   /** Adds, ticks, rewords or removes a checklist item, or makes one a task of its own. */
   changeChecklist(ref: string, request: ChecklistRequest): Promise<Task> {
     return this.#request(TaskSchema, `${taskPath(ref)}/checklist`, { method: "POST", body: request })
+  }
+
+  /** Does or skips a repeating task's occurrence for a date: one gone by, recorded or corrected, or the one it's at. */
+  setOccurrence(ref: string, date: IsoDate, request: SetOccurrenceRequest): Promise<Task> {
+    return this.#request(TaskSchema, `${taskPath(ref)}/occurrences/${date}`, { method: "PUT", body: request })
   }
 
   /** A repeating task's occurrences, the latest first. */

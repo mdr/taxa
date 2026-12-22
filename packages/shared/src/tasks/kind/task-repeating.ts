@@ -2,14 +2,17 @@ import { z } from "zod"
 import { ProblemType } from "../../api/problem.ts"
 import { formatDay } from "../../dates/date-format.ts"
 import { IsoDateSchema, type IsoDate } from "../../dates/plain-date.ts"
-import { occurrenceId, OccurrenceIdSchema } from "../../ids.ts"
+import { occurrenceId, OccurrenceIdSchema, type OccurrenceId } from "../../ids.ts"
 import { Refusal, type OpContext } from "../../kinds/operation.ts"
 import {
   caughtUp,
   firstOccurrence,
+  isOccurrenceDay,
   nextOccurrence,
   OccurrenceOutcome,
+  RepeatFrom,
   repeatOf,
+  type Repeat,
   type RepeatRequest
 } from "../repeat.ts"
 import { TaskStatus } from "../task.ts"
@@ -74,6 +77,23 @@ export interface Recording {
   outcome: OccurrenceOutcome.DONE | OccurrenceOutcome.SKIPPED
   /** The date it's for: refused unless it's the task's scheduled date. */
   date?: IsoDate | undefined
+  /** The day it was done or skipped; by default, today. */
+  on?: IsoDate | undefined
+}
+
+/** The task moved on past an occurrence done or skipped `on` a day, with it logged. */
+const recordedAndMovedOn = (
+  state: TaskState,
+  { outcome, on }: { outcome: Recording["outcome"]; on: IsoDate },
+  { today, newId }: OpContext
+): TaskOutcome => {
+  const { repeat, scheduled } = state
+  if (!repeat || scheduled === undefined) throw new Error("only a repeating task moves on")
+  // From completion, the next is counted from the day it was done.
+  const counted = repeat.from === RepeatFrom.COMPLETION ? on : today
+  const moved = movedOn(state, nextOccurrence(repeat, { scheduled, today: counted, outcome }))
+  const logged: LoggedOccurrence = { id: occurrenceId(newId()), date: scheduled, outcome, on }
+  return { ...moved, changes: { ...moved.changes, occurrence: { to: logged } } }
 }
 
 /**
@@ -87,9 +107,10 @@ export const occurrenceRecorded = (
   state: TaskState,
   asSeen: TaskState,
   name: string,
-  { outcome, date }: Recording,
-  { today, newId }: OpContext
+  { outcome, date, on }: Recording,
+  context: OpContext
 ): TaskOutcome => {
+  const { today } = context
   const { repeat, scheduled } = state
   if (!repeat || scheduled === undefined) throw new Refusal(ProblemType.INVALID_REQUEST, `${name} doesn't repeat.`)
   if (date !== undefined && date !== scheduled && date !== asSeen.scheduled)
@@ -97,9 +118,7 @@ export const occurrenceRecorded = (
       ProblemType.VERSION_CONFLICT,
       `${name} has moved on to ${formatDay(scheduled, today)}: ${formatDay(date, today)}'s has been done or skipped already.`
     )
-  const moved = movedOn(state, nextOccurrence(repeat, { scheduled, today, outcome }))
-  const logged: LoggedOccurrence = { id: occurrenceId(newId()), date: scheduled, outcome, on: today }
-  return { ...moved, changes: { ...moved.changes, occurrence: { to: logged } } }
+  return recordedAndMovedOn(state, { outcome, on: on ?? today }, context)
 }
 
 /**
@@ -127,4 +146,100 @@ export const catchingUp = (
   if (!caught) return change(state)
   const applied = change(caught.state)
   return { ...applied, changes: changesAcross(state, caught, applied) }
+}
+
+/** An occurrence recorded for a date already, which setting it again replaces. */
+export interface Recorded {
+  id: OccurrenceId
+  outcome: OccurrenceOutcome
+  on: IsoDate
+}
+
+export interface Setting {
+  /** The date it's for. */
+  date: IsoDate
+  outcome: Recording["outcome"]
+  /** The day it was done or skipped; by default, the date it's for. */
+  on?: IsoDate | undefined
+  /** What's recorded for that date already, if anything. */
+  recorded: Recorded | undefined
+}
+
+/** `on` with what's refused about it: a day to come. */
+const checkedOn = (on: IsoDate | undefined, { today }: OpContext): IsoDate | undefined => {
+  if (on !== undefined && on > today)
+    throw new Refusal(
+      ProblemType.INVALID_REQUEST,
+      `${formatDay(on, today)} hasn't come yet: it can't have been done then.`
+    )
+  return on
+}
+
+/** Refuses a date with nothing recorded that can't have one: after the one it's at, before it starts, or not a day it comes round. */
+const refuseNewDay = (
+  repeat: Repeat,
+  name: string,
+  { date, scheduled }: { date: IsoDate; scheduled: IsoDate },
+  today: IsoDate
+): void => {
+  if (date > scheduled)
+    throw new Refusal(
+      ProblemType.INVALID_REQUEST,
+      `${name} is still at ${formatDay(scheduled, today)}: do or skip that one first.`
+    )
+  if (date < repeat.starts)
+    throw new Refusal(
+      ProblemType.INVALID_REQUEST,
+      `${name} repeats from ${formatDay(repeat.starts, today)}: there's no occurrence before then.`
+    )
+  if (!isOccurrenceDay(repeat, date))
+    throw new Refusal(ProblemType.INVALID_REQUEST, `${name} doesn't come round on ${formatDay(date, today)}.`)
+}
+
+/**
+ * Does or skips a repeating task's occurrence for a date. The date it's at
+ * is done as `occurrenceRecorded` does it, and moves it on. A date gone by
+ * is recorded, or what was recorded for it corrected (a day missed, done
+ * after all), and the task stays where it is; asked again, it changes
+ * nothing. Missed days are caught up first, in the same change, so a day
+ * missed but not yet recorded is recorded as asked instead. Refused for a
+ * day to come, a day it doesn't come round, one before it starts, or one
+ * after the one it's still at.
+ */
+export const occurrenceSet = (
+  state: TaskState,
+  name: string,
+  { date, outcome, on: asked, recorded }: Setting,
+  context: OpContext
+): TaskOutcome => {
+  const { today, newId } = context
+  const { repeat } = state
+  if (!repeat || state.scheduled === undefined)
+    throw new Refusal(ProblemType.INVALID_REQUEST, `${name} doesn't repeat.`)
+  if (date > today)
+    throw new Refusal(ProblemType.INVALID_REQUEST, `${formatDay(date, today)} hasn't come round yet: do it on the day.`)
+  const on = checkedOn(asked, context)
+  const caught = missedCaughtUp(state, context)
+  const current = caught?.state ?? state
+  const scheduled = current.scheduled ?? state.scheduled
+  if (date === scheduled && !recorded) {
+    const applied = recordedAndMovedOn(current, { outcome, on: on ?? date }, context)
+    return caught ? { ...applied, changes: changesAcross(state, caught, applied) } : applied
+  }
+  const missed = z.array(LoggedMissedSchema).parse(caught?.changes["missed"]?.to ?? [])
+  const wasMissed = missed.some((day) => day.date === date)
+  if (!recorded && !wasMissed) refuseNewDay(repeat, name, { date, scheduled }, today)
+  const unchanged = recorded?.outcome === outcome && (on === undefined || on === recorded.on)
+  if (unchanged) return caught ?? { state, changes: {} }
+  const logged: LoggedOccurrence = { id: occurrenceId(newId()), date, outcome, on: on ?? date }
+  const { missed: _missed, ...moved } = caught?.changes ?? {}
+  const stillMissed = missed.filter((day) => day.date !== date)
+  return {
+    state: current,
+    changes: {
+      ...moved,
+      ...(stillMissed.length > 0 && { missed: { to: stillMissed } }),
+      occurrence: { ...(recorded && { from: { ...recorded, date } }), to: logged }
+    }
+  }
 }

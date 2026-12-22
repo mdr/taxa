@@ -13,6 +13,7 @@ import { refuseDeletedDomain, taskEffects, type TaskServerKind } from "./task-ef
 import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.ts"
 import { findAnyTask, findTask, taskIdExists } from "./task-store.ts"
 import { lookupOf } from "./task-lookup.ts"
+import { recordedFor } from "./occurrence-service.ts"
 import { taskFrom } from "./tasks-shown.ts"
 
 const operations: TaskServerKind["operations"] = {
@@ -46,6 +47,11 @@ const operations: TaskServerKind["operations"] = {
     operation: TASK_OPERATIONS.OCCURRENCE,
     code: LOG_CODES.task.occurrenceRecorded,
     resolve: asAsked
+  }),
+  [TaskOp.SET_OCCURRENCE]: bound({
+    operation: TASK_OPERATIONS.SET_OCCURRENCE,
+    code: LOG_CODES.task.occurrenceRecorded,
+    resolve: async ({ tx }, request, { id }) => ({ ...request, recorded: await recordedFor(tx, id, request.date) })
   }),
   [TaskOp.CHECKLIST]: bound({
     operation: TASK_OPERATIONS.CHECKLIST,

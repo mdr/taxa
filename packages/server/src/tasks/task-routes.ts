@@ -6,6 +6,7 @@ import {
   ChangeStatusRequestSchema,
   UndoTaskRequestSchema,
   RecordOccurrenceRequestSchema,
+  SetOccurrenceRequestSchema,
   CreateTaskRequestSchema,
   ListTasksQuerySchema,
   UpdateTaskRequestSchema
@@ -28,6 +29,10 @@ import { emptyBin, purgeTask } from "./task-purge.ts"
 const TASK_PATH = `${TASKS_PATH}/{ref}`
 const RefSchema = z.object({
   ref: z.string().openapi({ description: "The task: H-142, 142 (the prefix is optional) or its id", example: "H-142" })
+})
+
+const RefAndDateSchema = RefSchema.extend({
+  date: z.string().openapi({ description: "The date the occurrence is for, YYYY-MM-DD", example: "2026-12-21" })
 })
 
 const routes = {
@@ -81,6 +86,16 @@ const routes = {
     security: BEARER,
     request: { params: RefSchema, headers: ChangeHeadersSchema, ...jsonBody(RecordOccurrenceRequestSchema) },
     responses: { 200: json(TaskSchema, "The task, at its next date"), ...PROBLEMS }
+  }),
+  setOccurrence: createRoute({
+    method: "put",
+    path: `${TASK_PATH}/occurrences/{date}`,
+    summary: "Do or skip a repeating task's occurrence for a date: one gone by, or the one it's at",
+    description:
+      "A date gone by is recorded, or what's recorded for it corrected (a day missed, done after all), and the task stays where it is. The date it's at is done or skipped and moves it on, as POST does. `on` is the day it was done, the date itself by default. Asking for what's recorded already changes nothing. Refused for a day to come, a day it doesn't come round, a day before it started repeating, or a day after the one it's still at.",
+    security: BEARER,
+    request: { params: RefAndDateSchema, headers: ChangeHeadersSchema, ...jsonBody(SetOccurrenceRequestSchema) },
+    responses: { 200: json(TaskSchema, "The task as it is now"), ...PROBLEMS }
   }),
   checklist: createRoute({
     method: "post",
@@ -219,6 +234,13 @@ export const taskRoutes = (app: TaxaApp, db: Db, log: ServerLogger, clock: Clock
     const asking = askingOf(context.req.valid("header"))
     const request = context.req.valid("json")
     const task = await taskOp(core, context.var.caller, TaskOp.OCCURRENCE, ref, request, clock.now(), asking)
+    return context.json(task, 200, etagOf(task))
+  })
+  app.openapi(routes.setOccurrence, async (context) => {
+    const { ref, date } = context.req.valid("param")
+    const asking = askingOf(context.req.valid("header"))
+    const request = { ...context.req.valid("json"), date }
+    const task = await taskOp(core, context.var.caller, TaskOp.SET_OCCURRENCE, ref, request, clock.now(), asking)
     return context.json(task, 200, etagOf(task))
   })
   app.openapi(routes.checklist, async (context) => {

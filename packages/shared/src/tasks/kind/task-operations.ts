@@ -14,12 +14,20 @@ import {
   ChangeStatusRequestSchema,
   CreateTaskRequestSchema,
   RecordOccurrenceRequestSchema,
+  SetOccurrenceForDateSchema,
   UpdateTaskRequestSchema
 } from "../task-requests.ts"
 import { TaskStatus } from "../task.ts"
 import { changedChecklist, newItems, type ResolvedChecklistChange } from "./task-checklist.ts"
 import { TASK_FIELDS } from "./task-fields.ts"
-import { catchingUp, occurrenceRecorded, refuseCancelling, repeating } from "./task-repeating.ts"
+import {
+  catchingUp,
+  occurrenceRecorded,
+  occurrenceSet,
+  refuseCancelling,
+  repeating,
+  type Recorded
+} from "./task-repeating.ts"
 import { blankTask, changeStatus, editTask, outcomeOf } from "./task-state.ts"
 import type { TaskState } from "./task-fields.ts"
 
@@ -28,6 +36,8 @@ export enum TaskOp {
   UPDATE = "UPDATE",
   STATUS = "STATUS",
   OCCURRENCE = "OCCURRENCE",
+  /** An occurrence for a date: one gone by, recorded or corrected, or the one it's at. */
+  SET_OCCURRENCE = "SET_OCCURRENCE",
   CHECKLIST = "CHECKLIST",
   /** One task's part of renaming a tag everywhere. */
   RENAME_TAG = "RENAME_TAG"
@@ -152,6 +162,21 @@ const occurrence: ChangingOperation<TaskState, RecordOccurrence, RecordOccurrenc
     catchingUp(held.state, context, (state) => occurrenceRecorded(state, held.state, held.name, request, context))
 }
 
+type SetOccurrence = z.infer<typeof SetOccurrenceForDateSchema>
+
+/** With what's recorded for its date already, which the server looks up. */
+type ResolvedSetOccurrence = SetOccurrence & { recorded: Recorded | undefined }
+
+const setOccurrence: ChangingOperation<TaskState, SetOccurrence, ResolvedSetOccurrence> = {
+  request: SetOccurrenceForDateSchema,
+  creates: false,
+  activity: ActivityType.TASK_OCCURRENCE_RECORDED,
+  effects: true,
+  // What's recorded for a date is the server's to look up.
+  offline: false,
+  apply: (held, request, context) => occurrenceSet(held.state, held.name, request, context)
+}
+
 type ChecklistChange = z.infer<typeof ChecklistRequestSchema>
 
 const checklist: ChangingOperation<TaskState, ChecklistChange, ResolvedChecklistChange> = {
@@ -182,6 +207,7 @@ export const TASK_OPERATIONS = {
   [TaskOp.UPDATE]: update,
   [TaskOp.STATUS]: status,
   [TaskOp.OCCURRENCE]: occurrence,
+  [TaskOp.SET_OCCURRENCE]: setOccurrence,
   [TaskOp.CHECKLIST]: checklist,
   [TaskOp.RENAME_TAG]: renameTag
 }

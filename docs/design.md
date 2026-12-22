@@ -291,6 +291,20 @@ Each time it comes round is an **occurrence**, kept as its history.
   or an offline replay can't do it twice. `/status` with DONE does the same
   for the date it's at. `taxa task done H-142` reads the task first and sends its
   date; `taxa task skip H-142` skips one.
+- **Recording a past day:** `PUT /tasks/{ref}/occurrences/{date}
+  {outcome, on}` records the occurrence for that date, done or skipped, or
+  corrects one recorded already (a missed day ticked late, a skip that was
+  done after all), without moving the task on. `on` is the day it was done,
+  that same date by default; recording it stays the time it was recorded,
+  so the history says it was recorded later. The date it's at is done as
+  `POST` does it, and moves it on: for a rule from completion, from `on`.
+  Asking for the outcome it has already changes nothing, so a retry is
+  harmless. Refused for a day to come, a day the rule doesn't fall on, or
+  one before its start date: there's no backfilling history from before it
+  repeated. Correcting one voids the row it replaces, so undo can bring it
+  back. On the history page and the task page's grid, choosing a day offers
+  Done and Skipped; Done can say it was done yesterday or another day;
+  `taxa task done H-142 --for 2026-12-21` (and `--on`, and `skip --for`).
 - **Undo** works as for any change. Recording an occurrence is its own kind
   of entry in the log, and undoing it is another, as with deleting and
   restoring: undo puts the dates back and voids the occurrence, rather than

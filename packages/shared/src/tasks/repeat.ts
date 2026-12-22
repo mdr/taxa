@@ -157,7 +157,6 @@ export const repeatOf = (request: RepeatRequest, starts: IsoDate): Repeat => {
 /** What becomes of its missed days: as set, or for a rule from before there was a choice, the default. */
 export const missedDaysOf = (repeat: Repeat): MissedDays => repeat.missed ?? defaultMissedDays(repeat)
 
-/** Whether a repeat on a schedule comes round on `date`. */
 /** Whether `date` is the `position`th day of its month that's one of `weekdays` (-1: the last). */
 const isPositioned = (date: IsoDate, weekdays: readonly Weekday[], position: number): boolean => {
   if (!weekdays.includes(weekdayName(date))) return false
@@ -175,6 +174,7 @@ const monthlyOn = (repeat: Repeat, date: IsoDate): boolean => {
   return date === dateOf(year, month, repeat.monthDay ?? parts(repeat.starts).day)
 }
 
+/** Whether a repeat on a schedule comes round on `date`. */
 const comesRoundOn = (repeat: Repeat, date: IsoDate): boolean => {
   if (date < repeat.starts) return false
   const start = parts(repeat.starts)
@@ -198,6 +198,13 @@ const comesRoundOn = (repeat: Repeat, date: IsoDate): boolean => {
       )
   }
 }
+
+/**
+ * Whether a repeating task can have an occurrence for `date`: on a schedule,
+ * a day it comes round; from completion, any day. Never before it starts.
+ */
+export const isOccurrenceDay = (repeat: Repeat, date: IsoDate): boolean =>
+  repeat.from === RepeatFrom.COMPLETION ? date >= repeat.starts : comesRoundOn(repeat, date)
 
 /** The longest a schedule can go between occurrences, in days, with room to spare. */
 const longestGap = (repeat: Repeat): number => {

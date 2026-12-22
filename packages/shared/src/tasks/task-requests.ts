@@ -102,6 +102,19 @@ export const RecordOccurrenceRequestSchema = z.strictObject({
 
 export type RecordOccurrenceRequest = z.input<typeof RecordOccurrenceRequestSchema>
 
+/** Doing or skipping a repeating task's occurrence for a date: one gone by, recorded or corrected, or the one it's at. */
+export const SetOccurrenceRequestSchema = z.strictObject({
+  outcome: z.enum([OccurrenceOutcome.DONE, OccurrenceOutcome.SKIPPED]),
+  /** The day it was done or skipped; by default, the date it's for. */
+  on: IsoDateSchema.optional(),
+  comment: CommentWithChangeSchema
+})
+
+export type SetOccurrenceRequest = z.input<typeof SetOccurrenceRequestSchema>
+
+/** Setting an occurrence, with the date it's for, which the API takes from its path. */
+export const SetOccurrenceForDateSchema = SetOccurrenceRequestSchema.extend({ date: IsoDateSchema })
+
 export const UndoTaskRequestSchema = z.strictObject({
   /** The version the change to undo brought the task to, as its activity says. */
   version: z.number().int().min(1)

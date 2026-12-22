@@ -67,6 +67,7 @@ with `X` and `I`, replanning, and a summary at the end. Not yet in the CLI.
 - Time zones, and times pinned to a zone: first, each person's zone kept up to date from the browser and the CLI (done)
 - Repeating tasks: on a schedule or counted from completion, carrying missed ones over, with doing, skipping, undo, sessions, the CLI, and the web's Repeat setting and history, and skipping missed days, caught up on the next change (done)
 - A repeating task's history, deeper: the weekday grid and streak on its page, "Show all history" with a year's grid and figures, steps of its own for rules that aren't daily, and `taxa task history` with `--json` (done)
+- Recording a repeating task's past days: done or skipped for an earlier date, correcting a missed one, or done on an earlier day, from its history, its page and the CLI
 - Markdown normalisation in the API, whoever writes, and links for task references
 
 ## Stage 3: Agents as collaborators

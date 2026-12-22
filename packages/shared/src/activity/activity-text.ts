@@ -190,11 +190,20 @@ const OUTCOME_DONE: Record<OccurrenceOutcome, string> = {
   [OccurrenceOutcome.MISSED]: "missed"
 }
 
-/** `did 25 Nov, and moved it to 26 Nov`. */
+const OUTCOME_TEXT: Record<OccurrenceOutcome, string> = {
+  [OccurrenceOutcome.DONE]: "done",
+  [OccurrenceOutcome.SKIPPED]: "skipped",
+  [OccurrenceOutcome.MISSED]: "missed"
+}
+
+/** `did 25 Nov, and moved it to 26 Nov`; correcting one, `marked Mon 21 Dec done, not missed`. */
 const occurrenceAction = (changes: Activity["changes"], context: ActivityContext): string => {
   const occurrence = OccurrenceChangeSchema.safeParse(changes["occurrence"]?.to)
   if (!occurrence.success) return "did it"
   const { date, outcome } = occurrence.data
+  const replaced = OccurrenceChangeSchema.safeParse(changes["occurrence"]?.from)
+  if (replaced.success)
+    return `marked ${formatDay(date, context.today)} ${OUTCOME_TEXT[outcome]}, not ${OUTCOME_TEXT[replaced.data.outcome]}`
   const next = changes["scheduled"]?.to
   const moved = typeof next === "string" ? `, and moved it to ${formatDay(next, context.today)}` : ""
   const missed = changes["missed"] ? `; ${missedPhrase(changes["missed"], context)}` : ""
@@ -229,7 +238,15 @@ const actionOf = ({ type, changes, actor }: Activity, context: ActivityContext):
       // Always an undo, which says so: `undid change 4: put it back to Tue 6 Jan`.
       const back = IsoDateSchema.safeParse(changes["scheduled"]?.to)
       const missed = changes["missed"] ? `; ${missedPhrase(changes["missed"], context)}` : ""
-      return `${back.success ? `put it back to ${formatDay(back.data, context.today)}` : "put it back"}${missed}`
+      if (back.success) return `put it back to ${formatDay(back.data, context.today)}${missed}`
+      // A day gone by, recorded or corrected without moving it: put back as it was.
+      const restored = OccurrenceChangeSchema.safeParse(changes["occurrence"]?.to)
+      const taken = OccurrenceChangeSchema.safeParse(changes["occurrence"]?.from)
+      if (restored.success)
+        return `put ${formatDay(restored.data.date, context.today)} back to ${OUTCOME_TEXT[restored.data.outcome]}${missed}`
+      if (taken.success)
+        return `took back ${formatDay(taken.data.date, context.today)} as ${OUTCOME_TEXT[taken.data.outcome]}${missed}`
+      return `put it back${missed}`
     }
     case ActivityType.EVENT_ADDED:
       return "added it"

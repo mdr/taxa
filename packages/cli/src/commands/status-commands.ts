@@ -19,6 +19,7 @@ import {
 import { STATUS_TEXT } from "@taxa/shared/tasks/task-text"
 import { COMMENT_HELP, COMMENT_OPTION, commentOption } from "../input/comment-option.ts"
 import { ifVersion, undoVersion, VERSION_HELP, VERSION_OPTION } from "../input/version-option.ts"
+import { dateOption } from "../input/task-input.ts"
 import { eachTask, MANY_HELP, REFS } from "./each-task.ts"
 
 const changed = (context: CommandContext, task: Task, verb: string): ExitCode => {
@@ -100,21 +101,61 @@ const recorded = async (
   return ExitCode.OK
 }
 
+const DAY_OPTIONS: Command["options"] = { for: { type: "string" }, on: { type: "string" } }
+
+const DAY_HELP = `  --for DATE            A repeating task: the day it's for, if not the one it's at: a day gone by
+                        (YYYY-MM-DD, yesterday), recorded, or corrected if it's recorded already
+  --on DATE             A repeating task: the day it was done, if not the day it's for`
+
+/** Whether --for or --on says which day, rather than the one it's at, today. */
+const saysDay = (values: OptionValues): boolean => values["for"] !== undefined || values["on"] !== undefined
+
+/** Does or skips a repeating task's occurrence for the day --for says, done the day --on says. */
+const recordedFor = async (
+  context: CommandContext,
+  task: Task,
+  outcome: OccurrenceOutcome.DONE | OccurrenceOutcome.SKIPPED,
+  values: OptionValues
+): Promise<ExitCode> => {
+  const today = context.today()
+  const date = dateOption(values, "for", today) ?? task.scheduled ?? today
+  const on = dateOption(values, "on", today)
+  const after = await context.client.setOccurrence(task.ref, date, {
+    outcome,
+    ...(on !== undefined && { on }),
+    ...commentOption(values)
+  })
+  const verb = outcome === OccurrenceOutcome.DONE ? "Done" : "Skipped"
+  const doneOn = on !== undefined && on !== date ? `, on ${formatDay(on, today)}` : ""
+  const next =
+    after.scheduled === undefined || after.scheduled === task.scheduled
+      ? ""
+      : `; next ${formatDay(after.scheduled, today)}`
+  print(context, linked(context, after), () =>
+    confirmation(verb, after, { ...context, extra: ` for ${formatDay(date, today)}${doneOn}${next}` })
+  )
+  return ExitCode.OK
+}
+
 const done: Command = {
   name: "done",
   summary: "Mark a task done; a repeating one, done this time",
-  usage: `${REFS} [--stop-repeating]
+  usage: `${REFS} [--stop-repeating] [--for DATE] [--on DATE]
   --stop-repeating      A repeating task: stop it repeating, and mark it done for good
+${DAY_HELP}
 ${COMMENT_HELP}
 ${VERSION_HELP}
 ${MANY_HELP}`,
-  options: { "stop-repeating": { type: "boolean" }, ...COMMENT_OPTION, ...VERSION_OPTION },
+  options: { "stop-repeating": { type: "boolean" }, ...DAY_OPTIONS, ...COMMENT_OPTION, ...VERSION_OPTION },
   run: async (context, values, positionals) =>
     eachTask(context, positionals, values, (each, ref) => doneOne(each, ref, values))
 }
 
 const doneOne = async (context: CommandContext, ref: string, values: OptionValues): Promise<ExitCode> => {
   const task = await context.client.task(ref)
+  if (saysDay(values) && (!task.repeat || values["stop-repeating"] === true))
+    throw new UsageError(`--for and --on are for a repeating task's days: ${task.ref} doesn't repeat.`)
+  if (task.repeat && saysDay(values)) return recordedFor(context, task, OccurrenceOutcome.DONE, values)
   if (task.repeat && values["stop-repeating"] !== true)
     return recorded(context, task, OccurrenceOutcome.DONE, commentOption(values))
   const stopped = task.repeat
@@ -131,12 +172,13 @@ const doneOne = async (context: CommandContext, ref: string, values: OptionValue
 const skip: Command = {
   name: "skip",
   summary: "Skip a repeating task this time, moving it on to its next date",
-  usage: `${REFS}\n${MANY_HELP}`,
-  options: {},
+  usage: `${REFS} [--for DATE] [--on DATE]\n${DAY_HELP}\n${MANY_HELP}`,
+  options: DAY_OPTIONS,
   run: async (context, values, positionals) =>
     eachTask(context, positionals, values, async (each, ref) => {
       const task = await each.client.task(ref)
       if (!task.repeat) throw new UsageError(`${task.ref} doesn't repeat: taxa task cancel, to cancel it.`)
+      if (saysDay(values)) return recordedFor(each, task, OccurrenceOutcome.SKIPPED, values)
       return recorded(each, task, OccurrenceOutcome.SKIPPED)
     })
 }

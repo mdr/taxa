@@ -57,6 +57,36 @@ describe("repeating tasks in the CLI", () => {
     expect(wrong.exitCode).toBe(ExitCode.USAGE)
   })
 
+  it("record a day gone by with --for, and the day it was done with --on", async ({ server }) => {
+    const matt = await server.user("Matt")
+    await matt.addDomain("Matt", "M")
+    await taxaAs(server, matt.secret, ["task", "add", "Revise Anki cards", "--repeat", "daily"])
+    server.clock.advance(2 * 86_400_000)
+    await taxaAs(server, matt.secret, ["task", "done", "M-1"])
+
+    expect((await taxaAs(server, matt.secret, ["task", "done", "M-1", "--for", "2026-01-05"])).stdout).toBe(
+      "Done M-1 for Mon 5 Jan  Revise Anki cards\n"
+    )
+    expect(
+      (await taxaAs(server, matt.secret, ["task", "skip", "M-1", "--for", "yesterday", "--on", "today"])).stdout
+    ).toBe("Skipped M-1 for Tue 6 Jan, on Wed 7 Jan  Revise Anki cards\n")
+    expect((await matt.client.occurrences("M-1")).map(({ date, outcome }) => [date, outcome])).toEqual([
+      ["2026-01-07", OccurrenceOutcome.DONE],
+      ["2026-01-06", OccurrenceOutcome.SKIPPED],
+      ["2026-01-05", OccurrenceOutcome.DONE]
+    ])
+    // The one it's at is tomorrow's.
+    const ahead = await taxaAs(server, matt.secret, ["task", "done", "M-1", "--on", "yesterday"])
+    expect(ahead.stderr).toContain("Thu 8 Jan hasn't come round yet")
+
+    const early = await taxaAs(server, matt.secret, ["task", "done", "M-1", "--for", "2026-01-04"])
+    expect(early.exitCode).not.toBe(ExitCode.OK)
+    expect(early.stderr).toContain("M-1 repeats from Mon 5 Jan")
+    await taxaAs(server, matt.secret, ["task", "add", "Ring the bank"])
+    const once = await taxaAs(server, matt.secret, ["task", "done", "M-2", "--for", "yesterday"])
+    expect(once.exitCode).toBe(ExitCode.USAGE)
+  })
+
   it("repeat yearly on the date they're scheduled for", async ({ server }) => {
     const matt = await server.user("Matt")
     await matt.addDomain("Matt", "M")

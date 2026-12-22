@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### New
+
+- **Record a repeating task for a day gone by.** `taxa task done P-49 --for 2026-12-21` marks that day done, and `taxa task skip P-49 --for yesterday` skips it. Use it for a day you forgot to tick, or to correct one recorded as missed that you did after all. The task stays where it is, and its streak and share done count the day. `--on DATE` says which day it was actually done, if not that one. Days before it started repeating, and days to come, are refused. In the API, it's `PUT /tasks/{ref}/occurrences/{date}` with `{"outcome": "DONE"}`, and `"on"` for the day it was done; asking again for what's recorded already changes nothing.
+
 ## 0.21.0 (2026-12-18)
 
 ### New
