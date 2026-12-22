@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.22.0 (2026-12-22)
+
 ### New
 
 - **Mark a day gone by done or skipped, from a repeating task's history.** On the history page, choose a day and click **Mark done** or **Mark skipped**, to tick off a day you forgot or correct one recorded as missed. Its streak and share done count it straight away, and ⌘Z (Ctrl+Z) takes it back. Each day in the grid on the task's page opens that day there. A day recorded later than it was done says so: "Done on Wed 7 Jan, recorded Fri 9 Jan".
