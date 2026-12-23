@@ -48,7 +48,13 @@ const setUp = (
     undoChange: () => Promise.resolve(undefined),
     isLatest: () => true
   }
-  const session = new ListSessionService(changes, history, new FakeScheduler(), testTelemetry().analytics)
+  const session = new ListSessionService(
+    changes,
+    history,
+    new FakeScheduler(),
+    testTelemetry().analytics,
+    () => "2026-01-05"
+  )
   const opened: Task[] = []
   const left: number[] = []
   const found: number[] = []

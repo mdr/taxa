@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
 import {
   caughtUp,
+  comesRoundLater,
+  doneForNow,
   firstOccurrence,
   MissedDays,
   missedDaysOf,
@@ -193,5 +195,28 @@ describe("repeatText", () => {
       "22nd",
       "31st"
     ])
+  })
+})
+
+describe("doneForNow", () => {
+  const daily = schedule({ every: 1, unit: RepeatUnit.DAY })
+  const today = "2026-12-23"
+
+  it("is done once the last one's done and the next is still to come", () => {
+    const task = { repeat: daily, scheduled: "2026-12-24", lastOccurrence: { outcome: DONE } }
+    expect(comesRoundLater(task, today)).toBe(true)
+    expect(doneForNow(task, today)).toBe(true)
+  })
+
+  it("isn't, with the next come round, the last skipped, or nothing done yet", () => {
+    expect(doneForNow({ repeat: daily, scheduled: today, lastOccurrence: { outcome: DONE } }, today)).toBe(false)
+    expect(doneForNow({ repeat: daily, scheduled: "2026-12-24", lastOccurrence: { outcome: SKIPPED } }, today)).toBe(
+      false
+    )
+    expect(doneForNow({ repeat: daily, scheduled: "2026-12-24" }, today)).toBe(false)
+  })
+
+  it("never comes round later for a task that doesn't repeat", () => {
+    expect(comesRoundLater({ scheduled: "2026-12-24" }, today)).toBe(false)
   })
 })

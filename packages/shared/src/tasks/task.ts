@@ -1,4 +1,4 @@
-import { RepeatSchema } from "./repeat.ts"
+import { OccurrenceOutcome, RepeatSchema } from "./repeat.ts"
 import { z } from "zod"
 import { IsoDateSchema, IsoTimeSchema } from "../dates/plain-date.ts"
 import { ActorSchema } from "../identity/actor.ts"
@@ -9,6 +9,11 @@ import { TaskRefSchema } from "./task-ref.ts"
 import { ChecklistItemSchema } from "./checklist.ts"
 
 export const TASKS_PATH = "/api/tasks"
+
+/** A repeating task's latest occurrence: the date it was for, and what happened to it. */
+const LastOccurrenceSchema = z.object({ date: IsoDateSchema, outcome: z.enum(OccurrenceOutcome) })
+
+export type LastOccurrence = z.infer<typeof LastOccurrenceSchema>
 
 export enum TaskStatus {
   OPEN = "OPEN",
@@ -72,6 +77,8 @@ export const TaskSchema = z.object({
   tags: z.array(z.string()),
   /** How it repeats, if it does: it then always has a scheduled date, its next occurrence. */
   repeat: RepeatSchema.optional(),
+  /** A repeating task's latest occurrence recorded, and what happened to it. */
+  lastOccurrence: LastOccurrenceSchema.optional(),
   /** The task it follows on from: what it came out of, done or not. */
   followsOnId: TaskIdSchema.optional(),
   /** Its steps, ticked off as they're done. */

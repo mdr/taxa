@@ -1,3 +1,4 @@
+import { todayHere } from "../../dates/use-today.ts"
 import { HistorySection } from "../history/HistorySection.tsx"
 import { Checklist } from "../checklist/Checklist.tsx"
 import { TaskStatus } from "@taxa/shared/tasks/task"
@@ -47,7 +48,7 @@ export const TaskDetailPage = ({ taskRef }: { taskRef: string }) => {
   const { change: changeTask } = changes
   // Marking it done here offers to undo it, or add what follows on, as ticking it off in a list does.
   const history = useUndo()
-  const [session] = useState(() => new ListSessionService(changes, history, realScheduler, appAnalytics))
+  const [session] = useState(() => new ListSessionService(changes, history, realScheduler, appAnalytics, todayHere))
   useEffect(() => session.dispose, [session])
   const undoable = useServiceState(session, (state) => state.undoable)
   const undoes = useServiceState(session, (state) => state.undoes)

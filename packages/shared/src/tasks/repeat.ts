@@ -380,3 +380,19 @@ export const repeatText = (repeat: Repeat): string => {
     }
   }
 }
+
+/** Whether a repeating task's next occurrence is still to come: nothing can be done or skipped till it comes round. */
+export const comesRoundLater = (
+  { repeat, scheduled }: { repeat?: Repeat | undefined; scheduled?: IsoDate | undefined },
+  today: IsoDate
+): boolean => repeat !== undefined && scheduled !== undefined && scheduled > today
+
+/** Whether a repeating task is done till its next comes round: its latest occurrence done, and the next still to come. */
+export const doneForNow = (
+  task: {
+    repeat?: Repeat | undefined
+    scheduled?: IsoDate | undefined
+    lastOccurrence?: { outcome: OccurrenceOutcome } | undefined
+  },
+  today: IsoDate
+): boolean => comesRoundLater(task, today) && task.lastOccurrence?.outcome === OccurrenceOutcome.DONE

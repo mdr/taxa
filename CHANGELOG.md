@@ -6,6 +6,10 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+### Changed
+
+- **A repeating task can't be done or skipped before its day.** Once today's is done, ticking it again used to do tomorrow's early. Now a list shows it ticked, "Done for now: next tomorrow", and its box can't be ticked again until tomorrow; the task's page says **Done for now** in place of the Done button. A repeating task whose next day hasn't come yet shows when it comes round. `taxa task done` and `taxa task skip`, and the API, refuse it the same way ("P-49 is next for Thu 24 Dec, which hasn't come round yet"). Tasks in the API now include `lastOccurrence`, the latest day recorded and whether it was done, skipped or missed.
+
 ## 0.22.0 (2026-12-22)
 
 ### New

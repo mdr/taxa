@@ -28,7 +28,7 @@ import { useServiceState } from "../../services/service-hooks.ts"
 import { TaskChangeType, useTaskChanges } from "../changes/task-changes-service.ts"
 import { ShortcutScope, useShortcuts } from "../../shortcuts/shortcut-service.ts"
 import { problemMessage } from "../../api/problem-message.ts"
-import { useToday } from "../../dates/use-today.ts"
+import { todayHere, useToday } from "../../dates/use-today.ts"
 import { useDomains } from "../../domains/domain-queries.ts"
 import { EmptyList, ListIcon, listHeading, listWhen } from "./ListLooks.tsx"
 import { capturesWhen, isHome, ListType, type TaskList } from "./task-list.ts"
@@ -203,7 +203,7 @@ export const TaskListPage = ({ list }: { list: TaskList }) => {
   const changes = useTaskChanges()
   const history = useUndo()
   const [session] = useState(
-    () => new ListSessionService(changes, history, realScheduler, appAnalytics, openedMemoryFor(list))
+    () => new ListSessionService(changes, history, realScheduler, appAnalytics, todayHere, openedMemoryFor(list))
   )
   useEffect(() => session.dispose, [session])
   const ticked = useServiceState(session, (state) => state.ticked)

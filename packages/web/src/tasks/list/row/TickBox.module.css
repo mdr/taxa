@@ -97,13 +97,26 @@
   }
 }
 
+/* A repeating task's next, before it comes round: nothing to tick yet. */
+.input:disabled {
+  cursor: default;
+}
+
+.input:disabled:not(:checked) ~ .icon .ring {
+  stroke-dasharray: 2.5 3;
+}
+
+.input:disabled:checked ~ .icon .fill {
+  opacity: 0.7;
+}
+
 /* Hovering previews the tick. */
-.input:hover:not(:checked) ~ .icon .check {
+.input:hover:enabled:not(:checked) ~ .icon .check {
   stroke-dashoffset: 0;
   opacity: 0.55;
 }
 
-.input:hover:not(:checked) ~ .icon .ring {
+.input:hover:enabled:not(:checked) ~ .icon .ring {
   stroke: var(--accent);
 }
 

@@ -25,20 +25,53 @@ test("ticking off a repeating task does it today and moves it on; unticking take
   await today.expectTasks(["H-1 Revise Anki cards", "H-2 Fix the tap"])
 })
 
+test("a repeating task done today is done for now: its next can't be done or skipped till it comes round", async ({
+  taxa
+}) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Revise Anki cards", { domain: "H", repeat: DAILY })
+  await taxa.matt.client.changeStatus("H-1", { status: TaskStatus.DONE })
+  await taxa.matt.addTask("Put the bins out", {
+    domain: "H",
+    scheduled: "2026-01-07",
+    repeat: { every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE }
+  })
+  const tab = await taxa.openTab("Matt")
+  const home = await (await tab.openInbox()).sidebar.openDomain("Home")
+  await home.expectTasks(["✓ H-1 Revise Anki cards", "H-2 Put the bins out"])
+  await home.expectNotYet("Revise Anki cards", "Done for now: next tomorrow")
+  await home.expectNotYet("Put the bins out", "Comes round Wed 7 Jan")
+  await home.expectAccessible()
+
+  const detail = await home.openTask("Revise Anki cards")
+  await detail.expectNotYet("Done for now")
+  await detail.keyboard.press("x")
+  await taxa.expectOccurrences("H-1", ["2026-01-05 DONE"])
+
+  await taxa.advance(DAY)
+  const next = await (await tab.openInbox()).sidebar.openDomain("Home")
+  await next.complete("Revise Anki cards")
+  await taxa.expectOccurrences("H-1", ["2026-01-06 DONE", "2026-01-05 DONE"])
+})
+
 test("a task made to repeat from its page, done and skipped there, with its history", async ({ taxa }) => {
   await taxa.matt.addDomain("Home", "H")
   await taxa.matt.addTask("Revise Anki cards", { domain: "H" })
-  const detail = await (await taxa.openTab("Matt")).openTask("H-1")
+  const tab = await taxa.openTab("Matt")
+  let detail = await tab.openTask("H-1")
 
   await detail.setRepeat("Every day")
   await detail.expectRepeat("Every day")
   await detail.expectHistory(["Mon 5 Jan: due"], ["Nothing yet", "Due today"])
   await detail.setStatus(TaskStatus.DONE)
   await detail.expectHistory(["Mon 5 Jan: done"], ["1 of 1 done", "Next tomorrow"])
+
+  await taxa.advance(DAY)
+  detail = await tab.openTask("H-1")
   await detail.skipThisTime()
-  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: skipped"], ["1 of 1 done", "1 skipped", "Next Wed 7 Jan"])
+  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: skipped"], ["1 of 1 done", "1 skipped", "Next tomorrow"])
   await detail.keyboard.press("mod+z")
-  await detail.expectHistory(["Mon 5 Jan: done"], ["1 of 1 done", "Next tomorrow"])
+  await detail.expectHistory(["Mon 5 Jan: done", "Tue 6 Jan: due"], ["1 of 1 done", "Due today"])
   await taxa.expectTask("H-1", { scheduled: "2026-01-06" })
 
   await detail.typeRepeat("every monday and thursday")

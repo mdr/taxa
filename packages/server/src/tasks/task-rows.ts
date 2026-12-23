@@ -4,7 +4,7 @@ import { definedFields } from "@taxa/shared/objects"
 import { formatTaskRef, type TaskRef } from "@taxa/shared/tasks/task-ref"
 import type { ChecklistItem } from "@taxa/shared/tasks/checklist"
 import type { TaskId } from "@taxa/shared/ids"
-import type { Task } from "@taxa/shared/tasks/task"
+import type { LastOccurrence, Task } from "@taxa/shared/tasks/task"
 import type { Instant } from "@taxa/shared/units"
 import type { ActorIds } from "@taxa/shared/identity/actor-ids"
 import type { tasks } from "../database/schema.ts"
@@ -118,7 +118,8 @@ export const taskOf = (
   row: TaskRow,
   prefix: DomainPrefix,
   actorOf: (ids: ActorIds) => Actor,
-  itemTask: (id: TaskId) => ItemTask | undefined
+  itemTask: (id: TaskId) => ItemTask | undefined,
+  lastOccurrence?: LastOccurrence
 ): Task => {
   const inProgressBy = inProgressIdsOf(row)
   const task: Task = {
@@ -141,6 +142,7 @@ export const taskOf = (
     horizonSetAt: isoOf(row.horizonSetAt),
     tags: row.tags,
     repeat: row.repeat ?? undefined,
+    lastOccurrence: row.repeat ? lastOccurrence : undefined,
     followsOnId: row.followsOnId ?? undefined,
     checklist: checklistOf(row, itemTask),
     inProgressBy: inProgressBy && actorOf(inProgressBy),

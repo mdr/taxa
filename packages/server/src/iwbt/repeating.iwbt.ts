@@ -24,16 +24,27 @@ describe("repeating tasks", () => {
     })
 
     const done = await matt.client.changeStatus(anki.ref, { status: TaskStatus.DONE })
-    expect(done).toMatchObject({ ref: anki.ref, status: TaskStatus.OPEN, scheduled: "2026-01-06" })
-    expect(done.completedAt).toBeUndefined()
-    const skipped = await matt.client.recordOccurrence(anki.ref, {
-      outcome: OccurrenceOutcome.SKIPPED,
-      date: "2026-01-06"
+    expect(done).toMatchObject({
+      ref: anki.ref,
+      status: TaskStatus.OPEN,
+      scheduled: "2026-01-06",
+      lastOccurrence: { date: "2026-01-05", outcome: OccurrenceOutcome.DONE }
     })
-    expect(skipped.scheduled).toBe("2026-01-07")
+    expect(done.completedAt).toBeUndefined()
+    // Tomorrow's can't be done or skipped till it comes round.
+    const tomorrows = { outcome: OccurrenceOutcome.SKIPPED, date: "2026-01-06" } as const
+    await expectProblem(matt.client.recordOccurrence(anki.ref, tomorrows), ProblemType.INVALID_REQUEST)
+    await expectProblem(matt.client.changeStatus(anki.ref, { status: TaskStatus.DONE }), ProblemType.INVALID_REQUEST)
+
+    server.clock.advance(DAY_MS)
+    const skipped = await matt.client.recordOccurrence(anki.ref, tomorrows)
+    expect(skipped).toMatchObject({
+      scheduled: "2026-01-07",
+      lastOccurrence: { date: "2026-01-06", outcome: OccurrenceOutcome.SKIPPED }
+    })
 
     expect(await matt.client.occurrences(anki.ref)).toMatchObject([
-      { date: "2026-01-06", outcome: OccurrenceOutcome.SKIPPED, on: "2026-01-05", by: { user: { name: "Matt" } } },
+      { date: "2026-01-06", outcome: OccurrenceOutcome.SKIPPED, on: "2026-01-06", by: { user: { name: "Matt" } } },
       { date: "2026-01-05", outcome: OccurrenceOutcome.DONE, on: "2026-01-05" }
     ])
     const [recorded] = await matt.client.activity(anki.ref).then((entries) => entries.slice(-1))

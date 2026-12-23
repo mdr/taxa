@@ -5,7 +5,7 @@ import { Refusal, type OpContext } from "../../kinds/operation.ts"
 import { MissedDays, OccurrenceOutcome, repeatOf, RepeatFrom, RepeatUnit, type RepeatRequest } from "../repeat.ts"
 import { Priority, TaskStatus } from "../task.ts"
 import type { TaskState } from "./task-fields.ts"
-import { occurrenceSet, type Recorded, type Setting } from "./task-repeating.ts"
+import { occurrenceRecorded, occurrenceSet, type Recorded, type Setting } from "./task-repeating.ts"
 
 const MATT = userId("0190a1b2-0000-7000-8000-000000000001")
 const NEW_ID = occurrenceId("0190a1b2-0000-7000-8000-0000000000ff")
@@ -162,5 +162,21 @@ describe("occurrenceSet", () => {
       CONTEXT
     )
     expect(changes["occurrence"]?.to).toMatchObject({ date: "2026-01-06", outcome: OccurrenceOutcome.DONE })
+  })
+})
+
+describe("occurrenceRecorded", () => {
+  it("does the one it's at, today or gone by, and moves it on", () => {
+    const state = makeState("2026-01-07")
+    const done = { outcome: OccurrenceOutcome.DONE } as const
+    expect(occurrenceRecorded(state, state, "P-49", done, CONTEXT).state.scheduled).toBe("2026-01-08")
+  })
+
+  it("refuses one that hasn't come round yet, done or skipped", () => {
+    const state = makeState("2026-01-08")
+    for (const outcome of [OccurrenceOutcome.DONE, OccurrenceOutcome.SKIPPED] as const)
+      expect(refusal(() => occurrenceRecorded(state, state, "P-49", { outcome }, CONTEXT))).toBe(
+        "P-49 is next for Thu 8 Jan, which hasn't come round yet: do it on the day."
+      )
   })
 })

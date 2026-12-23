@@ -25,12 +25,17 @@ describe("repeating tasks in the CLI", () => {
     expect((await taxaAs(server, matt.secret, ["task", "done", "M-1"])).stdout).toBe(
       "Done M-1 for Mon 5 Jan; next Tue 6 Jan  Revise Anki cards\n"
     )
+    const early = await taxaAs(server, matt.secret, ["task", "skip", "M-1"])
+    expect(early.exitCode).not.toBe(ExitCode.OK)
+    expect(early.stderr).toContain("M-1 is next for Tue 6 Jan, which hasn't come round yet")
+
+    server.clock.advance(86_400_000)
     expect((await taxaAs(server, matt.secret, ["task", "skip", "M-1"])).stdout).toMatch(
       /^Skipped M-1 for Tue 6 Jan; next Wed 7 Jan /
     )
     const shown = (await taxaAs(server, matt.secret, ["show", "M-1"])).stdout
     expect(shown).toContain("Repeats   Every day")
-    expect(shown).toContain("Lately\n  Tue 6 Jan  skipped (on Mon 5 Jan)\n  Mon 5 Jan  done")
+    expect(shown).toContain("Lately\n  Tue 6 Jan  skipped\n  Mon 5 Jan  done")
 
     const cancelled = await taxaAs(server, matt.secret, ["task", "cancel", "M-1"])
     expect(cancelled.exitCode).not.toBe(ExitCode.OK)
@@ -97,7 +102,7 @@ describe("repeating tasks in the CLI", () => {
       "--repeat",
       "yearly",
       "--scheduled",
-      "2026-11-26"
+      "2026-01-05"
     ])
     await taxaAs(server, matt.secret, [
       "task",
@@ -109,10 +114,10 @@ describe("repeating tasks in the CLI", () => {
       "2026-03-02"
     ])
 
-    expect((await taxaAs(server, matt.secret, ["show", "M-1"])).stdout).toContain("Repeats   Every year on 26 Nov")
+    expect((await taxaAs(server, matt.secret, ["show", "M-1"])).stdout).toContain("Repeats   Every year on 5 Jan")
     expect((await matt.client.task("M-2")).repeat).toMatchObject({ every: 2, unit: RepeatUnit.YEAR })
     await taxaAs(server, matt.secret, ["task", "done", "M-1"])
-    expect(await matt.client.task("M-1")).toMatchObject({ scheduled: "2027-11-26" })
+    expect(await matt.client.task("M-1")).toMatchObject({ scheduled: "2027-01-05" })
   })
 
   it("stop repeating with --repeat none, or when done for good", async ({ server }) => {

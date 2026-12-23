@@ -2,7 +2,7 @@ import type { TaxaClient } from "@taxa/shared/api/taxa-client"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import type { TaskId } from "@taxa/shared/ids"
 import type { Task } from "@taxa/shared/tasks/task"
-import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
+import { comesRoundLater, OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
 import { When, whenRequest } from "@taxa/shared/tasks/when"
 import { problemMessage } from "../api/problem-message.ts"
 import { AbstractService } from "../services/abstract-service.ts"
@@ -130,7 +130,7 @@ export class DayPlanService extends AbstractService<DayPlanState> {
     }
   }
 
-  /** Not today after all: it's left for soon; a repeating task, skipped this time. */
+  /** Not today after all: it's left for soon; a repeating task, skipped this time, if it's come round. */
   readonly remove = async (taskId: TaskId): Promise<void> => {
     const entry = this.state.entries?.find((planned) => planned.taskId === taskId)
     if (!entry) return
@@ -141,6 +141,8 @@ export class DayPlanService extends AbstractService<DayPlanState> {
       taskId,
       taskRef: entry.task.ref
     })
+    // Done for today already, there's nothing to skip: the next hasn't come round.
+    if (comesRoundLater(entry.task, this.#today)) return
     await this.#moved(
       entry.task,
       entry.task.repeat

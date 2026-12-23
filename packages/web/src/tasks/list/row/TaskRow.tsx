@@ -1,4 +1,4 @@
-import { formatDay } from "@taxa/shared/dates/date-format"
+import { formatDay, formatNearDay } from "@taxa/shared/dates/date-format"
 import { RowTags } from "./RowTags.tsx"
 import { sameTag } from "@taxa/shared/tasks/tags"
 import type { Domain } from "@taxa/shared/domains/domain"
@@ -14,7 +14,14 @@ import { taskRowTestIds } from "./TaskRowTestIds.ts"
 import { TickBox } from "./TickBox.tsx"
 import { PriorityIcon } from "../../PriorityIcon.tsx"
 import { capitalised } from "../../../ui/capitalised.ts"
-import { useCelebrated, useHighlighted, useListSession, useRenaming, useShownDone } from "../list-session-service.ts"
+import {
+  useCelebrated,
+  useHighlighted,
+  useListSession,
+  useRenaming,
+  useShownDone,
+  useTickable
+} from "../list-session-service.ts"
 import { TaskChangeType, useTaskChanges, useTaskProblem } from "../../changes/task-changes-service.ts"
 import { RowTitleField } from "./RowTitleField.tsx"
 import { FileButton } from "../../filing/FileButton.tsx"
@@ -53,6 +60,12 @@ const Hiding = ({ task, today }: { task: Task; today: IsoDate }) => {
       </span>
     )
   return undefined
+}
+
+/** Why a repeating task's next can't be ticked yet: done or not for now, and when it comes round. */
+const notYetText = (task: Task, done: boolean, today: IsoDate): string => {
+  const next = formatNearDay(task.scheduled ?? today, today)
+  return done ? `Done for now: next ${next}` : `Comes round ${next}`
 }
 
 export const TaskRow = ({
@@ -117,6 +130,7 @@ export const TaskRow = ({
   const choose = (shift: boolean): void => (shift ? selection.extend(task.id) : selection.toggle(task.id))
   const problem = useTaskProblem(task.id)
   const done = useShownDone(task)
+  const tickable = useTickable(task)
   const celebrate = useCelebrated(task.id)
   const shownTags = task.tags.filter((name) => listedTag === undefined || !sameTag(name, listedTag))
   const note = noteOf(task)
@@ -147,6 +161,7 @@ export const TaskRow = ({
           priority={task.priority}
           status={task.status}
           label={`Done: ${task.title}`}
+          notYet={tickable ? undefined : notYetText(task, done, today)}
           onChange={() => void toggle(task)}
           testId={taskRowTestIds.done}
         />

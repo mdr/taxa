@@ -1,6 +1,8 @@
 import type { TaskId } from "@taxa/shared/ids"
 import type { OpenedMemory } from "./opened-memory.ts"
 import type { RowMenuEntry, RowMenuOpening } from "./row/row-menu-entry.ts"
+import type { IsoDate } from "@taxa/shared/dates/plain-date"
+import { comesRoundLater, doneForNow } from "@taxa/shared/tasks/repeat"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import type { UpdateTaskRequest } from "@taxa/shared/tasks/task-requests"
 import type { Ms } from "@taxa/shared/units"
@@ -13,6 +15,7 @@ import type { Analytics } from "../../telemetry/analytics.ts"
 import type { ChangeStatusRequest } from "@taxa/shared/tasks/task-requests"
 import type { UndoActions } from "../../undo/undo-service.ts"
 import { ANALYTICS_CODES } from "../../telemetry/codes.ts"
+import { useToday } from "../../dates/use-today.ts"
 
 /** How long the offer to undo a tick stays. */
 export const UNDO_OFFERED_MS: Ms = 6000
@@ -82,9 +85,14 @@ export interface ListSessionActions {
   dispose: () => void
 }
 
-/** Whether a task's box shows it ticked. */
-export const isShownDone = (state: ListSessionState, task: Task): boolean =>
-  state.pending[task.id] ?? (state.ticked[task.id] !== undefined || task.status === TaskStatus.DONE)
+/** Whether a task's box shows it ticked: a repeating task's too, done till its next comes round. */
+export const isShownDone = (state: ListSessionState, task: Task, today: IsoDate): boolean =>
+  state.pending[task.id] ??
+  (state.ticked[task.id] !== undefined || task.status === TaskStatus.DONE || doneForNow(task, today))
+
+/** Whether its box can be ticked: a repeating task's next only once it comes round, though a tick here can be taken back. */
+export const isTickable = (state: ListSessionState, task: Task, today: IsoDate): boolean =>
+  state.ticked[task.id] !== undefined || !comesRoundLater(task, today)
 
 /** Whether it was ticked here and now, and deserves a little celebration. */
 export const isCelebrated = (state: ListSessionState, id: TaskId): boolean =>
@@ -96,6 +104,7 @@ export class ListSessionService extends AbstractService<ListSessionState> implem
   readonly #history: Pick<UndoActions, "undo" | "undoChange" | "isLatest">
   readonly #scheduler: Scheduler
   readonly #analytics: Analytics
+  readonly #today: () => IsoDate
   #cancelUndoOffer: (() => void) | undefined
   /** Whether this visit's search has been tracked: once is enough. */
   #searched = false
@@ -108,6 +117,7 @@ export class ListSessionService extends AbstractService<ListSessionState> implem
     history: Pick<UndoActions, "undo" | "undoChange" | "isLatest">,
     scheduler: Scheduler,
     analytics: Analytics,
+    today: () => IsoDate,
     opened?: OpenedMemory
   ) {
     super({
@@ -124,6 +134,7 @@ export class ListSessionService extends AbstractService<ListSessionState> implem
     this.#history = history
     this.#scheduler = scheduler
     this.#analytics = analytics
+    this.#today = today
     this.#opened = opened
   }
 
@@ -141,13 +152,15 @@ export class ListSessionService extends AbstractService<ListSessionState> implem
   }
 
   readonly toggle = async (task: Task): Promise<void> => {
+    const today = this.#today()
     const ticked = this.state.ticked[task.id]
     // A repeating task ticked here is open again, at its next date: unticking it takes the tick back.
-    if (ticked?.repeat && isShownDone(this.state, task)) {
+    if (ticked?.repeat && isShownDone(this.state, task, today)) {
       if (this.state.pending[task.id] === undefined) await this.#untick(ticked)
       return
     }
-    await this.#setStatus(task, { status: isShownDone(this.state, task) ? TaskStatus.OPEN : TaskStatus.DONE })
+    if (!isTickable(this.state, task, today)) return
+    await this.#setStatus(task, { status: isShownDone(this.state, task, today) ? TaskStatus.OPEN : TaskStatus.DONE })
   }
 
   /** Takes back a tick by undoing it: shown unticked at once, and ticked again if that's refused. */
@@ -164,6 +177,7 @@ export class ListSessionService extends AbstractService<ListSessionState> implem
 
   /** Marks it done, with a chance to undo it, as a tick does. */
   readonly complete = async (task: Task): Promise<void> => {
+    if (!isTickable(this.state, task, this.#today())) return
     await this.#setStatus(task, { status: TaskStatus.DONE })
   }
 
@@ -297,8 +311,15 @@ export const useRowMenuOpening = (task: Task): RowMenuOpening | undefined =>
     state.opening?.taskId === task.id ? state.opening : undefined
   )
 
-export const useShownDone = (task: Task): boolean =>
-  useServiceState(useService(ListSessionContext), (state) => isShownDone(state, task))
+export const useShownDone = (task: Task): boolean => {
+  const today = useToday()
+  return useServiceState(useService(ListSessionContext), (state) => isShownDone(state, task, today))
+}
+
+export const useTickable = (task: Task): boolean => {
+  const today = useToday()
+  return useServiceState(useService(ListSessionContext), (state) => isTickable(state, task, today))
+}
 
 export const useHighlighted = (id: TaskId): boolean =>
   useServiceState(useService(ListSessionContext), (state) => state.highlighted === id)

@@ -331,6 +331,13 @@ export class TaskListPage extends PageObject {
     await expect(this.#row(title).getByTestId(taskRowTestIds.problem)).toContainText(problem)
   }
 
+  /** A repeating task's next, before it comes round: its box can't be ticked, and says why. */
+  async expectNotYet(title: string, says: string): Promise<void> {
+    const row = this.#row(title).first()
+    await expect(row.getByTestId(taskRowTestIds.done)).toBeDisabled()
+    await expect(row.getByTestId(taskRowTestIds.status)).toHaveText(says)
+  }
+
   /** Ticks it off. */
   async complete(title: string): Promise<void> {
     await this.#row(title).first().getByTestId(taskRowTestIds.done).check()

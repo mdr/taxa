@@ -1,13 +1,24 @@
 import type { TaskId } from "@taxa/shared/ids"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import { OccurrenceOutcome, RepeatFrom, repeatOf, RepeatUnit } from "@taxa/shared/tasks/repeat"
 import { makeTask } from "@taxa/shared/test-support/make-task"
 import { describe, expect, it } from "vite-plus/test"
-import { isCelebrated, isShownDone, ListSessionService, Step, Undo, UNDO_OFFERED_MS } from "./list-session-service.ts"
+import {
+  isCelebrated,
+  isShownDone,
+  isTickable,
+  ListSessionService,
+  Step,
+  Undo,
+  UNDO_OFFERED_MS
+} from "./list-session-service.ts"
 import { FakeScheduler } from "../../test-support/fake-scheduler.ts"
 import { testTelemetry, type TestTelemetry } from "../../test-support/test-telemetry.ts"
 import { TaskChangeType, type TaskChange, type TaskChangesActions } from "../changes/task-changes-service.ts"
 import type { UndoActions, Undone } from "../../undo/undo-service.ts"
 import { ANALYTICS_CODES } from "../../telemetry/codes.ts"
+
+const TODAY = "2026-01-05"
 
 /** Task changes the test answers itself, one at a time, as the server would. */
 class FakeTaskChanges implements TaskChangesActions {
@@ -81,7 +92,7 @@ const makeListSessionService = (): {
     history,
     scheduler,
     telemetry,
-    session: new ListSessionService(changes, history, scheduler, telemetry.analytics)
+    session: new ListSessionService(changes, history, scheduler, telemetry.analytics, () => TODAY)
   }
 }
 
@@ -113,11 +124,19 @@ describe("ListSessionService", () => {
     const { changes, scheduler, telemetry } = makeListSessionService()
     const memory = new Map<string, TaskId>()
     const opened = { recall: () => memory.get("list"), remember: (id: TaskId) => void memory.set("list", id) }
-    const first = new ListSessionService(changes, new FakeHistory(), scheduler, telemetry.analytics, opened)
+    const first = new ListSessionService(
+      changes,
+      new FakeHistory(),
+      scheduler,
+      telemetry.analytics,
+      () => TODAY,
+      opened
+    )
     expect(first.state.highlighted).toBeUndefined()
     first.rememberOpened(makeTask({ number: 2 }))
     expect(
-      new ListSessionService(changes, new FakeHistory(), scheduler, telemetry.analytics, opened).state.highlighted
+      new ListSessionService(changes, new FakeHistory(), scheduler, telemetry.analytics, () => TODAY, opened).state
+        .highlighted
     ).toBe(makeTask({ number: 2 }).id)
   })
 
@@ -134,16 +153,35 @@ describe("ListSessionService", () => {
     const { changes, session } = makeListSessionService()
     const task = makeTask()
     const ticking = session.toggle(task)
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
     expect(isCelebrated(session.state, task.id)).toBe(true)
     expect(session.state.undoable).toBeUndefined()
     expect(session.state.ticked[task.id]).toBe(task)
 
     await changes.answer()
     await ticking
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
     expect(session.state.ticked[task.id]?.status).toBe(TaskStatus.DONE)
     expect(session.state.undoable?.id).toBe(task.id)
+  })
+
+  it("won't tick a repeating task's next before it comes round, showing it done for now if the last was", async () => {
+    const { changes, session } = makeListSessionService()
+    const repeat = repeatOf({ every: 1, unit: RepeatUnit.DAY, from: RepeatFrom.SCHEDULE }, "2026-01-01")
+    const doneToday = makeTask({
+      repeat,
+      scheduled: "2026-01-06",
+      lastOccurrence: { date: TODAY, outcome: OccurrenceOutcome.DONE }
+    })
+    expect(isShownDone(session.state, doneToday, TODAY)).toBe(true)
+    expect(isTickable(session.state, doneToday, TODAY)).toBe(false)
+    await session.toggle(doneToday)
+    await session.complete(doneToday)
+    expect(changes.made).toEqual([])
+
+    const skippedToday = { ...doneToday, lastOccurrence: { date: TODAY, outcome: OccurrenceOutcome.SKIPPED } }
+    expect(isShownDone(session.state, skippedToday, TODAY)).toBe(false)
+    expect(isTickable(session.state, { ...doneToday, scheduled: TODAY }, TODAY)).toBe(true)
   })
 
   it("takes a tick back when the server refuses it", async () => {
@@ -152,7 +190,7 @@ describe("ListSessionService", () => {
     const ticking = session.toggle(task)
     await changes.answer(false)
     await ticking
-    expect(isShownDone(session.state, task)).toBe(false)
+    expect(isShownDone(session.state, task, TODAY)).toBe(false)
     expect(session.state.ticked).toEqual({ [task.id]: undefined })
     expect(session.state.undoable).toBeUndefined()
   })
@@ -167,11 +205,11 @@ describe("ListSessionService", () => {
 
     const undoing = session.undo()
     expect(session.state.undoable).toBeUndefined()
-    expect(isShownDone(session.state, task)).toBe(false)
+    expect(isShownDone(session.state, task, TODAY)).toBe(false)
     await undoing
     expect(history.undone.map(({ status }) => status)).toEqual([TaskStatus.DONE])
     expect(session.state.ticked[task.id]).toBeUndefined()
-    expect(isShownDone(session.state, task)).toBe(false)
+    expect(isShownDone(session.state, task, TODAY)).toBe(false)
   })
 
   it("undoes the tab's last change instead of a tick on offer, once something else has changed", async () => {
@@ -186,7 +224,7 @@ describe("ListSessionService", () => {
     await session.undo()
     expect(history.undone.map(({ id }) => id)).toEqual([other.id])
     expect(session.state.undoable).toBeUndefined()
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
   })
 
   it("shows a tick unticked at once, ticked again if a change still being made was undone instead", async () => {
@@ -199,9 +237,9 @@ describe("ListSessionService", () => {
     history.stillBeingMade = makeTask({ number: 2 })
 
     const undoing = session.undo()
-    expect(isShownDone(session.state, task)).toBe(false)
+    expect(isShownDone(session.state, task, TODAY)).toBe(false)
     await undoing
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
   })
 
   it("keeps the tick when undoing it is refused", async () => {
@@ -213,7 +251,7 @@ describe("ListSessionService", () => {
     history.last = session.state.undoable
     history.refuse = true
     await session.undo()
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
   })
 
   it("withdraws the offer to undo after a few seconds, leaving the task done", async () => {
@@ -227,7 +265,7 @@ describe("ListSessionService", () => {
     expect(session.state.undoable?.id).toBe(task.id)
     scheduler.advance(1)
     expect(session.state.undoable).toBeUndefined()
-    expect(isShownDone(session.state, task)).toBe(true)
+    expect(isShownDone(session.state, task, TODAY)).toBe(true)
   })
 
   it("offers to undo only the latest tick, and stops when that task is unticked", async () => {
@@ -243,17 +281,17 @@ describe("ListSessionService", () => {
     await changes.answer()
     await unticking
     expect(session.state.undoable).toBeUndefined()
-    expect(isShownDone(session.state, first)).toBe(true)
+    expect(isShownDone(session.state, first, TODAY)).toBe(true)
   })
 
   it("unticks a task finished before the list opened, with no celebration", async () => {
     const { changes, session } = makeListSessionService()
     const finished = makeTask({ status: TaskStatus.DONE })
-    expect(isShownDone(session.state, finished)).toBe(true)
+    expect(isShownDone(session.state, finished, TODAY)).toBe(true)
     expect(isCelebrated(session.state, finished.id)).toBe(false)
 
     const unticking = session.toggle(finished)
-    expect(isShownDone(session.state, finished)).toBe(false)
+    expect(isShownDone(session.state, finished, TODAY)).toBe(false)
     await changes.answer()
     await unticking
     expect(session.state.undoable).toBeUndefined()
@@ -279,8 +317,8 @@ describe("ListSessionService", () => {
     const [first, second] = [makeTask({ number: 1 }), makeTask({ number: 2 })]
     const ticks = [session.toggle(first), session.toggle(second)]
     await changes.answer(false)
-    expect(isShownDone(session.state, first)).toBe(false)
-    expect(isShownDone(session.state, second)).toBe(true)
+    expect(isShownDone(session.state, first, TODAY)).toBe(false)
+    expect(isShownDone(session.state, second, TODAY)).toBe(true)
     await changes.answer()
     await Promise.all(ticks)
   })

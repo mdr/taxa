@@ -116,6 +116,12 @@ export class TaskDetailPage extends PageObject {
     await this.#choose(taskPropertiesTestIds.status, status)
   }
 
+  /** A repeating task's next, before it comes round: no Done button, but what it says in its place. */
+  async expectNotYet(says: string): Promise<void> {
+    await expect(this.#page.getByTestId(doneButtonTestIds.notYet)).toHaveText(says)
+    await expect(this.#page.getByTestId(doneButtonTestIds.done)).toHaveCount(0)
+  }
+
   /** Clicks the Done button, which marks it done. */
   async markDone(): Promise<void> {
     await this.#page.getByTestId(doneButtonTestIds.done).click()

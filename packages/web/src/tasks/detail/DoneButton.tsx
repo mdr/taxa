@@ -3,7 +3,9 @@ import { ChevronDown, RotateCcw } from "lucide-react"
 import type { CSSProperties } from "react"
 import styles from "./DoneButton.module.css"
 import { doneButtonTestIds } from "./DoneButtonTestIds.ts"
-import { useCelebrated, useListSession, useShownDone } from "../list/list-session-service.ts"
+import { useCelebrated, useListSession, useShownDone, useTickable } from "../list/list-session-service.ts"
+import { formatNearDay } from "@taxa/shared/dates/date-format"
+import { useToday } from "../../dates/use-today.ts"
 import { OptionList } from "../../ui/OptionList.tsx"
 import { Popover, PopoverLook } from "../../ui/Popover.tsx"
 import { StatusIcon } from "../StatusIcon.tsx"
@@ -41,8 +43,18 @@ interface DoneButtonProps {
 export const DoneButton = ({ task, change }: DoneButtonProps) => {
   const session = useListSession()
   const done = useShownDone(task)
+  const tickable = useTickable(task)
   const celebrate = useCelebrated(task.id)
+  const today = useToday()
   if (task.deletedAt || task.status === TaskStatus.CANCELLED) return undefined
+  // A repeating task's next can't be done before it comes round.
+  if (!tickable)
+    return (
+      <span className={`${styles.done} ${styles.resting}`} data-testid={doneButtonTestIds.notYet}>
+        {done && <Check />}
+        {done ? "Done for now" : `Comes round ${formatNearDay(task.scheduled ?? today, today)}`}
+      </span>
+    )
   if (done)
     return <Finished task={task} change={change} celebrate={celebrate} reopen={() => void session.toggle(task)} />
   const label = task.repeat ? "Done this time" : "Mark done"

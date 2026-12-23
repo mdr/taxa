@@ -13,7 +13,7 @@ import { ChoiceProperty } from "./properties/ChoiceProperty.tsx"
 import { DateProperty, DateTone } from "./properties/DateProperty.tsx"
 import { EstimateProperty } from "./properties/EstimateProperty.tsx"
 import { RepeatProperty } from "./properties/RepeatProperty.tsx"
-import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
+import { comesRoundLater, OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
 import { useToday } from "../../dates/use-today.ts"
 import { DomainChoice } from "../filing/DomainChoice.tsx"
 import { PriorityIcon } from "../PriorityIcon.tsx"
@@ -43,6 +43,7 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
   const today = useToday()
   const setOrClear = (field: ClearableField, value: string | number | undefined) => change(fieldChange(field, value))
   const when = whenOf(task, today)
+  const later = comesRoundLater(task, today)
   const WhenIcon = WHEN_ICONS[when]
   const dueTone =
     task.due === undefined || task.due > today ? DateTone.PLAIN : task.due === today ? DateTone.TODAY : DateTone.OVERDUE
@@ -65,15 +66,16 @@ export const TaskProperties = ({ task, domains, change }: TaskPropertiesProps) =
           </>
         }
         options={[
-          // A repeating task is skipped this time, not cancelled.
+          // A repeating task is skipped this time, not cancelled; and neither done nor skipped before it comes round.
           ...Object.values(TaskStatus)
             .filter((status) => !(task.repeat && status === TaskStatus.CANCELLED))
+            .filter((status) => !(later && status === TaskStatus.DONE))
             .map((status) => ({
               value: status,
               label: task.repeat && status === TaskStatus.DONE ? "Done this time" : capitalised(STATUS_TEXT[status]),
               icon: <StatusIcon status={status} />
             })),
-          ...(task.repeat
+          ...(task.repeat && !later
             ? [{ value: SKIP, label: "Skip this time", icon: <SkipForward size={15} aria-hidden /> }]
             : [])
         ]}

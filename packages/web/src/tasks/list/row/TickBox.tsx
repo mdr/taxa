@@ -28,15 +28,17 @@ interface TickBoxProps {
   /** Drawn in the circle, when it says more than open or done. */
   status: TaskStatus
   label: string
+  /** Why it can't be ticked, when it can't: a repeating task's next, before it comes round. */
+  notYet?: string | undefined
   onChange: () => void
   testId: string
 }
 
 /** A round tick box that fills, ticks and sparkles, and shows the task's status: ticking it completes the task. */
-export const TickBox = ({ checked, celebrate, priority, status, label, onChange, testId }: TickBoxProps) => {
+export const TickBox = ({ checked, celebrate, priority, status, label, notYet, onChange, testId }: TickBoxProps) => {
   const described = useId()
   const statusRing = STATUS_RING[status]
-  const text = status === TaskStatus.CANCELLED || statusRing ? capitalised(STATUS_TEXT[status]) : undefined
+  const text = notYet ?? (status === TaskStatus.CANCELLED || statusRing ? capitalised(STATUS_TEXT[status]) : undefined)
   return (
     <span
       className={styles.tick}
@@ -49,6 +51,7 @@ export const TickBox = ({ checked, celebrate, priority, status, label, onChange,
         type="checkbox"
         className={styles.input}
         checked={checked}
+        disabled={notYet !== undefined}
         onChange={onChange}
         aria-label={label}
         aria-describedby={text ? described : undefined}

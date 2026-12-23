@@ -270,6 +270,14 @@ Each time it comes round is an **occurrence**, kept as its history.
   interval after today. It stays open: a repeating task is only ever done
   when it stops repeating ("Stop and mark done"). The task page says what
   ticking does ("Done for Thu 26 Nov"), and the notice says what's next.
+- **Not before its day:** an occurrence can't be done or skipped before
+  the day it's for, so ticking a daily task done today can't do tomorrow's.
+  Doing one early (the bins on Sunday for Monday) is refused for now; we
+  may allow it later. Until its next comes round, a list shows it ticked if
+  its last was done ("Done for now: next tomorrow"), and its box can't be
+  ticked; the task page says "Done for now" in place of the Done button.
+  Taking it out of today's plan then skips nothing. Tasks carry
+  `lastOccurrence` (its date and outcome) so a list can tell.
 - **Skipping** one records it as skipped and moves it on. Cancelling a
   repeating task is refused, with a hint to skip this one or stop it
   repeating, so an agent cancelling it doesn't just skip a day. Taking it
@@ -289,8 +297,9 @@ Each time it comes round is an **occurrence**, kept as its history.
   records an occurrence, done or skipped, for the date it's for, and is
   refused if the task has moved on from that date, so a retry, a second tab
   or an offline replay can't do it twice. `/status` with DONE does the same
-  for the date it's at. `taxa task done H-142` reads the task first and sends its
-  date; `taxa task skip H-142` skips one.
+  for the date it's at. Both are refused before that date has come.
+  `taxa task done H-142` reads the task first and sends its date;
+  `taxa task skip H-142` skips one.
 - **Recording a past day:** `PUT /tasks/{ref}/occurrences/{date}
   {outcome, on}` records the occurrence for that date, done or skipped, or
   corrects one recorded already (a missed day ticked late, a skip that was

@@ -6,6 +6,7 @@ import { occurrenceId, OccurrenceIdSchema, type OccurrenceId } from "../../ids.t
 import { Refusal, type OpContext } from "../../kinds/operation.ts"
 import {
   caughtUp,
+  comesRoundLater,
   firstOccurrence,
   isOccurrenceDay,
   nextOccurrence,
@@ -99,8 +100,8 @@ const recordedAndMovedOn = (
 /**
  * Does or skips a repeating task's occurrence, for the date the task's at,
  * and moves the task on to its next; the occurrence is logged beside the
- * fields, for the server to record. Refused if the task doesn't repeat, or
- * has moved on from the date asked for. `asSeen` is the task before missed
+ * fields, for the server to record. Refused if the task doesn't repeat, has
+ * moved on from the date asked for, or its date hasn't come yet. `asSeen` is the task before missed
  * days were caught up in the same change: as whoever asked saw it.
  */
 export const occurrenceRecorded = (
@@ -117,6 +118,11 @@ export const occurrenceRecorded = (
     throw new Refusal(
       ProblemType.VERSION_CONFLICT,
       `${name} has moved on to ${formatDay(scheduled, today)}: ${formatDay(date, today)}'s has been done or skipped already.`
+    )
+  if (comesRoundLater(state, today))
+    throw new Refusal(
+      ProblemType.INVALID_REQUEST,
+      `${name} is next for ${formatDay(scheduled, today)}, which hasn't come round yet: do it on the day.`
     )
   return recordedAndMovedOn(state, { outcome, on: on ?? today }, context)
 }

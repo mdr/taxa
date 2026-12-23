@@ -1,10 +1,10 @@
-import { and, eq, inArray, isNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import type { TaskId } from "@taxa/shared/ids"
-import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
+import { TaskStatus, type LastOccurrence, type Task } from "@taxa/shared/tasks/task"
 import { formatTaskRef } from "@taxa/shared/tasks/task-ref"
 import { actorsNamed } from "../activity/actor-names.ts"
 import type { Db } from "../database/database.ts"
-import { domains, tasks } from "../database/schema.ts"
+import { domains, occurrences, tasks } from "../database/schema.ts"
 import { inProgressIdsOf, taskOf, type ItemTask } from "./task-rows.ts"
 import type { FoundTask } from "./task-store.ts"
 
@@ -25,13 +25,32 @@ const itemTasksOf = async (db: Db, found: readonly FoundTask[]): Promise<Map<Tas
   )
 }
 
+/** Repeating tasks' latest occurrences, by task id, leaving out those taken back. */
+const lastOccurrencesOf = async (db: Db, found: readonly FoundTask[]): Promise<Map<TaskId, LastOccurrence>> => {
+  const ids = found.flatMap(({ row }) => (row.repeat ? [row.id] : []))
+  if (ids.length === 0) return new Map()
+  const rows = await db
+    .selectDistinctOn([occurrences.taskId], {
+      taskId: occurrences.taskId,
+      date: occurrences.date,
+      outcome: occurrences.outcome
+    })
+    .from(occurrences)
+    .where(and(inArray(occurrences.taskId, ids), isNull(occurrences.voidedAt)))
+    .orderBy(occurrences.taskId, desc(occurrences.date))
+  return new Map(rows.map(({ taskId, date, outcome }) => [taskId, { date, outcome }]))
+}
+
 export const tasksOf = async (db: Db, found: readonly FoundTask[]): Promise<Task[]> => {
   const actorOf = await actorsNamed(
     db,
     found.flatMap(({ row }) => inProgressIdsOf(row) ?? [])
   )
   const itemTasks = await itemTasksOf(db, found)
-  return found.map(({ row, prefix }) => taskOf(row, prefix, actorOf, (id) => itemTasks.get(id)))
+  const lastOccurrences = await lastOccurrencesOf(db, found)
+  return found.map(({ row, prefix }) =>
+    taskOf(row, prefix, actorOf, (id) => itemTasks.get(id), lastOccurrences.get(row.id))
+  )
 }
 
 export const taskFrom = async (db: Db, found: FoundTask): Promise<Task> => (await tasksOf(db, [found]))[0]!
