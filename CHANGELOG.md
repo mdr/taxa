@@ -6,6 +6,8 @@ them at the top of its release notes. See `docs/releasing.md`.
 
 ## Unreleased
 
+## 0.23.0 (2026-12-29)
+
 ### New
 
 - **Repeat a task some times a week, on any days: "Go running, 3 times a week".** On a task's page, choose **3 times a week, any days** under Repeat, and use **−** and **+** to ask for 1 to 6; in the CLI, `--repeat "3 times a week"` (or "twice a week", "once a week"). Weeks run Monday to Sunday. Until the week's done, it waits quietly under **This week** at the bottom of Today, saying how far through you are ("1 of 3 this week"), and it's never overdue. Tick it once a day; once today's is done it's "Done for now" until tomorrow. When you need every day left ("1 of 3: 2 to go, 2 days left") it moves up among today's tasks, and once the week's met it leaves Today until Monday. Extra runs still count that week ("4 of 3"), but don't carry over. Its history shows each week's count ("3/3 met") and how many weeks you've met, and any day gone by can be marked done from the history page or with `taxa task done P-120 --on 2027-01-04`. In the API, the rule is `{"every": 1, "unit": "WEEK", "from": "SCHEDULE", "times": 3}`; each run is recorded for the day it was done, with the week's `target`, and tasks carry `recentOccurrences` so a client can count this week's.
