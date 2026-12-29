@@ -10,6 +10,7 @@ import {
   OccurrenceOutcome,
   ordinal,
   RepeatFrom,
+  RepeatRequestSchema,
   repeatOf,
   repeatText,
   RepeatUnit,
@@ -159,6 +160,43 @@ describe("firstOccurrence", () => {
         "2026-11-24"
       )
     ).toBe("2026-11-24")
+  })
+})
+
+describe("some times a week", () => {
+  const times = (n: number): Repeat => schedule({ every: 1, unit: RepeatUnit.WEEK, times: n })
+
+  it("has no weekdays, and comes round any day from its start, first on the day it's made", () => {
+    expect(times(3)).toEqual({
+      every: 1,
+      unit: RepeatUnit.WEEK,
+      from: RepeatFrom.SCHEDULE,
+      times: 3,
+      missed: MissedDays.CARRY_OVER,
+      starts: "2026-11-02"
+    })
+    expect(firstOccurrence(times(3), "2026-11-04")).toBe("2026-11-04")
+    expect(caughtUp(times(3), "2026-11-02", "2026-11-05")).toBeUndefined()
+  })
+
+  it("says how many times", () => {
+    expect([1, 2, 3].map((n) => repeatText(times(n)))).toEqual(["Once a week", "Twice a week", "3 times a week"])
+  })
+
+  it("is only for every week on a schedule, without weekdays", () => {
+    const valid = (request: object): boolean => RepeatRequestSchema.safeParse(request).success
+    const weekly = { every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE, times: 3 }
+    expect(valid(weekly)).toBe(true)
+    expect(valid({ ...weekly, every: 2 })).toBe(false)
+    expect(valid({ ...weekly, unit: RepeatUnit.DAY })).toBe(false)
+    expect(valid({ ...weekly, weekdays: [Weekday.MONDAY] })).toBe(false)
+    expect(valid({ ...weekly, times: 7 })).toBe(false)
+  })
+
+  it("is done for now once today's recorded, until tomorrow", () => {
+    const task = { repeat: times(3), scheduled: "2026-11-05", recentOccurrences: [{ date: "2026-11-04" }] }
+    expect(comesRoundLater(task, "2026-11-04")).toBe(true)
+    expect(comesRoundLater(task, "2026-11-05")).toBe(false)
   })
 })
 

@@ -45,9 +45,12 @@ export const weeksInSoon = (task: Pick<Task, "horizon" | "horizonSetAt">, today:
   return days >= SOON_FOR_DAYS ? Math.floor(days / 7) : undefined
 }
 
-/** Whether a task scheduled for today was meant for an earlier day, and is still to do. */
-export const isCarriedOver = (task: Pick<Task, "scheduled">, today: IsoDate): boolean =>
-  task.scheduled !== undefined && task.scheduled < today
+/**
+ * Whether a task scheduled for today was meant for an earlier day, and is
+ * still to do. One repeating some times a week never is: any day will do.
+ */
+export const isCarriedOver = (task: Pick<Task, "scheduled" | "repeat">, today: IsoDate): boolean =>
+  task.scheduled !== undefined && task.scheduled < today && task.repeat?.times === undefined
 
 /** The days a repeating task that skips them has missed, until its next change records them; none if it's under way. */
 export const daysMissed = (task: Pick<Task, "scheduled" | "repeat" | "status">, today: IsoDate): CaughtUp | undefined =>

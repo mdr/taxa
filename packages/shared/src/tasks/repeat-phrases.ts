@@ -17,7 +17,9 @@ export const REPEAT_EXAMPLES = [
   "monthly on the last working day",
   "yearly",
   "every 2 years",
-  "3 days after done"
+  "3 days after done",
+  "3 times a week",
+  "twice a week"
 ] as const
 
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
@@ -130,6 +132,19 @@ const afterDone = (words: readonly string[]): RepeatRequest | undefined => {
   return every !== undefined && unit && rest.length === 0 ? { every, unit, from: RepeatFrom.COMPLETION } : undefined
 }
 
+const TIMES_WORDS: Record<string, number> = { once: 1, twice: 2 }
+
+/** `3 times a week`, `three times a week`, `twice a week`, `once a week`: on any days. */
+const timesAWeek = (words: readonly string[]): RepeatRequest | undefined => {
+  const [count, ...rest] = words
+  const times = TIMES_WORDS[count ?? ""] ?? (rest[0] === "times" ? countOf(count) : undefined)
+  const per = rest.slice(rest[0] === "times" ? 1 : 0).join(" ")
+  const valid = times !== undefined && times >= 1 && times <= 6
+  return valid && ["a week", "per week", "each week", "every week"].includes(per)
+    ? { every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE, times }
+    : undefined
+}
+
 /** `every …`: a unit, a count of units, weekdays, or `weekday`. */
 const every = (words: readonly string[]): RepeatRequest | undefined => {
   const on = words.indexOf("on")
@@ -147,7 +162,7 @@ const every = (words: readonly string[]): RepeatRequest | undefined => {
 
 /**
  * How a task repeats, from a phrase such as `every weekday`, `every 2 weeks
- * on friday`, `monthly on the 1st` or `3 days after done`; undefined if it's
+ * on friday`, `monthly on the 1st`, `3 days after done` or `3 times a week`; undefined if it's
  * not one understood.
  */
 export const repeatFromPhrase = (phrase: string): RepeatRequest | undefined => {
@@ -159,6 +174,8 @@ export const repeatFromPhrase = (phrase: string): RepeatRequest | undefined => {
   const [first, ...rest] = words
   if (first === undefined) return undefined
   if (words.includes("after")) return afterDone(words)
+  const times = timesAWeek(words)
+  if (times) return times
   if (first === "every") return every(rest)
   const adverb = ADVERBS[first]
   if (!adverb) return undefined

@@ -331,6 +331,11 @@ export class TaskListPage extends PageObject {
     await expect(this.#row(title).getByTestId(taskRowTestIds.problem)).toContainText(problem)
   }
 
+  /** What a row says of when it's for: `Today`, or some times a week, `1 of 3 this week`. */
+  async expectWhen(title: string, says: string): Promise<void> {
+    await expect(this.#row(title).first().getByTestId(taskRowTestIds.when)).toContainText(says)
+  }
+
   /** A repeating task's next, before it comes round: its box can't be ticked, and says why. */
   async expectNotYet(title: string, says: string): Promise<void> {
     const row = this.#row(title).first()

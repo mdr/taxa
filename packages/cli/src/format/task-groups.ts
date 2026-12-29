@@ -1,6 +1,7 @@
 import { addDays, type IsoDate } from "@taxa/shared/dates/plain-date"
 import { formatDay } from "@taxa/shared/dates/date-format"
 import { checklistProgress, progressText } from "@taxa/shared/tasks/checklist"
+import { isQuietThisWeek, thisWeek, WeekState, weekText } from "@taxa/shared/tasks/history/weeks"
 import { Horizon, Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { cut, shownLength, type Style } from "./style.ts"
 import { taskUrl } from "./web-url.ts"
@@ -10,6 +11,8 @@ enum Group {
   IN_PROGRESS = "In progress",
   WAITING = "Waiting",
   TODAY = "Today",
+  /** Repeating some times a week, with days to spare: any of them will do. */
+  THIS_WEEK = "This week",
   TOMORROW = "Tomorrow",
   LATER = "Later",
   SOMEDAY = "Someday",
@@ -28,6 +31,7 @@ const groupOf = (task: Task, today: IsoDate): Group => {
   if (isFinished(task)) return Group.FINISHED
   if (task.status === TaskStatus.IN_PROGRESS) return Group.IN_PROGRESS
   if (task.status === TaskStatus.WAITING) return Group.WAITING
+  if (isQuietThisWeek(thisWeek(task, today))) return Group.THIS_WEEK
   if (isToday(task, today)) return Group.TODAY
   const tomorrow = addDays(today, 1)
   if (task.scheduled === tomorrow || task.due === tomorrow) return Group.TOMORROW
@@ -62,11 +66,19 @@ const dueText = (due: IsoDate, today: IsoDate, style: Style): string => {
   return due === today ? style.amber("due today") : `due ${formatDay(due, today)}`
 }
 
+/** How its week stands, if it repeats some times a week: in amber once it needs every day left. */
+const weekDetail = (task: Task, today: IsoDate, style: Style): string[] => {
+  const week = thisWeek(task, today)
+  if (!week || isFinished(task)) return []
+  return [week.state === WeekState.TIGHT ? style.amber(weekText(week)) : style.dim(weekText(week))]
+}
+
 /** What its heading doesn't already say, for the column on the right. */
 const details = (task: Task, group: Group, today: IsoDate, style: Style): string[] => {
   const scheduledLater = task.scheduled !== undefined && task.scheduled > addDays(today, 1) && group !== Group.FINISHED
   return [
     ...(task.waitingOn ? [style.violet(`on ${task.waitingOn}`)] : []),
+    ...weekDetail(task, today, style),
     ...(scheduledLater ? [style.dim(formatDay(task.scheduled!, today))] : []),
     ...(task.scheduledTime ? [style.dim(task.scheduledTime)] : []),
     ...(task.due && group !== Group.FINISHED ? [dueText(task.due, today, style)] : []),

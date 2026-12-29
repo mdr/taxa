@@ -264,6 +264,13 @@ export class TaskDetailPage extends PageObject {
     await this.#page.locator(`[data-testid="${repeatPropertyTestIds.missed}"][data-value="${missed}"]`).click()
   }
 
+  /** Some times a week: one more time a week, from its repeat. */
+  async askMoreTimesAWeek(): Promise<void> {
+    await this.#page.getByTestId(taskPropertiesTestIds.repeat).click()
+    await this.#page.getByTestId(repeatPropertyTestIds.more).click()
+    await this.#page.keyboard.press("Escape")
+  }
+
   async expectRepeat(shown: string): Promise<void> {
     await expect(this.#page.getByTestId(taskPropertiesTestIds.repeat)).toContainText(shown)
   }

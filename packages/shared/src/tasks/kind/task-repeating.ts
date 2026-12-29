@@ -16,8 +16,10 @@ import {
   type Repeat,
   type RepeatRequest
 } from "../repeat.ts"
-import { TaskStatus } from "../task.ts"
+import { TaskStatus, type OccurrenceDay } from "../task.ts"
 import { changesAcross, movedOn, type TaskOutcome } from "./task-state.ts"
+import { runRecorded, runSet } from "./task-weekly.ts"
+import { nextForWeek, weekProgress } from "../history/weeks.ts"
 import type { TaskState } from "./task-fields.ts"
 
 const FINISHED: ReadonlySet<TaskStatus> = new Set([TaskStatus.DONE, TaskStatus.CANCELLED])
@@ -26,12 +28,16 @@ const FINISHED: ReadonlySet<TaskStatus> = new Set([TaskStatus.DONE, TaskStatus.C
  * A task as an edit leaves it, made to repeat as asked: a repeating task
  * always has a day it's next for, the first it comes round from today if it
  * had none, and that date beats a horizon. Clearing that day is refused.
+ * Made to repeat some times a week, or a different number of times, it's for
+ * the day its week as it stands says, counting `recent`, unless the edit
+ * moves it too.
  */
 export const repeating = (
   before: TaskState,
   after: TaskState,
   request: RepeatRequest | undefined,
-  today: IsoDate
+  today: IsoDate,
+  recent: readonly OccurrenceDay[] = []
 ): TaskState => {
   const repeat = request ? repeatOf(request, after.scheduled ?? today) : after.repeat
   if (!repeat) return after
@@ -42,12 +48,12 @@ export const repeating = (
       ProblemType.INVALID_REQUEST,
       "A repeating task always has a day it's next for: move it to another day, or stop it repeating."
     )
-  return {
-    ...after,
-    repeat,
-    scheduled: after.scheduled ?? firstOccurrence(repeat, today),
-    horizon: undefined
-  }
+  const { times } = repeat
+  const recounted = times !== undefined && times !== before.repeat?.times && after.scheduled === before.scheduled
+  const scheduled = recounted
+    ? nextForWeek(weekProgress(times, recent, today), today)
+    : (after.scheduled ?? firstOccurrence(repeat, today))
+  return { ...after, repeat, scheduled, horizon: undefined }
 }
 
 /** Refuses to cancel a repeating task, which would only skip a day of it. */
@@ -64,7 +70,9 @@ export const LoggedOccurrenceSchema = z.object({
   id: OccurrenceIdSchema,
   date: IsoDateSchema,
   outcome: z.enum(OccurrenceOutcome),
-  on: IsoDateSchema
+  on: IsoDateSchema,
+  /** Repeating some times a week: how many that week asked for. */
+  target: z.number().int().optional()
 })
 
 type LoggedOccurrence = z.infer<typeof LoggedOccurrenceSchema>
@@ -102,13 +110,16 @@ const recordedAndMovedOn = (
  * and moves the task on to its next; the occurrence is logged beside the
  * fields, for the server to record. Refused if the task doesn't repeat, has
  * moved on from the date asked for, or its date hasn't come yet. `asSeen` is the task before missed
- * days were caught up in the same change: as whoever asked saw it.
+ * days were caught up in the same change: as whoever asked saw it. Repeating
+ * some times a week, it's recorded for today, whatever day it's at: `recent`
+ * is what's been recorded lately, to count the week's.
  */
 export const occurrenceRecorded = (
   state: TaskState,
   asSeen: TaskState,
   name: string,
   { outcome, date, on }: Recording,
+  recent: readonly OccurrenceDay[],
   context: OpContext
 ): TaskOutcome => {
   const { today } = context
@@ -119,6 +130,14 @@ export const occurrenceRecorded = (
       ProblemType.VERSION_CONFLICT,
       `${name} has moved on to ${formatDay(scheduled, today)}: ${formatDay(date, today)}'s has been done or skipped already.`
     )
+  if (repeat.times !== undefined) {
+    if (comesRoundLater({ ...state, recentOccurrences: recent }, today))
+      throw new Refusal(
+        ProblemType.INVALID_REQUEST,
+        `${name} has been done or skipped today already: once a day counts. It's next for ${formatDay(scheduled, today)}.`
+      )
+    return runRecorded(state, { date: today, outcome, on: on ?? today }, recent, context)
+  }
   if (comesRoundLater(state, today))
     throw new Refusal(
       ProblemType.INVALID_REQUEST,
@@ -210,12 +229,15 @@ const refuseNewDay = (
  * nothing. Missed days are caught up first, in the same change, so a day
  * missed but not yet recorded is recorded as asked instead. Refused for a
  * day to come, a day it doesn't come round, one before it starts, or one
- * after the one it's still at.
+ * after the one it's still at. Repeating some times a week, any day from
+ * its start can be recorded, and the task moves to the day it's next for,
+ * counting `recent`, what's been recorded lately.
  */
 export const occurrenceSet = (
   state: TaskState,
   name: string,
   { date, outcome, on: asked, recorded }: Setting,
+  recent: readonly OccurrenceDay[],
   context: OpContext
 ): TaskOutcome => {
   const { today, newId } = context
@@ -225,6 +247,7 @@ export const occurrenceSet = (
   if (date > today)
     throw new Refusal(ProblemType.INVALID_REQUEST, `${formatDay(date, today)} hasn't come round yet: do it on the day.`)
   const on = checkedOn(asked, context)
+  if (repeat.times !== undefined) return runSet(state, name, { date, outcome, on, recorded }, recent, context)
   const caught = missedCaughtUp(state, context)
   const current = caught?.state ?? state
   const scheduled = current.scheduled ?? state.scheduled

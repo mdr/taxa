@@ -1,3 +1,4 @@
 export const weekRowsTestIds = {
-  grid: "WeekRows.grid"
+  grid: "WeekRows.grid",
+  tally: "WeekRows.tally"
 }

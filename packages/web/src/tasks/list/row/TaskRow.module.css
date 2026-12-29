@@ -94,6 +94,16 @@
   flex: none;
 }
 
+/* Repeating some times a week, with as many to do as days left: it needs today's. */
+.meta[data-week="TIGHT"] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.meta[data-week="TIGHT"] > svg:first-child {
+  color: var(--warning);
+}
+
 .tags,
 .tagsInline {
   font-size: 0.8rem;

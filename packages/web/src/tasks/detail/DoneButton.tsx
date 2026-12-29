@@ -57,7 +57,7 @@ export const DoneButton = ({ task, change }: DoneButtonProps) => {
     )
   if (done)
     return <Finished task={task} change={change} celebrate={celebrate} reopen={() => void session.toggle(task)} />
-  const label = task.repeat ? "Done this time" : "Mark done"
+  const label = task.repeat?.times !== undefined ? "Done today" : task.repeat ? "Done this time" : "Mark done"
   return (
     <button
       type="button"

@@ -45,3 +45,16 @@ a.day:hover {
   outline: 2px solid var(--border-strong);
   outline-offset: 1px;
 }
+
+/* Some times a week, how each week went, after its days. */
+.grid[data-tallied="true"] .row {
+  grid-template-columns: 3.25rem repeat(7, 1.5rem) auto;
+}
+
+.tally {
+  padding-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

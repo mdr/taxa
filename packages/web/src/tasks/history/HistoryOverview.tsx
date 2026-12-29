@@ -16,7 +16,8 @@ import { WeekdayShares } from "./charts/WeekdayShares.tsx"
 import { YearGrid } from "./charts/YearGrid.tsx"
 import { DayActions } from "./DayActions.tsx"
 import { DayMark, gapsOf, HistoryView, historyView, markedWeeks, markOf, targetDays } from "./history-layout.ts"
-import { entryDetail, historyFigures, MARK_TEXT } from "./history-text.ts"
+import { entryDetail, historyFigures, MARK_TEXT, weeksFrom } from "./history-text.ts"
+import { WeekList } from "./WeekList.tsx"
 import styles from "./HistoryOverview.module.css"
 import { historyOverviewTestIds } from "./HistoryOverviewTestIds.ts"
 
@@ -29,17 +30,18 @@ export const HistoryOverview = ({ task, repeat }: { task: Task; repeat: Repeat |
   const entries = historyOf(task, useOccurrences(task).data ?? [], today)
   const due = dueOf(task, today)
   const view = repeat ? historyView(repeat) : HistoryView.OCCURRENCES
+  const byWeek = weeksFrom(entries, repeat, today)
   const asked = new URLSearchParams(useSearch()).get("day") ?? undefined
   const [choice, choose] = useState<IsoDate | undefined>(asked !== undefined && isIsoDate(asked) ? asked : undefined)
   const chosen = choice ?? entries.at(-1)?.date ?? due
   const chosenEntry = entries.find(({ date }) => date === chosen)
-  const chosenMark = chosenEntry ? markOf(chosenEntry.outcome) : DayMark.DUE
-  // A day it came round, or the one it's at, once it's come: not one to come.
+  const chosenMark = chosenEntry ? markOf(chosenEntry.outcome) : byWeek && chosen !== due ? DayMark.OPEN : DayMark.DUE
+  // A day it came round, or the one it's at, once it's come: not one to come. Some times a week, any day since it began.
   const settable =
     repeat !== undefined &&
     chosen !== undefined &&
     chosen <= today &&
-    (chosenEntry !== undefined || chosen === task.scheduled)
+    (chosenEntry !== undefined || chosen === task.scheduled || (byWeek !== undefined && chosen >= repeat.starts))
   const choosing = { chosen, choose }
   return (
     <div className={styles.overview}>
@@ -55,7 +57,7 @@ export const HistoryOverview = ({ task, repeat }: { task: Task; repeat: Repeat |
       <section className={styles.card} aria-label="Every time it came round">
         {view === HistoryView.WEEKS && (
           <YearGrid
-            weeks={markedWeeks(entries, YEAR_WEEKS, { today, due })}
+            weeks={markedWeeks(entries, YEAR_WEEKS, { today, due, anyDay: byWeek !== undefined })}
             today={today}
             chosen={chosen}
             choose={choose}
@@ -93,12 +95,22 @@ export const HistoryOverview = ({ task, repeat }: { task: Task; repeat: Repeat |
             <p className={styles.detail}>
               {chosenEntry
                 ? entryDetail(chosenEntry, today, browserTimeZone())
-                : `It's due ${formatNearDay(chosen, today)}`}
+                : chosenMark === DayMark.OPEN
+                  ? "Nothing's recorded for it"
+                  : `It's due ${formatNearDay(chosen, today)}`}
             </p>
             {settable && <DayActions task={task} date={chosen} mark={chosenMark} />}
           </section>
         )}
-        {view === HistoryView.WEEKS && (
+        {byWeek && (
+          <section className={styles.card} aria-labelledby="weeks-heading">
+            <h2 id="weeks-heading" className={styles.heading}>
+              Weeks
+            </h2>
+            <WeekList weeks={byWeek.weeks} today={today} />
+          </section>
+        )}
+        {view === HistoryView.WEEKS && !byWeek && (
           <section className={styles.card} aria-labelledby="weekdays-heading">
             <h2 id="weekdays-heading" className={styles.heading}>
               By day of the week

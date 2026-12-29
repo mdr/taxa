@@ -6,7 +6,7 @@ import { HistoryMark, MarkSize } from "./HistoryMark.tsx"
 import styles from "./YearGrid.module.css"
 import { yearGridTestIds } from "./YearGridTestIds.ts"
 
-const CHOOSABLE = new Set([DayMark.DONE, DayMark.SKIPPED, DayMark.MISSED, DayMark.DUE])
+const CHOOSABLE = new Set([DayMark.DONE, DayMark.SKIPPED, DayMark.MISSED, DayMark.DUE, DayMark.OPEN])
 
 /** Arrow keys move a day down a column, or a week across. */
 const STEPS: Partial<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }

@@ -3,6 +3,7 @@ import { confirmation } from "../format/confirmation.ts"
 import { DATE_INPUT_HELP, parseDateInput } from "@taxa/shared/dates/date-input"
 import { ClearableField, type ChangeStatusRequest } from "@taxa/shared/tasks/task-requests"
 import { formatDay } from "@taxa/shared/dates/date-format"
+import { thisWeek, weekText } from "@taxa/shared/tasks/history/weeks"
 import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { ExitCode } from "../cli-io.ts"
@@ -92,6 +93,13 @@ const recorded = async (
   const today = context.today()
   const verb = outcome === OccurrenceOutcome.DONE ? "Done" : "Skipped"
   const next = moved.scheduled === undefined ? "" : `; next ${formatDay(moved.scheduled, today)}`
+  const week = thisWeek(moved, today)
+  if (week) {
+    print(context, linked(context, moved), () =>
+      confirmation(verb, moved, { ...context, extra: `: ${weekText(week)}${next}` })
+    )
+    return ExitCode.OK
+  }
   // Days it skips that went by were recorded as missed first, and it's the latest that's done.
   const caught = daysMissed(task, today)
   const date = caught?.next ?? task.scheduled
@@ -118,8 +126,10 @@ const recordedFor = async (
   values: OptionValues
 ): Promise<ExitCode> => {
   const today = context.today()
-  const date = dateOption(values, "for", today) ?? task.scheduled ?? today
   const on = dateOption(values, "on", today)
+  // Some times a week, it's for the day it was done, not the day it's at.
+  const at = task.repeat?.times === undefined ? task.scheduled : on
+  const date = dateOption(values, "for", today) ?? at ?? today
   const after = await context.client.setOccurrence(task.ref, date, {
     outcome,
     ...(on !== undefined && { on }),
@@ -131,8 +141,10 @@ const recordedFor = async (
     after.scheduled === undefined || after.scheduled === task.scheduled
       ? ""
       : `; next ${formatDay(after.scheduled, today)}`
+  const week = thisWeek(after, today)
+  const stands = week ? `: ${weekText(week)}` : ""
   print(context, linked(context, after), () =>
-    confirmation(verb, after, { ...context, extra: ` for ${formatDay(date, today)}${doneOn}${next}` })
+    confirmation(verb, after, { ...context, extra: ` for ${formatDay(date, today)}${doneOn}${stands}${next}` })
   )
   return ExitCode.OK
 }

@@ -273,6 +273,8 @@ export const occurrences = pgTable(
     outcome: text("outcome").$type<OccurrenceOutcome>().notNull(),
     /** The day it was done or skipped, in the time zone of whoever did it. */
     on: plainDate("on").notNull(),
+    /** Repeating some times a week: how many that week asked for. */
+    target: integer("target"),
     at: instant("at").notNull(),
     userId: userId("user_id")
       .notNull()

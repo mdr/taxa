@@ -8,7 +8,7 @@ import type { TickedTasks } from "../list-session-service.ts"
 import { listQuery, ListType, type TaskList } from "../task-list.ts"
 import { withTicked } from "../with-ticked.ts"
 import { filterTasks, type TagCount, tagCounts, wantsFinished } from "./list-filter.ts"
-import { groupTasks, type TaskGroup } from "./list-group.ts"
+import { groupTasks, withThisWeek, type TaskGroup } from "./list-group.ts"
 import { applyView } from "./list-view-apply.ts"
 import { GroupKey, isFiltering, type ListView } from "./list-view.ts"
 import { useListView } from "./use-list-view.ts"
@@ -78,7 +78,12 @@ export const useViewedTasks = (
   const found = listSearch(viewed.open, viewed.finished, shown.search, shown.showCompleted)
   // Deadlines is grouped by due date, but not when searched.
   const groupKey = shown.search && view.group === GroupKey.DUE ? GroupKey.NONE : view.group
-  const groups = found.open && groupKey !== GroupKey.NONE ? groupTasks(found.open, groupKey, shown.today) : undefined
+  const groups =
+    found.open && groupKey !== GroupKey.NONE
+      ? groupTasks(found.open, groupKey, shown.today)
+      : list.type === ListType.TODAY && found.open && !shown.search
+        ? withThisWeek(found.open, shown.today)
+        : undefined
   return {
     view,
     changeView,

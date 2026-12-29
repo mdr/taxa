@@ -2,7 +2,8 @@ import { formatDay } from "@taxa/shared/dates/date-format"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import type { Task } from "@taxa/shared/tasks/task"
 import { repeatText } from "@taxa/shared/tasks/repeat"
-import { Repeat } from "lucide-react"
+import { Repeat, Timer } from "lucide-react"
+import { thisWeek, WeekState, weekText } from "@taxa/shared/tasks/history/weeks"
 import { carriedOverText, isCarriedOver, weeksInSoon, When, whenOf } from "@taxa/shared/tasks/when"
 import { WHEN_ICONS } from "./when-choices.tsx"
 
@@ -43,15 +44,19 @@ export const WhenTag = ({
   repeatTestId: string
 }) => {
   const when = whenOf(task, today)
+  const week = thisWeek(task, today)
   // A list says what it's made of, but not that a task's been carried over into it, nor sat in it for weeks.
   const sayable = when !== listedBy || isCarriedOver(task, today) || weeksInSoon(task, today) !== undefined
-  const text = sayable ? whenText(task, when, today) : undefined
+  // Some times a week, how the week stands says more than the day it's at, until it's met.
+  const counted = week !== undefined && week.state !== WeekState.MET
+  const text = counted ? weekText(week) : sayable ? whenText(task, when, today) : undefined
   const shown = [text, task.scheduled && task.scheduledTime].filter(Boolean).join(" ")
   if (shown === "" && !task.repeat) return undefined
-  const Icon = WHEN_ICONS[when]
+  const tight = week?.state === WeekState.TIGHT
+  const Icon = tight ? Timer : WHEN_ICONS[when]
   const rule = task.repeat && repeatText(task.repeat)
   return (
-    <span className={className}>
+    <span className={className} data-week={week?.state}>
       {shown !== "" && (
         <>
           <Icon size={14} aria-hidden />

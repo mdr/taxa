@@ -1,10 +1,11 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import type { TaskId } from "@taxa/shared/ids"
-import { TaskStatus, type LastOccurrence, type Task } from "@taxa/shared/tasks/task"
+import { TaskStatus, type OccurrenceDay, type Task } from "@taxa/shared/tasks/task"
 import { formatTaskRef } from "@taxa/shared/tasks/task-ref"
 import { actorsNamed } from "../activity/actor-names.ts"
 import type { Db } from "../database/database.ts"
 import { domains, occurrences, tasks } from "../database/schema.ts"
+import { recentOccurrencesOf } from "./occurrence-service.ts"
 import { inProgressIdsOf, taskOf, type ItemTask } from "./task-rows.ts"
 import type { FoundTask } from "./task-store.ts"
 
@@ -26,7 +27,7 @@ const itemTasksOf = async (db: Db, found: readonly FoundTask[]): Promise<Map<Tas
 }
 
 /** Repeating tasks' latest occurrences, by task id, leaving out those taken back. */
-const lastOccurrencesOf = async (db: Db, found: readonly FoundTask[]): Promise<Map<TaskId, LastOccurrence>> => {
+const lastOccurrencesOf = async (db: Db, found: readonly FoundTask[]): Promise<Map<TaskId, OccurrenceDay>> => {
   const ids = found.flatMap(({ row }) => (row.repeat ? [row.id] : []))
   if (ids.length === 0) return new Map()
   const rows = await db
@@ -48,8 +49,12 @@ export const tasksOf = async (db: Db, found: readonly FoundTask[]): Promise<Task
   )
   const itemTasks = await itemTasksOf(db, found)
   const lastOccurrences = await lastOccurrencesOf(db, found)
+  const recent = await recentOccurrencesOf(
+    db,
+    found.flatMap(({ row }) => (row.repeat?.times === undefined ? [] : [row.id]))
+  )
   return found.map(({ row, prefix }) =>
-    taskOf(row, prefix, actorOf, (id) => itemTasks.get(id), lastOccurrences.get(row.id))
+    taskOf(row, prefix, actorOf, (id) => itemTasks.get(id), lastOccurrences.get(row.id), recent.get(row.id))
   )
 }
 

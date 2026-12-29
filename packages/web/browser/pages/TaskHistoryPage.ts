@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { dayActionsTestIds } from "../../src/tasks/history/DayActionsTestIds.ts"
 import { historyOverviewTestIds } from "../../src/tasks/history/HistoryOverviewTestIds.ts"
 import { taskHistoryPageTestIds } from "../../src/tasks/history/TaskHistoryPageTestIds.ts"
+import { weekListTestIds } from "../../src/tasks/history/WeekListTestIds.ts"
 import { expectAccessible } from "./accessibility.ts"
 import { Keyboard } from "./Keyboard.ts"
 import { PageObject } from "./steps.ts"
@@ -60,6 +61,17 @@ export class TaskHistoryPage extends PageObject {
 
   async markSkipped(): Promise<void> {
     await this.#page.getByTestId(dayActionsTestIds.skip).click()
+  }
+
+  /** Some times a week, its weeks, the latest first: `Week of Mon 5 Jan 3 of 3 Met`. */
+  async expectWeeks(weeks: string[]): Promise<void> {
+    await expect
+      .poll(() =>
+        this.#page
+          .getByTestId(weekListTestIds.week)
+          .evaluateAll((rows) => rows.map((row) => [...row.children].map((part) => part.textContent).join(" ")))
+      )
+      .toEqual(weeks)
   }
 
   async backToTask(): Promise<TaskDetailPage> {

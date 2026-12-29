@@ -328,7 +328,8 @@ Each time it comes round is an **occurrence**, kept as its history.
   timeline; Done and Skip this one.
 - **In the CLI:** `taxa task add "Revise Anki cards" --repeat daily`, `taxa task edit
   H-142 --repeat none`, with a strict set of phrases ("every weekday",
-  "every 2 weeks on monday", "monthly on the 1st", "3 days after done").
+  "every 2 weeks on monday", "monthly on the 1st", "3 days after done",
+  "3 times a week").
 - The day it comes round is worked out in the time zone of whoever acts on
   it, as today is for them.
 - Deleting a repeating task for good wipes its occurrences with it.
@@ -356,6 +357,31 @@ Each time it comes round is an **occurrence**, kept as its history.
   - The API stays as it is: the occurrences endpoint already gives the
     whole history. It can give the figures too if another client needs
     them.
+- **Some times a week, on any days** ("Go running", 3 times a week): weekly
+  on a schedule with `times` (1 to 6) in place of weekdays. Weeks run Monday
+  to Sunday.
+  - _Each run_ is an occurrence for the day it's done, once a day at most;
+    a day without one is no miss, so it's never overdue and nothing is
+    caught up. Skipping means "not today". Any day gone by since it began
+    can be recorded (`PUT …/occurrences/{date}`).
+  - _Its date_ is the day it's next for: today while the week's open,
+    tomorrow once today's recorded, next Monday once the week's met. A run
+    or a correction works it out from what's recorded lately, which the
+    server looks up; a day gone by counts as today. Changing how many times
+    recounts the week. A met week still takes another run ("4 of 3"), which
+    doesn't carry over.
+  - _In Today_ it waits quietly under **This week**, after the rest, with
+    how far through it is ("1 of 3 this week"), until it needs every day
+    left ("1 of 3: 2 to go, 2 days left"): then it's among today's, marked.
+    With more to do than days left it says so, quietly. Once met it's gone
+    till Monday. The CLI groups it the same way.
+  - _Its history_ counts weeks: each week's count against the target it had
+    then (each run records it, so asking for more later doesn't fail past
+    weeks), weeks met running and how many met, the first week, begun part
+    way through, not counted unless met. Days with nothing recorded show
+    as dots, and any can be marked done.
+  - Tasks carry `recentOccurrences` (the days recorded from the Monday of
+    last week on), so a client counts this week's for its own today.
 - Later: Today showing what was done today, repeating or not, for the rest
   of the day.
 

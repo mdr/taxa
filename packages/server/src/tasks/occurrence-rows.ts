@@ -22,6 +22,7 @@ export const occurrenceOf = (row: OccurrenceRow, actorOf: (ids: ActorIds) => Act
   date: row.date,
   outcome: row.outcome,
   on: row.on,
+  target: row.target ?? undefined,
   at: row.at.toISOString(),
   by: actorOf(byIdsOf(row))
 })

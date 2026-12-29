@@ -18,9 +18,11 @@ import {
   markedWeeks,
   RECENT_TIMES,
   recentTally,
-  targetDays
+  targetDays,
+  type RecentTally
 } from "./history-layout.ts"
-import { shareText } from "./history-text.ts"
+import { shareText, weekFigures, weeksFrom } from "./history-text.ts"
+import { WeekOutcome, type WeekProgress, type WeekTally } from "@taxa/shared/tasks/history/weeks"
 import styles from "./HistorySection.module.css"
 import { historySectionTestIds } from "./HistorySectionTestIds.ts"
 
@@ -31,7 +33,25 @@ interface Drawn {
   view: HistoryView
   entries: HistoryEntry[]
   repeat: Repeat
+  /** Some times a week, its weeks. */
+  weeks: WeekTally[] | undefined
 }
+
+const WEEK_OUTCOME_TEXT: Record<WeekOutcome, string> = {
+  [WeekOutcome.MET]: "met",
+  [WeekOutcome.MISSED]: "missed",
+  [WeekOutcome.PART]: "part week",
+  [WeekOutcome.GOING]: ""
+}
+
+/** `3/3 met`, by each week's Monday. */
+const talliesOf = (weeks: readonly WeekTally[]): Map<IsoDate, string> =>
+  new Map(
+    weeks.map(({ starts, done, target, outcome }) => [
+      starts,
+      `${done}/${target} ${WEEK_OUTCOME_TEXT[outcome]}`.trimEnd()
+    ])
+  )
 
 /** A repeating task's recent history on its page, drawn to suit how it repeats, with a way to all of it. */
 export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat }) => {
@@ -40,8 +60,8 @@ export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat })
   const due = dueOf(task, today)
   const view = historyView(repeat)
   const recent = recentTally(view, entries, today)
-  const longest = longestStreak(entries)
-  const drawn: Drawn = { view, entries, repeat }
+  const byWeek = weeksFrom(entries, repeat, today)
+  const drawn: Drawn = { view, entries, repeat, weeks: byWeek?.weeks }
   const next =
     due === undefined
       ? task.scheduled && `Next ${formatNearDay(task.scheduled, today)}`
@@ -68,20 +88,11 @@ export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat })
         </div>
         <div className={styles.side}>
           <dl className={styles.figures}>
-            <div>
-              <dt>{recent.label}</dt>
-              <dd className={styles.figure}>{doneText(recent.tally)}</dd>
-              {recent.tally.done + recent.tally.missed > 0 && <dd>{shareText(recent.tally)}</dd>}
-            </div>
-            <div>
-              <dt>Streak</dt>
-              <dd className={styles.figure}>{streakText(currentStreak(entries), repeat)}</dd>
-              {longest && (
-                <dd title={`${formatDay(longest.from, today)} to ${formatDay(longest.to, today)}`}>
-                  Longest {streakText(longest.done, repeat)}
-                </dd>
-              )}
-            </div>
+            {byWeek ? (
+              <WeekFigures weeks={byWeek.weeks} week={byWeek.week} />
+            ) : (
+              <RecentFigures recent={recent} entries={entries} repeat={repeat} today={today} />
+            )}
           </dl>
           {next && <p className={styles.next}>{next}</p>}
         </div>
@@ -90,8 +101,60 @@ export const HistorySection = ({ task, repeat }: { task: Task; repeat: Repeat })
   )
 }
 
+/** Some times a week: this week, and the weeks met. */
+const WeekFigures = ({ weeks, week }: { weeks: readonly WeekTally[]; week: WeekProgress }) => {
+  const [thisWeek, running, met] = weekFigures(weeks, week)
+  return (
+    <>
+      <div>
+        <dt>{thisWeek!.label}</dt>
+        <dd className={styles.figure}>{thisWeek!.value}</dd>
+        <dd>{thisWeek!.detail}</dd>
+      </div>
+      <div>
+        <dt>{met!.label}</dt>
+        <dd className={styles.figure}>{met!.value}</dd>
+        <dd>{running!.value} running</dd>
+      </div>
+    </>
+  )
+}
+
+/** Lately, and its streak. */
+const RecentFigures = ({
+  recent,
+  entries,
+  repeat,
+  today
+}: {
+  recent: RecentTally
+  entries: HistoryEntry[]
+  repeat: Repeat
+  today: IsoDate
+}) => {
+  const longest = longestStreak(entries)
+  return (
+    <>
+      <div>
+        <dt>{recent.label}</dt>
+        <dd className={styles.figure}>{doneText(recent.tally)}</dd>
+        {recent.tally.done + recent.tally.missed > 0 && <dd>{shareText(recent.tally)}</dd>}
+      </div>
+      <div>
+        <dt>Streak</dt>
+        <dd className={styles.figure}>{streakText(currentStreak(entries), repeat)}</dd>
+        {longest && (
+          <dd title={`${formatDay(longest.from, today)} to ${formatDay(longest.to, today)}`}>
+            Longest {streakText(longest.done, repeat)}
+          </dd>
+        )}
+      </div>
+    </>
+  )
+}
+
 const Chart = ({
-  drawn: { view, entries, repeat },
+  drawn: { view, entries, repeat, weeks },
   due,
   today,
   historyPath
@@ -105,9 +168,10 @@ const Chart = ({
     case HistoryView.WEEKS:
       return (
         <WeekRows
-          weeks={markedWeeks(entries, RECENT_WEEKS, { today, due })}
+          weeks={markedWeeks(entries, RECENT_WEEKS, { today, due, anyDay: weeks !== undefined })}
           today={today}
           dayHref={(date) => `${historyPath}?day=${date}`}
+          tallies={weeks && talliesOf(weeks)}
         />
       )
     case HistoryView.OCCURRENCES:

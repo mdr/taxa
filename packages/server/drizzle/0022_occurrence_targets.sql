@@ -1,0 +1,1 @@
+ALTER TABLE "occurrences" ADD COLUMN "target" integer;

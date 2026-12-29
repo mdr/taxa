@@ -39,6 +39,9 @@ const WORKING_DAYS: readonly Weekday[] = WEEKDAYS.slice(0, 5)
 
 const MAX_EVERY = 99
 
+/** Seven times a week is every day. */
+const MAX_TIMES = 6
+
 const RepeatFieldsSchema = z.object({
   /** Every this many units. */
   every: z.number().int().min(1).max(MAX_EVERY),
@@ -54,11 +57,23 @@ const RepeatFieldsSchema = z.object({
    * first Saturday, or with Monday to Friday, -1: the last working day.
    */
   position: z.union([z.literal(-1), z.number().int().min(1).max(4)]).optional(),
+  /**
+   * Weekly on a schedule, instead of weekdays: how many times a week, on any
+   * days, Monday to Sunday. Each time is recorded for the day it's done.
+   */
+  times: z.number().int().min(1).max(MAX_TIMES).optional(),
   /** What becomes of days missed; by default, skipped if it's daily on a schedule, otherwise carried over. */
   missed: z.enum(MissedDays).optional()
 })
 
 type RepeatFields = z.infer<typeof RepeatFieldsSchema>
+
+/** What's wrong with how many times a week it's given, if anything. */
+const timesProblem = (repeat: RepeatFields, weekly: boolean): string | undefined => {
+  if (repeat.times === undefined) return undefined
+  if (!weekly || repeat.every !== 1) return "times is for repeating every week on a schedule"
+  return repeat.weekdays ? "times and weekdays can't both be given: times is on any days" : undefined
+}
 
 /** What's wrong with how its days are given, if anything. */
 const scheduleProblem = (repeat: RepeatFields): string | undefined => {
@@ -72,7 +87,7 @@ const scheduleProblem = (repeat: RepeatFields): string | undefined => {
   if (repeat.weekdays && !weekly && !(monthly && positioned))
     return "weekdays are for repeating weekly on a schedule, or monthly with a position"
   if (repeat.monthDay !== undefined && !monthly) return "monthDay is for repeating monthly on a schedule"
-  return undefined
+  return timesProblem(repeat, weekly)
 }
 
 const scheduleOnly = (repeat: RepeatFields, context: z.RefinementCtx): void => {
@@ -137,7 +152,8 @@ export const repeatOf = (request: RepeatRequest, starts: IsoDate): Repeat => {
   const onSchedule = request.from === RepeatFrom.SCHEDULE
   const monthly = onSchedule && request.unit === RepeatUnit.MONTH
   const position = monthly ? request.position : undefined
-  const counted = (onSchedule && request.unit === RepeatUnit.WEEK) || position !== undefined
+  const times = onSchedule && request.unit === RepeatUnit.WEEK ? request.times : undefined
+  const counted = (onSchedule && request.unit === RepeatUnit.WEEK && times === undefined) || position !== undefined
   const weekdays = counted
     ? WEEKDAYS.filter((day) => (request.weekdays ?? [weekdayName(from)]).includes(day))
     : undefined
@@ -149,6 +165,7 @@ export const repeatOf = (request: RepeatRequest, starts: IsoDate): Repeat => {
     ...(weekdays && { weekdays }),
     ...(monthDay !== undefined && { monthDay }),
     ...(position !== undefined && { position }),
+    ...(times !== undefined && { times }),
     missed: request.missed ?? defaultMissedDays(request),
     starts: from
   }
@@ -204,7 +221,9 @@ const comesRoundOn = (repeat: Repeat, date: IsoDate): boolean => {
  * a day it comes round; from completion, any day. Never before it starts.
  */
 export const isOccurrenceDay = (repeat: Repeat, date: IsoDate): boolean =>
-  repeat.from === RepeatFrom.COMPLETION ? date >= repeat.starts : comesRoundOn(repeat, date)
+  repeat.from === RepeatFrom.COMPLETION || repeat.times !== undefined
+    ? date >= repeat.starts
+    : comesRoundOn(repeat, date)
 
 /** The longest a schedule can go between occurrences, in days, with room to spare. */
 const longestGap = (repeat: Repeat): number => {
@@ -247,7 +266,7 @@ const afterInterval = (repeat: Repeat, date: IsoDate): IsoDate => {
 
 /** The first day on or after `date` that it comes round: for a repeating task with no date yet. */
 export const firstOccurrence = (repeat: Repeat, date: IsoDate): IsoDate =>
-  repeat.from === RepeatFrom.SCHEDULE ? nextOnSchedule(repeat, addDays(date, -1)) : date
+  repeat.from === RepeatFrom.SCHEDULE && repeat.times === undefined ? nextOnSchedule(repeat, addDays(date, -1)) : date
 
 /** The most missed days caught up at once, the latest: enough to show, without a year's worth. */
 const MOST_MISSED = 100
@@ -266,7 +285,8 @@ export interface CaughtUp {
  * none have been missed.
  */
 export const caughtUp = (repeat: Repeat, scheduled: IsoDate, today: IsoDate): CaughtUp | undefined => {
-  if (scheduled >= today || missedDaysOf(repeat) !== MissedDays.SKIP) return undefined
+  // Some times a week, a day without it is no miss: only a week can be.
+  if (scheduled >= today || repeat.times !== undefined || missedDaysOf(repeat) !== MissedDays.SKIP) return undefined
   if (repeat.from === RepeatFrom.COMPLETION) return { missed: [scheduled], next: today }
   const missed = [scheduled]
   let next = nextOnSchedule(repeat, scheduled)
@@ -349,8 +369,11 @@ const monthlyText = (repeat: Repeat): string => {
   return day === 31 ? "on the last day" : `on the ${ordinal(day)}`
 }
 
-/** Weekly on a schedule: `Every weekday`, `Every Monday and Thursday`, `Every 2 weeks on Friday`. */
+const TIMES_TEXT: Record<number, string> = { 1: "Once a week", 2: "Twice a week" }
+
+/** Weekly on a schedule: `Every weekday`, `Every Monday and Thursday`, `Every 2 weeks on Friday`, `3 times a week`. */
 const weeklyText = (repeat: Repeat, every: string): string => {
+  if (repeat.times !== undefined) return TIMES_TEXT[repeat.times] ?? `${repeat.times} times a week`
   const weekdays = repeat.weekdays ?? []
   if (repeat.every === 1 && isWorkingWeek(weekdays)) return "Every weekday"
   if (weekdays.length === 7) return repeat.every === 1 ? "Every day" : `${every}, every day`
@@ -381,11 +404,27 @@ export const repeatText = (repeat: Repeat): string => {
   }
 }
 
-/** Whether a repeating task's next occurrence is still to come: nothing can be done or skipped till it comes round. */
+/**
+ * Whether a repeating task's next occurrence is still to come: nothing can be
+ * done or skipped till it comes round. Some times a week, that's once today's
+ * done or skipped, as it's once a day at most; it can be done again once the
+ * week's met.
+ */
 export const comesRoundLater = (
-  { repeat, scheduled }: { repeat?: Repeat | undefined; scheduled?: IsoDate | undefined },
+  {
+    repeat,
+    scheduled,
+    recentOccurrences
+  }: {
+    repeat?: Repeat | undefined
+    scheduled?: IsoDate | undefined
+    recentOccurrences?: readonly { date: IsoDate }[] | undefined
+  },
   today: IsoDate
-): boolean => repeat !== undefined && scheduled !== undefined && scheduled > today
+): boolean => {
+  if (repeat?.times !== undefined) return (recentOccurrences ?? []).some(({ date }) => date === today)
+  return repeat !== undefined && scheduled !== undefined && scheduled > today
+}
 
 /** Whether a repeating task is done till its next comes round: its latest occurrence done, and the next still to come. */
 export const doneForNow = (
@@ -393,6 +432,7 @@ export const doneForNow = (
     repeat?: Repeat | undefined
     scheduled?: IsoDate | undefined
     lastOccurrence?: { outcome: OccurrenceOutcome } | undefined
+    recentOccurrences?: readonly { date: IsoDate }[] | undefined
   },
   today: IsoDate
 ): boolean => comesRoundLater(task, today) && task.lastOccurrence?.outcome === OccurrenceOutcome.DONE

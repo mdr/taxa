@@ -13,6 +13,8 @@ export const OccurrenceSchema = z.object({
   outcome: z.enum(OccurrenceOutcome),
   /** The day it was actually done or skipped, in the time zone of whoever did it. */
   on: IsoDateSchema,
+  /** Repeating some times a week: how many that week asked for when it was recorded. */
+  target: z.number().int().optional(),
   at: z.iso.datetime(),
   by: ActorSchema
 })

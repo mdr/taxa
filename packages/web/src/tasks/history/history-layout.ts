@@ -26,6 +26,8 @@ export enum DayMark {
   DUE = "DUE",
   /** Nothing came round that day. */
   NOT_DUE = "NOT_DUE",
+  /** Some times a week, a day gone by with nothing recorded: it can still be. */
+  OPEN = "OPEN",
   /** Before it began. */
   BEFORE = "BEFORE",
   TO_COME = "TO_COME"
@@ -55,10 +57,16 @@ export interface Around {
   today: IsoDate
   /** The day it's due, if that's today or before. */
   due: IsoDate | undefined
+  /** Some times a week, any day will do: one with nothing recorded is open, not not due. */
+  anyDay?: boolean
 }
 
 /** The last `weeks` weeks, this one included, each day marked with what became of it. */
-export const markedWeeks = (entries: readonly HistoryEntry[], weeks: number, { today, due }: Around): MarkedWeek[] => {
+export const markedWeeks = (
+  entries: readonly HistoryEntry[],
+  weeks: number,
+  { today, due, anyDay = false }: Around
+): MarkedWeek[] => {
   const byDate = new Map(entries.map((entry) => [entry.date, entry]))
   const began = entries[0]?.date ?? due ?? today
   const firstMonday = addDays(today, -weekdayOf(today) - 7 * (weeks - 1))
@@ -70,7 +78,8 @@ export const markedWeeks = (entries: readonly HistoryEntry[], weeks: number, { t
       if (entry) return { date, mark: markOf(entry.outcome), entry }
       if (date === due) return { date, mark: DayMark.DUE }
       if (date > today) return { date, mark: DayMark.TO_COME }
-      return { date, mark: date < began ? DayMark.BEFORE : DayMark.NOT_DUE }
+      if (date < began) return { date, mark: DayMark.BEFORE }
+      return { date, mark: anyDay ? DayMark.OPEN : DayMark.NOT_DUE }
     })
     return { monday, days }
   })

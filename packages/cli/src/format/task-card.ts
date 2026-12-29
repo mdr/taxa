@@ -5,6 +5,7 @@ import type { Domain } from "@taxa/shared/domains/domain"
 import { actorText } from "@taxa/shared/identity/actor-text"
 import { checklistProgress, progressText, type ChecklistItem } from "@taxa/shared/tasks/checklist"
 import { formatEstimate } from "@taxa/shared/tasks/estimate"
+import { thisWeek, WeekState, weekText } from "@taxa/shared/tasks/history/weeks"
 import { MissedDays, missedDaysOf, repeatText } from "@taxa/shared/tasks/repeat"
 import { Priority, TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import type { TaskRef } from "@taxa/shared/tasks/task-ref"
@@ -62,16 +63,22 @@ const dueText = (due: IsoDate, today: IsoDate, style: Style): string => {
   return due === today ? style.amber("due today") : `due ${formatNearDay(due, today)}`
 }
 
-/** When it's planned for, in green if today. */
+/** When it's planned for, in green if today: for one repeating some times a week, any day gone by is today. */
 const plannedText = (task: Task, today: IsoDate, style: Style): string[] => {
   if (!task.scheduled) return []
-  const day = task.scheduled === today ? style.green("today") : formatNearDay(task.scheduled, today)
+  const forToday = task.scheduled === today || (task.repeat?.times !== undefined && task.scheduled < today)
+  const day = forToday ? style.green("today") : formatNearDay(task.scheduled, today)
   return [`${style.dim("planned")} ${day}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`]
 }
 
-/** How it repeats, and what happens to days missed. */
-const repeatsLine = (task: Task, style: Style): string[] => {
+/** How it repeats, and what happens to days missed; some times a week, how this week stands. */
+const repeatsLine = (task: Task, today: IsoDate, style: Style): string[] => {
   if (!task.repeat) return []
+  const week = thisWeek(task, today)
+  if (week) {
+    const stands = week.state === WeekState.TIGHT ? style.amber(weekText(week)) : weekText(week)
+    return [`${style.dim("repeats")} ${repeatText(task.repeat)}${style.dim(", any days")} ${style.dim("·")} ${stands}`]
+  }
   const missed = missedDaysOf(task.repeat) === MissedDays.SKIP ? "skipped" : "carried over"
   return [`${style.dim("repeats")} ${repeatText(task.repeat)}${style.dim(`, missed days ${missed}`)}`]
 }
@@ -86,7 +93,7 @@ const whenLine = (task: Task, { today, style }: CardContext): string[] => {
     ...(task.estimateMinutes === undefined ? [] : [`${style.dim("about")} ${formatEstimate(task.estimateMinutes)}`]),
     ...(task.followUp ? [`${style.dim("follow up")} ${formatNearDay(task.followUp, today)}`] : [])
   ]
-  return [...(parts.length > 0 ? [parts.join(` ${style.dim("·")} `)] : []), ...repeatsLine(task, style)]
+  return [...(parts.length > 0 ? [parts.join(` ${style.dim("·")} `)] : []), ...repeatsLine(task, today, style)]
 }
 
 /** The tasks it came from and led to, why it was cancelled, and whether it's in the bin. */

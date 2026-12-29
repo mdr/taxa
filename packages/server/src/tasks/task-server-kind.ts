@@ -13,7 +13,7 @@ import { refuseDeletedDomain, taskEffects, type TaskServerKind } from "./task-ef
 import { deletionValues, heldOf, horizonSetAtFor, valuesOf } from "./task-rows.ts"
 import { findAnyTask, findTask, taskIdExists } from "./task-store.ts"
 import { lookupOf } from "./task-lookup.ts"
-import { recordedFor } from "./occurrence-service.ts"
+import { recentFor, recordedFor } from "./occurrence-service.ts"
 import { taskFrom } from "./tasks-shown.ts"
 
 const operations: TaskServerKind["operations"] = {
@@ -31,6 +31,7 @@ const operations: TaskServerKind["operations"] = {
     code: LOG_CODES.task.updated,
     resolve: async ({ tx, caller }, { set: { domain, followsOn, ...set }, ...request }, { id }) => ({
       ...request,
+      recent: set.repeat?.times === undefined ? [] : await recentFor(tx, id),
       set: {
         ...set,
         domainId: domain === undefined ? undefined : (await findDomain(tx, caller.user.id, domain)).id,
@@ -41,17 +42,21 @@ const operations: TaskServerKind["operations"] = {
   [TaskOp.STATUS]: bound({
     operation: TASK_OPERATIONS.STATUS,
     code: LOG_CODES.task.statusChanged,
-    resolve: asAsked
+    resolve: async ({ tx }, request, { id }) => ({ ...request, recent: await recentFor(tx, id) })
   }),
   [TaskOp.OCCURRENCE]: bound({
     operation: TASK_OPERATIONS.OCCURRENCE,
     code: LOG_CODES.task.occurrenceRecorded,
-    resolve: asAsked
+    resolve: async ({ tx }, request, { id }) => ({ ...request, recent: await recentFor(tx, id) })
   }),
   [TaskOp.SET_OCCURRENCE]: bound({
     operation: TASK_OPERATIONS.SET_OCCURRENCE,
     code: LOG_CODES.task.occurrenceRecorded,
-    resolve: async ({ tx }, request, { id }) => ({ ...request, recorded: await recordedFor(tx, id, request.date) })
+    resolve: async ({ tx }, request, { id }) => ({
+      ...request,
+      recorded: await recordedFor(tx, id, request.date),
+      recent: await recentFor(tx, id)
+    })
   }),
   [TaskOp.CHECKLIST]: bound({
     operation: TASK_OPERATIONS.CHECKLIST,

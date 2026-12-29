@@ -2,6 +2,7 @@ import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { TaskStatus, type Task } from "@taxa/shared/tasks/task"
 import { STATUS_TEXT } from "@taxa/shared/tasks/task-text"
 import { When, whenOf } from "@taxa/shared/tasks/when"
+import { isQuietThisWeek, thisWeek } from "@taxa/shared/tasks/history/weeks"
 import { deadlineGroups } from "../../../deadlines/deadlines.ts"
 import { capitalised } from "../../../ui/capitalised.ts"
 import { WHEN_TEXT } from "../../when/when-text.ts"
@@ -13,6 +14,25 @@ export interface TaskGroup {
   /** Late, so the heading says so. */
   overdue: boolean
   tasks: Task[]
+}
+
+/** On Today, what's for today, then what repeats some times a week with days to spare. */
+const TODAY_GROUP = "Today"
+const THIS_WEEK_GROUP = "This week"
+
+/**
+ * Today's tasks, those repeating some times a week with days to spare under
+ * This week, after the rest: any day will do for them, so they wait quietly.
+ * Undefined with none of them.
+ */
+export const withThisWeek = (tasks: readonly Task[], today: IsoDate): TaskGroup[] | undefined => {
+  const quiet = tasks.filter((task) => isQuietThisWeek(thisWeek(task, today)))
+  if (quiet.length === 0) return undefined
+  const rest = tasks.filter((task) => !quiet.includes(task))
+  return [
+    ...(rest.length > 0 ? [{ name: TODAY_GROUP, overdue: false, tasks: rest }] : []),
+    { name: THIS_WEEK_GROUP, overdue: false, tasks: quiet }
+  ]
 }
 
 /** The headings under which tasks without a tag go. */

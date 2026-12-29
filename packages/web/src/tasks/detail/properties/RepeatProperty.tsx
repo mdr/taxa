@@ -12,7 +12,7 @@ import {
   type RepeatRequest
 } from "@taxa/shared/tasks/repeat"
 import { REPEAT_EXAMPLES, repeatFromPhrase } from "@taxa/shared/tasks/repeat-phrases"
-import { Repeat } from "lucide-react"
+import { Minus, Plus, Repeat } from "lucide-react"
 import { useState } from "react"
 import styles from "./RepeatProperty.module.css"
 import { repeatPropertyTestIds } from "./RepeatPropertyTestIds.ts"
@@ -42,8 +42,22 @@ const positioned = (from: IsoDate): RepeatRequest => {
   }
 }
 
-/** The usual ways to repeat, counted from the day it's next for. */
-const presets = (from: IsoDate): Preset[] => {
+/** How many times a week a new rule asks for, until it's changed. */
+const USUAL_TIMES = 3
+
+/** The fewest and most times a week: seven is every day. */
+const FEWEST_TIMES = 1
+const MOST_TIMES = 6
+
+const timesAWeek = (times: number): RepeatRequest => ({
+  every: 1,
+  from: RepeatFrom.SCHEDULE,
+  unit: RepeatUnit.WEEK,
+  times
+})
+
+/** The usual ways to repeat, counted from the day it's next for; some times a week, as many as it asks now. */
+const presets = (from: IsoDate, times: number): Preset[] => {
   const [, month, day] = from.split("-").map(Number)
   const schedule = { every: 1, from: RepeatFrom.SCHEDULE }
   const byWeekday = positioned(from)
@@ -59,6 +73,7 @@ const presets = (from: IsoDate): Preset[] => {
       label: `Every ${WEEKDAY_NAMES[weekdayOf(from)]}`,
       request: { ...schedule, unit: RepeatUnit.WEEK, weekdays: [WEEKDAYS[weekdayOf(from)]!] }
     },
+    { value: "times", label: `${repeatText(repeatOf(timesAWeek(times), from))}, any days`, request: timesAWeek(times) },
     {
       value: "monthly",
       label: `Monthly on the ${ordinal(day!)}`,
@@ -74,6 +89,38 @@ const presets = (from: IsoDate): Preset[] => {
 }
 
 const STOP = "stop"
+
+/** How many times a week, one fewer or one more, without closing the picker. */
+const TimesAWeek = ({ times, onChange }: { times: number; onChange: (times: number) => void }) => (
+  <div className={styles.missed} role="group" aria-label="Times a week">
+    <span className={styles.missedLabel}>Times a week</span>
+    <button
+      type="button"
+      className={styles.step}
+      aria-label="Fewer times a week"
+      disabled={times <= FEWEST_TIMES}
+      onClick={() => onChange(times - 1)}
+      data-testid={repeatPropertyTestIds.fewer}
+      data-track="RepeatProperty.fewer"
+    >
+      <Minus size={14} aria-hidden />
+    </button>
+    <span className={styles.timesCount} data-testid={repeatPropertyTestIds.times}>
+      {times}
+    </span>
+    <button
+      type="button"
+      className={styles.step}
+      aria-label="More times a week"
+      disabled={times >= MOST_TIMES}
+      onClick={() => onChange(times + 1)}
+      data-testid={repeatPropertyTestIds.more}
+      data-track="RepeatProperty.more"
+    >
+      <Plus size={14} aria-hidden />
+    </button>
+  </div>
+)
 
 const MISSED_CHOICES = [
   { value: MissedDays.SKIP, label: "Skip" },
@@ -98,7 +145,7 @@ export const RepeatProperty = ({
   const [typed, setTyped] = useState("")
   const parsed = repeatFromPhrase(typed)
   const shown = repeat && repeatText(repeat)
-  const usual = presets(from)
+  const usual = presets(from, repeat?.times ?? USUAL_TIMES)
   const selected = usual.find(({ request }) => repeatText(repeatOf(request, from)) === shown)?.value ?? ""
   return (
     <Popover
@@ -147,7 +194,10 @@ export const RepeatProperty = ({
               selected={selected}
               onChoose={(value) => choose(usual.find((preset) => preset.value === value)?.request)}
             />
-            {repeat && (
+            {repeat?.times !== undefined && (
+              <TimesAWeek times={repeat.times} onChange={(times) => onChange({ ...repeat, times })} />
+            )}
+            {repeat && repeat.times === undefined && (
               <div className={styles.missed} role="group" aria-label="Missed days">
                 <span className={styles.missedLabel}>Missed days</span>
                 {MISSED_CHOICES.map(({ value, label }) => (

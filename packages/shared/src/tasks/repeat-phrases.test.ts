@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
-import { RepeatFrom, RepeatUnit, Weekday } from "./repeat.ts"
+import { RepeatFrom, RepeatUnit, Weekday, type RepeatRequest } from "./repeat.ts"
 import { REPEAT_EXAMPLES, repeatFromPhrase } from "./repeat-phrases.ts"
 
 const SCHEDULE = RepeatFrom.SCHEDULE
@@ -40,6 +40,20 @@ describe("repeatFromPhrase", () => {
       monthDay: 1
     })
     expect(repeatFromPhrase("every 3 months on the 15th")).toMatchObject({ every: 3, monthDay: 15 })
+  })
+
+  it("understands some times a week, on any days", () => {
+    const times = (n: number): RepeatRequest => ({
+      every: 1,
+      unit: RepeatUnit.WEEK,
+      from: RepeatFrom.SCHEDULE,
+      times: n
+    })
+    expect(repeatFromPhrase("3 times a week")).toEqual(times(3))
+    expect(repeatFromPhrase("three times per week")).toEqual(times(3))
+    expect(repeatFromPhrase("twice a week")).toEqual(times(2))
+    expect(repeatFromPhrase("once a week")).toEqual(times(1))
+    expect(repeatFromPhrase("7 times a week")).toBeUndefined()
   })
 
   it("understands counting from when it's done", () => {

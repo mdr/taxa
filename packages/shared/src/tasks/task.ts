@@ -10,10 +10,10 @@ import { ChecklistItemSchema } from "./checklist.ts"
 
 export const TASKS_PATH = "/api/tasks"
 
-/** A repeating task's latest occurrence: the date it was for, and what happened to it. */
-const LastOccurrenceSchema = z.object({ date: IsoDateSchema, outcome: z.enum(OccurrenceOutcome) })
+/** An occurrence of a repeating task: the date it was for, and what happened to it. */
+const OccurrenceDaySchema = z.object({ date: IsoDateSchema, outcome: z.enum(OccurrenceOutcome) })
 
-export type LastOccurrence = z.infer<typeof LastOccurrenceSchema>
+export type OccurrenceDay = z.infer<typeof OccurrenceDaySchema>
 
 export enum TaskStatus {
   OPEN = "OPEN",
@@ -78,7 +78,12 @@ export const TaskSchema = z.object({
   /** How it repeats, if it does: it then always has a scheduled date, its next occurrence. */
   repeat: RepeatSchema.optional(),
   /** A repeating task's latest occurrence recorded, and what happened to it. */
-  lastOccurrence: LastOccurrenceSchema.optional(),
+  lastOccurrence: OccurrenceDaySchema.optional(),
+  /**
+   * Repeating some times a week: what was recorded for each day from the
+   * Monday of last week on, so a client can count this week's for its own today.
+   */
+  recentOccurrences: z.array(OccurrenceDaySchema).optional(),
   /** The task it follows on from: what it came out of, done or not. */
   followsOnId: TaskIdSchema.optional(),
   /** Its steps, ticked off as they're done. */

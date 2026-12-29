@@ -114,8 +114,10 @@ export const longestStreak = (entries: readonly HistoryEntry[]): Streak | undefi
 export const daysLate = ({ outcome, occurrence }: HistoryEntry): number =>
   outcome === OccurrenceOutcome.DONE && occurrence ? Math.max(0, daysBetween(occurrence.date, occurrence.on)) : 0
 
-/** The day it's due, if it's open and that's today or before: the latest it's come round, for one that skips missed days. */
+/** The day it's due, if it's open and that's today or before: the latest it's come round, for one that skips missed days; today, for one some times a week. */
 export const dueOf = (task: Pick<Task, "scheduled" | "repeat" | "status">, today: IsoDate): IsoDate | undefined => {
   const due = daysMissed(task, today)?.next ?? task.scheduled
-  return task.repeat && task.status === TaskStatus.OPEN && due !== undefined && due <= today ? due : undefined
+  if (!task.repeat || task.status !== TaskStatus.OPEN || due === undefined || due > today) return undefined
+  // Some times a week, any day will do: it's today's.
+  return task.repeat.times === undefined ? due : today
 }

@@ -17,7 +17,7 @@ import {
   SetOccurrenceForDateSchema,
   UpdateTaskRequestSchema
 } from "../task-requests.ts"
-import { TaskStatus } from "../task.ts"
+import { TaskStatus, type OccurrenceDay } from "../task.ts"
 import { changedChecklist, newItems, type ResolvedChecklistChange } from "./task-checklist.ts"
 import { TASK_FIELDS } from "./task-fields.ts"
 import {
@@ -79,7 +79,12 @@ const create: CreatingOperation<TaskState, CreateTask, ResolvedCreate> = {
   }
 }
 
-const update: ChangingOperation<TaskState, UpdateTask, ResolvedUpdate> = {
+/** With what's been recorded lately, which the server looks up: a task repeating some times a week counts its week's. */
+interface Recent {
+  recent: OccurrenceDay[]
+}
+
+const update: ChangingOperation<TaskState, UpdateTask, ResolvedUpdate & Recent> = {
   request: UpdateTaskRequestSchema,
   creates: false,
   activity: ActivityType.TASK_UPDATED,
@@ -109,7 +114,7 @@ const update: ChangingOperation<TaskState, UpdateTask, ResolvedUpdate> = {
       // Filed, it's out of the Inbox; put back, it's in the Inbox of whoever put it back.
       const filed = inbox === undefined ? edited : { ...edited, inboxUserId: inbox ? context.actor.userId : undefined }
       const answered = answersBackFromHiding(state, request, context.today) ? { ...filed, start: undefined } : filed
-      return outcomeOf(state, repeating(state, answered, repeat, context.today))
+      return outcomeOf(state, repeating(state, answered, repeat, context.today, request.recent))
     })
   }
 }
@@ -131,7 +136,7 @@ const answersBackFromHiding = (state: TaskState, { set, clear }: ResolvedUpdate,
 
 type ChangeStatus = z.infer<typeof ChangeStatusRequestSchema>
 
-const status: ChangingOperation<TaskState, ChangeStatus, ChangeStatus> = {
+const status: ChangingOperation<TaskState, ChangeStatus, ChangeStatus & Recent> = {
   request: ChangeStatusRequestSchema,
   creates: false,
   activity: ActivityType.TASK_STATUS_CHANGED,
@@ -142,7 +147,14 @@ const status: ChangingOperation<TaskState, ChangeStatus, ChangeStatus> = {
       // Done, a repeating task is done this time, and moves on.
       if (state.repeat && request.status === TaskStatus.DONE)
         return {
-          ...occurrenceRecorded(state, held.state, held.name, { outcome: OccurrenceOutcome.DONE }, context),
+          ...occurrenceRecorded(
+            state,
+            held.state,
+            held.name,
+            { outcome: OccurrenceOutcome.DONE },
+            request.recent,
+            context
+          ),
           activity: ActivityType.TASK_OCCURRENCE_RECORDED
         }
       if (request.status === TaskStatus.CANCELLED) refuseCancelling(state, held.name)
@@ -152,20 +164,22 @@ const status: ChangingOperation<TaskState, ChangeStatus, ChangeStatus> = {
 
 type RecordOccurrence = z.infer<typeof RecordOccurrenceRequestSchema>
 
-const occurrence: ChangingOperation<TaskState, RecordOccurrence, RecordOccurrence> = {
+const occurrence: ChangingOperation<TaskState, RecordOccurrence, RecordOccurrence & Recent> = {
   request: RecordOccurrenceRequestSchema,
   creates: false,
   activity: ActivityType.TASK_OCCURRENCE_RECORDED,
   effects: true,
   offline: true,
   apply: (held, request, context) =>
-    catchingUp(held.state, context, (state) => occurrenceRecorded(state, held.state, held.name, request, context))
+    catchingUp(held.state, context, (state) =>
+      occurrenceRecorded(state, held.state, held.name, request, request.recent, context)
+    )
 }
 
 type SetOccurrence = z.infer<typeof SetOccurrenceForDateSchema>
 
 /** With what's recorded for its date already, which the server looks up. */
-type ResolvedSetOccurrence = SetOccurrence & { recorded: Recorded | undefined }
+type ResolvedSetOccurrence = SetOccurrence & Recent & { recorded: Recorded | undefined }
 
 const setOccurrence: ChangingOperation<TaskState, SetOccurrence, ResolvedSetOccurrence> = {
   request: SetOccurrenceForDateSchema,
@@ -174,7 +188,7 @@ const setOccurrence: ChangingOperation<TaskState, SetOccurrence, ResolvedSetOccu
   effects: true,
   // What's recorded for a date is the server's to look up.
   offline: false,
-  apply: (held, request, context) => occurrenceSet(held.state, held.name, request, context)
+  apply: (held, request, context) => occurrenceSet(held.state, held.name, request, request.recent, context)
 }
 
 type ChecklistChange = z.infer<typeof ChecklistRequestSchema>

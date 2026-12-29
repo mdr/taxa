@@ -1,3 +1,4 @@
+import { thisWeek, weekText } from "@taxa/shared/tasks/history/weeks"
 import { MissedDays, missedDaysOf, repeatText, type Repeat } from "@taxa/shared/tasks/repeat"
 import { formatDay } from "@taxa/shared/dates/date-format"
 import type { IsoDate } from "@taxa/shared/dates/plain-date"
@@ -21,9 +22,23 @@ export const taskLines = (tasks: Task[], today: IsoDate): string => {
     .join("\n")
 }
 
-/** How it repeats and what becomes of missed days: `Every day; missed days skipped`. */
+/** How it repeats and what becomes of missed days: `Every day; missed days skipped`, or `3 times a week, any days`. */
 export const repeatsText = (repeat: Repeat): string =>
-  `${repeatText(repeat)}; missed days ${missedDaysOf(repeat) === MissedDays.SKIP ? "skipped" : "carried over"}`
+  repeat.times === undefined
+    ? `${repeatText(repeat)}; missed days ${missedDaysOf(repeat) === MissedDays.SKIP ? "skipped" : "carried over"}`
+    : `${repeatText(repeat)}, any days`
+
+/** The day it's planned for, with its time: some times a week, any day gone by is today. */
+const plannedText = (task: Task, today: IsoDate): string | undefined => {
+  if (task.scheduled === undefined) return undefined
+  const day = task.repeat?.times !== undefined && task.scheduled < today ? today : task.scheduled
+  return `${formatDay(day, today)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`
+}
+
+const weekShown = (task: Task, today: IsoDate): string | undefined => {
+  const week = thisWeek(task, today)
+  return week && weekText(week)
+}
 
 const row = (label: string, value: string | undefined): string[] =>
   value === undefined ? [] : [`${label.padEnd(10)}${value}`]
@@ -58,12 +73,10 @@ export const taskDetail = (
     ...row("Domain", domainText(task, domain)),
     ...row("Priority", PRIORITY_TEXT[task.priority]),
     ...row("Due", day(task.due, today)),
-    ...row(
-      "Scheduled",
-      task.scheduled && `${formatDay(task.scheduled, today)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`
-    ),
+    ...row("Scheduled", plannedText(task, today)),
     ...row("Starts", day(task.start, today)),
     ...row("Repeats", task.repeat && repeatsText(task.repeat)),
+    ...row("Week", weekShown(task, today)),
     ...row("Estimate", task.estimateMinutes === undefined ? undefined : formatEstimate(task.estimateMinutes)),
     ...row("Horizon", task.horizon && HORIZON_TEXT[task.horizon]),
     ...row("Tags", task.tags.length > 0 ? task.tags.join(", ") : undefined),

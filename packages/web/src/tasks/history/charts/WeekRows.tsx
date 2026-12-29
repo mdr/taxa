@@ -21,13 +21,16 @@ const CLOSED = new Set([DayMark.NOT_DUE])
 export const WeekRows = ({
   weeks,
   today,
-  dayHref
+  dayHref,
+  tallies
 }: {
   weeks: MarkedWeek[]
   today: IsoDate
   dayHref: (date: IsoDate) => string
+  /** Some times a week, how each week went, by its Monday: `3/3`. */
+  tallies?: ReadonlyMap<IsoDate, string> | undefined
 }) => (
-  <div className={styles.grid} data-testid={weekRowsTestIds.grid}>
+  <div className={styles.grid} data-testid={weekRowsTestIds.grid} data-tallied={tallies !== undefined}>
     <div className={styles.row} aria-hidden>
       <span />
       {WEEKDAY_LETTERS.map((letter, i) => (
@@ -62,6 +65,11 @@ export const WeekRows = ({
                 </span>
               </Link>
             )
+          )}
+          {tallies && (
+            <span className={styles.tally} data-testid={weekRowsTestIds.tally}>
+              {tallies.get(monday) ?? ""}
+            </span>
           )}
         </li>
       ))}

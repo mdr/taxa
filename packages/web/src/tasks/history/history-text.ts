@@ -12,6 +12,14 @@ import {
 import { streakText } from "@taxa/shared/tasks/history/history-text"
 import type { Repeat } from "@taxa/shared/tasks/repeat"
 import { OccurrenceOutcome } from "@taxa/shared/tasks/repeat"
+import {
+  weekProgress,
+  weeksMet,
+  weeksOf,
+  weekText,
+  type WeekProgress,
+  type WeekTally
+} from "@taxa/shared/tasks/history/weeks"
 import { clockTime } from "../../dates/relative-time.ts"
 import { DayMark, doneText } from "./history-layout.ts"
 
@@ -23,6 +31,7 @@ export const MARK_TEXT: Record<DayMark, string> = {
   [DayMark.MISSED]: "missed",
   [DayMark.DUE]: "due",
   [DayMark.NOT_DUE]: "not due",
+  [DayMark.OPEN]: "nothing recorded",
   [DayMark.BEFORE]: "before it began",
   [DayMark.TO_COME]: "to come"
 }
@@ -84,12 +93,44 @@ const sharePeriod = (label: string, tally: Tally): Figure => ({
   detail: `${doneText(tally)}${tally.skipped > 0 ? `, ${tally.skipped} skipped` : ""}`
 })
 
-/** The figures at the top of a task's history: its streaks, and the share done lately and since it began. */
+const weeksText = (n: number): string => (n === 1 ? "1 week" : `${n} weeks`)
+
+/** Some times a week, how its weeks went: this one, those met running, and how many met. */
+export const weekFigures = (weeks: readonly WeekTally[], week: WeekProgress): Figure[] => {
+  const { streak, met, counted } = weeksMet(weeks)
+  return [
+    { label: "This week", value: `${week.done} of ${week.target}`, detail: weekText(week) },
+    { label: "Weeks met running", value: weeksText(streak), detail: "Up to last week" },
+    {
+      label: "Weeks met",
+      value: counted === 0 ? "None yet" : `${met} of ${counted}`,
+      detail: "A week it began part way through isn't counted"
+    }
+  ]
+}
+
+/** Some times a week, its weeks and this one, from its history; undefined for any other. */
+export const weeksFrom = (
+  entries: readonly HistoryEntry[],
+  repeat: Repeat | undefined,
+  today: IsoDate
+): { weeks: WeekTally[]; week: WeekProgress } | undefined => {
+  if (repeat?.times === undefined) return undefined
+  const counted = entries.map(({ date, outcome, occurrence }) => ({ date, outcome, target: occurrence?.target }))
+  return {
+    weeks: weeksOf({ times: repeat.times, starts: repeat.starts }, counted, today),
+    week: weekProgress(repeat.times, entries, today)
+  }
+}
+
+/** The figures at the top of a task's history: its streaks, and the share done lately and since it began; some times a week, its weeks. */
 export const historyFigures = (
   entries: readonly HistoryEntry[],
   repeat: Repeat | undefined,
   today: IsoDate
 ): Figure[] => {
+  const byWeek = weeksFrom(entries, repeat, today)
+  if (byWeek) return weekFigures(byWeek.weeks, byWeek.week)
   const longest = longestStreak(entries)
   const began = entries[0]?.date
   return [

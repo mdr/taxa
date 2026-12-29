@@ -1,7 +1,9 @@
-import { Priority, TaskStatus, Horizon } from "@taxa/shared/tasks/task"
+import { Priority, TaskStatus, Horizon, type Task } from "@taxa/shared/tasks/task"
+import type { IsoDate } from "@taxa/shared/dates/plain-date"
 import { makeTask } from "@taxa/shared/test-support/make-task"
 import { describe, expect, it } from "vite-plus/test"
-import { groupTasks } from "./list-group.ts"
+import { OccurrenceOutcome, RepeatFrom, RepeatUnit, repeatOf } from "@taxa/shared/tasks/repeat"
+import { groupTasks, withThisWeek } from "./list-group.ts"
 import { sortTasks } from "./list-sort.ts"
 import { GroupKey, SortKey } from "./list-view.ts"
 
@@ -90,5 +92,31 @@ describe("groupTasks", () => {
 
   it("groups by when they're due, as Deadlines does", () => {
     expect(groupTasks([banjo, tap], GroupKey.DUE, TODAY).map(({ name }) => name)).toEqual(["This week", "January"])
+  })
+})
+
+describe("withThisWeek", () => {
+  // Monday 5 January 2026.
+  const running = (times: number, done: IsoDate[] = []): Task =>
+    makeTask({
+      number: 20 + times,
+      title: "Go running",
+      scheduled: "2026-01-05",
+      repeat: repeatOf({ every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE, times }, "2026-01-05"),
+      recentOccurrences: done.map((date) => ({ date, outcome: OccurrenceOutcome.DONE }))
+    })
+
+  it("puts those repeating some times a week with days to spare under This week, after the rest", () => {
+    const quiet = running(3)
+    expect(withThisWeek([quiet, tap], TODAY)).toEqual([
+      { name: "Today", overdue: false, tasks: [tap] },
+      { name: "This week", overdue: false, tasks: [quiet] }
+    ])
+  })
+
+  it("leaves one that needs every day left among the rest, and does nothing without any", () => {
+    const tight = running(6)
+    expect(withThisWeek([tight, tap], "2026-01-06")).toBeUndefined()
+    expect(withThisWeek([tap], TODAY)).toBeUndefined()
   })
 })

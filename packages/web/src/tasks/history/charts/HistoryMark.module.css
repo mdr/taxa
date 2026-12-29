@@ -38,8 +38,9 @@
   border-color: var(--text);
 }
 
-/* A dot: nothing came round that day. */
-.mark[data-mark="NOT_DUE"] {
+/* A dot: nothing came round that day, or nothing's recorded for a day any would do. */
+.mark[data-mark="NOT_DUE"],
+.mark[data-mark="OPEN"] {
   background: radial-gradient(circle, var(--faint) 0 0.12rem, transparent 0.13rem);
 }
 

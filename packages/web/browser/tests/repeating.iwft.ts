@@ -257,3 +257,71 @@ test("one that comes round every 2 weeks shows each time and how late; one count
   )
   await ferns.expectAccessible()
 })
+
+const THREE_TIMES = { every: 1, unit: RepeatUnit.WEEK, from: RepeatFrom.SCHEDULE, times: 3 }
+
+test("a task repeating some times a week waits quietly in Today until it needs every day left", async ({ taxa }) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Go running", { domain: "H", repeat: THREE_TIMES })
+  await taxa.matt.addTask("Fix the tap", { domain: "H", scheduled: "2026-01-05" })
+  const tab = await taxa.openTab("Matt")
+  let today = await (await tab.openInbox()).sidebar.openList("Today")
+  await today.expectGroups([
+    ["Today", ["H-2 Fix the tap"]],
+    ["This week", ["H-1 Go running"]]
+  ])
+  await today.expectWhen("Go running", "0 of 3 this week")
+  await today.expectAccessible()
+
+  await today.complete("Go running")
+  await today.expectGroups([
+    ["Today", ["H-2 Fix the tap"]],
+    ["This week", ["✓ H-1 Go running"]]
+  ])
+  await today.expectWhen("Go running", "1 of 3 this week")
+  await taxa.expectOccurrences("H-1", ["2026-01-05 DONE"])
+
+  // Saturday, with two to go and two days left: it's needed today.
+  await taxa.advance(5 * DAY)
+  today = await (await tab.openInbox()).sidebar.openList("Today")
+  await today.expectTasks(["H-1 Go running", "H-2 Fix the tap"])
+  await today.expectWhen("Go running", "1 of 3: 2 to go, 2 days left")
+})
+
+test("a task repeating some times a week has its weeks in its history, and any day gone by can be marked", async ({
+  taxa
+}) => {
+  await taxa.matt.addDomain("Home", "H")
+  await taxa.matt.addTask("Go running", { domain: "H", repeat: THREE_TIMES })
+  await taxa.matt.client.recordOccurrence("H-1", { outcome: OccurrenceOutcome.DONE })
+  await taxa.advance(5 * DAY)
+  const tab = await taxa.openTab("Matt")
+  const detail = await tab.openTask("H-1")
+  await detail.expectRepeat("3 times a week")
+  await detail.expectHistory(
+    [
+      "Mon 5 Jan: done",
+      "Tue 6 Jan: nothing recorded",
+      "Wed 7 Jan: nothing recorded",
+      "Thu 8 Jan: nothing recorded",
+      "Fri 9 Jan: nothing recorded",
+      "Sat 10 Jan: due"
+    ],
+    ["1 of 3", "2 to go, 2 days left", "None yet"]
+  )
+
+  const history = await detail.openHistoryDay("Thu 8 Jan: nothing recorded")
+  await history.expectChosen("Thu 8 Jan", "Nothing's recorded for it")
+  await history.markDone()
+  await taxa.expectOccurrences("H-1", ["2026-01-08 DONE", "2026-01-05 DONE"])
+  await history.expectWeeks(["Week of Mon 5 Jan 2 of 3 This week"])
+  await history.expectFigure("This week", "2 of 3")
+  await history.expectAccessible()
+
+  const back = await history.backToTask()
+  await back.askMoreTimesAWeek()
+  await back.expectRepeat("4 times a week")
+  await taxa.expectTask("H-1", {
+    repeat: { ...THREE_TIMES, times: 4, starts: "2026-01-05", missed: MissedDays.CARRY_OVER }
+  })
+})

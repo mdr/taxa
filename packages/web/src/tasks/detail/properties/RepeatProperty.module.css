@@ -40,3 +40,29 @@
   color: var(--text);
   font-weight: 500;
 }
+
+/* How many times a week, one fewer or one more. */
+.timesCount {
+  min-width: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.step:disabled {
+  color: var(--faint);
+  cursor: default;
+}
